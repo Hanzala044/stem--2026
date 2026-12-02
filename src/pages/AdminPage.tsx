@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -10,10 +10,16 @@ import {
   LogOut,
   MonitorPlay,
   ShieldCheck,
-  Users,
 } from 'lucide-react';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { formatSeatCode } from '../lib/liveries';
+import { CheckInDesk } from '../components/admin/CheckInDesk';
+import { SeatGridMonitor } from '../components/admin/SeatGridMonitor';
+import { RaceDirectorBar } from '../components/admin/RaceDirectorBar';
+import {
+  isSupabaseConfigured,
+  subscribeToBatchRealtime,
+  supabase,
+  unsubscribeChannel,
+} from '../lib/supabase';
 import type { Batch, TeamAdmin } from '../types/game';
 
 export const AdminPage: React.FC = () => {
@@ -27,6 +33,7 @@ export const AdminPage: React.FC = () => {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const [teams, setTeams] = useState<TeamAdmin[]>([]);
+  const [serverNow, setServerNow] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supabase || !isSupabaseConfigured) {
@@ -53,45 +60,68 @@ export const AdminPage: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
+  const loadBatches = useCallback(async () => {
     if (!supabase || !session) return;
-    const client = supabase;
+    const { data } = await supabase
+      .from('batches')
+      .select('*')
+      .order('created_at', { ascending: false });
 
-    const loadBatches = async () => {
-      const { data } = await client
-        .from('batches')
-        .select('*')
-        .order('created_at', { ascending: false });
+    const rows = (data as Batch[]) ?? [];
+    setBatches(rows);
+    setServerNow(new Date().toISOString());
+    if (rows.length > 0) {
+      setActiveBatchId((curr) => (curr && rows.some((r) => r.id === curr) ? curr : rows[0].id));
+    }
+  }, [session]);
 
-      const rows = (data as Batch[]) ?? [];
-      setBatches(rows);
-      if (rows.length > 0 && !activeBatchId) {
-        setActiveBatchId(rows[0].id);
-      }
-    };
-
-    void loadBatches();
-  }, [session, activeBatchId]);
-
-  useEffect(() => {
+  const loadTeams = useCallback(async () => {
     if (!supabase || !session || !activeBatchId) {
       setTeams([]);
       return;
     }
-    const client = supabase;
+    const { data } = await supabase
+      .from('teams')
+      .select('*')
+      .eq('batch_id', activeBatchId)
+      .order('seat_no', { ascending: true });
 
-    const loadTeams = async () => {
-      const { data } = await client
-        .from('teams')
-        .select('*')
-        .eq('batch_id', activeBatchId)
-        .order('seat_no', { ascending: true });
-
-      setTeams((data as TeamAdmin[]) ?? []);
-    };
-
-    void loadTeams();
+    setTeams((data as TeamAdmin[]) ?? []);
   }, [session, activeBatchId]);
+
+  useEffect(() => {
+    if (session) {
+      void loadBatches();
+    }
+  }, [session, loadBatches]);
+
+  useEffect(() => {
+    if (session && activeBatchId) {
+      void loadTeams();
+    }
+  }, [session, activeBatchId, loadTeams]);
+
+  // Live Realtime updates on active batch so 20-seat grid & telemetry stay instant
+  useEffect(() => {
+    if (!session || !activeBatchId || !isSupabaseConfigured) return;
+
+    const channel = subscribeToBatchRealtime(activeBatchId, {
+      onBatchChange: (updated) => {
+        setBatches((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+        setServerNow(new Date().toISOString());
+      },
+      onTeamChange: () => {
+        void loadTeams();
+      },
+    });
+
+    return () => unsubscribeChannel(channel);
+  }, [session, activeBatchId, loadTeams]);
+
+  const activeBatch = useMemo(
+    () => batches.find((b) => b.id === activeBatchId) ?? null,
+    [batches, activeBatchId]
+  );
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,9 +138,7 @@ export const AdminPage: React.FC = () => {
         email: email.trim(),
         password,
       });
-      if (error) {
-        setAuthError(error.message);
-      }
+      if (error) setAuthError(error.message);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Sign-in failed.');
     } finally {
@@ -169,7 +197,7 @@ export const AdminPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
         {checkingAuth ? (
           <div className="flex h-64 items-center justify-center gap-2 text-sm font-medium text-slate-500">
             <Loader2 className="h-5 w-5 animate-spin text-rose-600" />
@@ -190,7 +218,7 @@ export const AdminPage: React.FC = () => {
                 Admin Command Login
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Sign in with your organizer Supabase Email & Password to manage batches, check in teams, and direct the race.
+                Sign in with your organizer Supabase Email &amp; Password to manage batches, check in teams, and direct the race.
               </p>
 
               <form onSubmit={handleSignIn} className="mt-6 space-y-4">
@@ -251,7 +279,7 @@ export const AdminPage: React.FC = () => {
               </form>
             </section>
 
-            {/* Phase 1 Supabase Provisioning & Migration Checklist */}
+            {/* Supabase Backend Checklist */}
             <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm lg:col-span-7">
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
@@ -280,8 +308,7 @@ export const AdminPage: React.FC = () => {
                       01. Run <code className="font-mono text-xs">supabase/migrations/001_schema_and_rls.sql</code>
                     </p>
                     <p className="mt-0.5 text-xs text-slate-600">
-                      Creates all 7 tables, the <code className="font-mono">teams_public</code> view, strict RLS denying client reads on{' '}
-                      <code className="font-mono">question_bank</code> and <code className="font-mono">team_contacts</code>, and enables Realtime on{' '}
+                      Creates all 7 tables, <code className="font-mono">teams_public</code> view, strict RLS, and Realtime on{' '}
                       <code className="font-mono">batches</code>, <code className="font-mono">teams</code>, and <code className="font-mono">race_events</code>.
                     </p>
                   </div>
@@ -293,9 +320,7 @@ export const AdminPage: React.FC = () => {
                       02. Run <code className="font-mono text-xs">supabase/migrations/002_game_engine_rpcs.sql</code>
                     </p>
                     <p className="mt-0.5 text-xs text-slate-600">
-                      Installs all 5 authoritative game engine RPCs (<code className="font-mono">rpc_join_seat</code>,{' '}
-                      <code className="font-mono">rpc_get_player_state</code>, <code className="font-mono">rpc_submit_answer</code>,{' '}
-                      <code className="font-mono">rpc_use_glitch_card</code>, <code className="font-mono">rpc_admin_batch_action</code>) plus Admin Check-In helpers.
+                      Installs all 5 authoritative game engine RPCs plus Admin Check-In, 20-team demo seeder, seat reset, and steward score adjustment RPCs.
                     </p>
                   </div>
                 </li>
@@ -306,7 +331,7 @@ export const AdminPage: React.FC = () => {
                       03. Run <code className="font-mono text-xs">supabase/migrations/003_seed_question_bank.sql</code> &amp; Create Admin User
                     </p>
                     <p className="mt-0.5 text-xs text-slate-600">
-                      Seeds 136 pre-validated puzzles (8 equivalent variants per stage across Vaults 1–3) and create 1 organizer Email/Password user in Supabase Auth.
+                      Seeds 136 pre-validated puzzles (8 variants per stage across Vaults 1–3) and create 1 organizer user in Supabase Auth.
                     </p>
                   </div>
                 </li>
@@ -314,7 +339,7 @@ export const AdminPage: React.FC = () => {
             </section>
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1
@@ -323,64 +348,46 @@ export const AdminPage: React.FC = () => {
                 >
                   DS Lab Race Director Console
                 </h1>
-                <p className="mt-1 text-sm text-slate-600">
-                  Signed in as <span className="font-semibold text-slate-900">{session.user.email}</span> · {batches.length} batch(es) found.
+                <p className="mt-0.5 text-sm text-slate-600">
+                  Signed in as <span className="font-semibold text-slate-900">{session.user.email}</span>
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs font-bold text-emerald-700">
                 <ShieldCheck className="h-4 w-4" />
-                <span>Authenticated Admin Session</span>
+                <span>Authenticated Organizer Session</span>
               </div>
             </div>
 
-            {/* 20-Seat Live Grid Preview (Wired to Full Check-In & Lights Out in Phase 2) */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                  <Users className="h-4 w-4 text-rose-600" />
-                  <span>20-Seat DS Lab Starting Grid</span>
-                </h2>
-                <span className="font-mono text-xs font-bold tabular-nums text-slate-500">
-                  {teams.filter((t) => t.status !== 'REGISTERED').length} / 20 SEATED
-                </span>
-              </div>
+            {/* 1. Batch Manager & Desk Check-In */}
+            <CheckInDesk
+              batches={batches}
+              activeBatch={activeBatch}
+              onSelectBatch={setActiveBatchId}
+              onBatchCreated={(created) => {
+                setBatches((prev) => [created, ...prev]);
+                setActiveBatchId(created.id);
+              }}
+              onTeamRegistered={() => void loadTeams()}
+              teamCount={teams.length}
+            />
 
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-                {Array.from({ length: 20 }, (_, i) => {
-                  const seatNo = i + 1;
-                  const team = teams.find((t) => t.seat_no === seatNo);
-                  const isSeated = team && team.status !== 'REGISTERED';
+            {/* 2. Race Director Master Controls, Telemetry & CSV Export */}
+            <RaceDirectorBar
+              batch={activeBatch}
+              teams={teams}
+              serverNow={serverNow}
+              onRefresh={() => {
+                void loadBatches();
+                void loadTeams();
+              }}
+            />
 
-                  return (
-                    <div
-                      key={seatNo}
-                      className={`rounded-xl border p-3.5 transition-colors ${
-                        isSeated
-                          ? 'border-emerald-300 bg-emerald-50/70'
-                          : team
-                            ? 'border-amber-200 bg-amber-50/50'
-                            : 'border-slate-200 bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-extrabold text-slate-900">
-                          {formatSeatCode(seatNo)}
-                        </span>
-                        <span className="font-mono text-[11px] font-bold text-slate-500">
-                          {team ? team.status : 'OPEN'}
-                        </span>
-                      </div>
-                      <p className="mt-2 truncate text-xs font-bold text-slate-800">
-                        {team ? team.team_name : 'Unassigned'}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
-                        {team ? `Code: ${team.join_code}` : 'Ready for check-in'}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+            {/* 3. Live 20-Seat Readiness Grid */}
+            <SeatGridMonitor
+              teams={teams}
+              maxSeats={activeBatch?.max_seats ?? 20}
+              onRefresh={() => void loadTeams()}
+            />
           </div>
         )}
       </main>

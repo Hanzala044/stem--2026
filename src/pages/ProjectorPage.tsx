@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Volume2, VolumeX, Crown, Trophy, Radio } from 'lucide-react';
-import { F1CarSvg } from '../components/shared/F1CarSvg';
+import { Radio, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { CodeHeistLogo } from '../components/shared/CodeHeistLogo';
+import {
+  GrandPrixCanvas,
+  type ProjectileCue,
+  type TrackCarModel,
+} from '../components/projector/GrandPrixCanvas';
+import { LightsOutOverlay } from '../components/projector/LightsOutOverlay';
+import { BroadcastBanner } from '../components/projector/BroadcastBanner';
+import { PodiumCeremony } from '../components/projector/PodiumCeremony';
 import {
   isSupabaseConfigured,
   subscribeToBatchRealtime,
@@ -13,74 +20,34 @@ import { soundEngine } from '../lib/soundEngine';
 import { useServerClock } from '../lib/clockSync';
 import type { Batch, RaceEvent, TeamPublic } from '../types/game';
 
-/**
- * Vector Piranha Plant emerging from a Mario-Kart green warp pipe
- * for trackside scenery along the sunlit Grand Prix circuit.
- */
-const PiranhaPlantSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <svg viewBox="0 0 64 84" className={className} fill="none" aria-hidden="true">
-    {/* Green Stem & Leaves */}
-    <path d="M32 54 L32 34" stroke="#16A34A" strokeWidth="6" strokeLinecap="round" />
-    <ellipse cx="21" cy="46" rx="9" ry="5" transform="rotate(-22 21 46)" fill="#22C55E" stroke="#14532D" strokeWidth="1.5" />
-    <ellipse cx="43" cy="46" rx="9" ry="5" transform="rotate(22 43 46)" fill="#22C55E" stroke="#14532D" strokeWidth="1.5" />
-    {/* Red Spotted Head */}
-    <circle cx="32" cy="24" r="15" fill="#E11D48" stroke="#0F172A" strokeWidth="2" />
-    <circle cx="24" cy="18" r="3" fill="#FFFFFF" />
-    <circle cx="38" cy="15" r="2.6" fill="#FFFFFF" />
-    <circle cx="25" cy="30" r="2.5" fill="#FFFFFF" />
-    {/* Open Jaws + Teeth */}
-    <path d="M31 24 L47 16 L47 32 Z" fill="#0F172A" />
-    <path d="M37 21 L41 24 L37 27 Z" fill="#FFFFFF" />
-    <path d="M42 18 L46 21 L42 23 Z" fill="#FFFFFF" />
-    <path d="M42 25 L46 28 L42 30 Z" fill="#FFFFFF" />
-    {/* Green Warp Pipe */}
-    <rect x="14" y="54" width="36" height="9" rx="2.5" fill="#22C55E" stroke="#14532D" strokeWidth="2" />
-    <rect x="18" y="63" width="28" height="20" fill="#16A34A" stroke="#14532D" strokeWidth="2" />
-    <rect x="22" y="65" width="5" height="16" fill="#86EFAC" opacity="0.55" />
-  </svg>
-);
-
-/**
- * Fairytale Castle Finish Line silhouette on the eastern horizon.
- */
-const CastleFinishSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <svg viewBox="0 0 180 150" className={className} fill="none" aria-hidden="true">
-    {/* Side Turrets */}
-    <rect x="20" y="68" width="32" height="80" fill="#F8FAFC" stroke="#334155" strokeWidth="2" />
-    <polygon points="14,68 36,30 58,68" fill="#E11D48" stroke="#881337" strokeWidth="2" />
-    <rect x="128" y="68" width="32" height="80" fill="#F8FAFC" stroke="#334155" strokeWidth="2" />
-    <polygon points="122,68 144,30 166,68" fill="#E11D48" stroke="#881337" strokeWidth="2" />
-    {/* Central Keep */}
-    <rect x="48" y="52" width="84" height="96" fill="#FFFFFF" stroke="#334155" strokeWidth="2" />
-    <rect x="72" y="24" width="36" height="30" fill="#F8FAFC" stroke="#334155" strokeWidth="2" />
-    <polygon points="66,26 90,2 114,26" fill="#E11D48" stroke="#881337" strokeWidth="2" />
-    {/* Pennant Flag */}
-    <line x1="90" y1="2" x2="90" y2="-8" stroke="#F59E0B" strokeWidth="2" />
-    {/* Gold Vault Arch Gate */}
-    <path d="M72 148 V106 C72 95 108 95 108 106 V148 Z" fill="#1E293B" stroke="#F59E0B" strokeWidth="3" />
-    <circle cx="90" cy="74" r="10" fill="#FEF08A" stroke="#D97706" strokeWidth="2" />
-    <text x="90" y="78" textAnchor="middle" fill="#92400E" fontSize="11" fontWeight="900" fontFamily="JetBrains Mono, monospace">
-      {'</>'}
-    </text>
-  </svg>
-);
+const BANNER_EVENT_TYPES = new Set([
+  'VAULT_UNLOCK',
+  'RED_SHELL',
+  'CODE_GLITCH',
+  'SHIELD_BLOCK',
+  'NITRO',
+  'STAR_LAP',
+  'ANNOUNCEMENT',
+  'RACE_FINISH',
+]);
 
 export const ProjectorPage: React.FC = () => {
   const [batch, setBatch] = useState<Batch | null>(null);
   const [teams, setTeams] = useState<TeamPublic[]>([]);
   const [events, setEvents] = useState<RaceEvent[]>([]);
+  const [projectiles, setProjectiles] = useState<ProjectileCue[]>([]);
+  const [activeBanner, setActiveBanner] = useState<RaceEvent | null>(null);
   const [serverNow, setServerNow] = useState<string | null>(null);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [muted, setMuted] = useState(false);
 
-  // Load most recent active batch when Supabase is configured
+  // Load most recent batch (and poll lightly if none exists yet before Batch 1 opens)
   useEffect(() => {
     if (!supabase || !isSupabaseConfigured) return;
     const client = supabase;
-
     let cancelled = false;
 
-    const loadInitial = async () => {
+    const loadLatestBatch = async () => {
       const { data: batches } = await client
         .from('batches')
         .select('*')
@@ -89,7 +56,7 @@ export const ProjectorPage: React.FC = () => {
 
       if (cancelled || !batches || batches.length === 0) return;
       const latest = batches[0] as Batch;
-      setBatch(latest);
+      setBatch((prev) => (prev?.id === latest.id ? prev : latest));
       setServerNow(new Date().toISOString());
 
       const [{ data: teamRows }, { data: eventRows }] = await Promise.all([
@@ -112,19 +79,25 @@ export const ProjectorPage: React.FC = () => {
       }
     };
 
-    void loadInitial();
+    void loadLatestBatch();
+    const pollId = window.setInterval(() => {
+      void loadLatestBatch();
+    }, 8000);
+
     return () => {
       cancelled = true;
+      window.clearInterval(pollId);
     };
   }, []);
 
-  // Subscribe to live Realtime updates for the active batch
+  // Live Realtime updates on active batch
   useEffect(() => {
     if (!batch?.id || !isSupabaseConfigured) return;
 
     const channel = subscribeToBatchRealtime(batch.id, {
       onBatchChange: (updated) => {
         setBatch(updated);
+        setServerNow(new Date().toISOString());
       },
       onTeamChange: (updatedTeam) => {
         setTeams((prev) => {
@@ -138,7 +111,28 @@ export const ProjectorPage: React.FC = () => {
           if (prev.some((e) => e.id === newEvent.id)) return prev;
           return [newEvent, ...prev].slice(0, 8);
         });
-        // Trigger synthesized arcade audio cues
+
+        // Spawn arcing Red Shell / Code Glitch projectile on the 60 FPS canvas
+        if (newEvent.event_type === 'RED_SHELL' || newEvent.event_type === 'CODE_GLITCH') {
+          const cue: ProjectileCue = {
+            id: newEvent.id,
+            type: newEvent.event_type,
+            fromTeamId: newEvent.actor_team_id,
+            toTeamId: newEvent.target_team_id,
+            createdAt: Date.now(),
+          };
+          setProjectiles((prev) => [...prev.slice(-6), cue]);
+        }
+
+        // Trigger 2.8s Broadcast Center Banner
+        if (BANNER_EVENT_TYPES.has(newEvent.event_type)) {
+          setActiveBanner(newEvent);
+          window.setTimeout(() => {
+            setActiveBanner((curr) => (curr?.id === newEvent.id ? null : curr));
+          }, 2800);
+        }
+
+        // Synthesized offline arcade audio
         switch (newEvent.event_type) {
           case 'SEAT_JOINED':
             soundEngine.playSeatJoined();
@@ -176,20 +170,17 @@ export const ProjectorPage: React.FC = () => {
     return () => unsubscribeChannel(channel);
   }, [batch?.id]);
 
-  const clock = useServerClock(
-    serverNow,
-    batch?.ends_at,
-    batch?.status,
-    batch?.paused_at
-  );
-
+  const clock = useServerClock(serverNow, batch?.ends_at, batch?.status, batch?.paused_at);
   const isStarLapActive = Boolean(
     batch?.star_lap_until && clock.secondsUntil(batch.star_lap_until) > 0
   );
 
-  // Display live batch teams, or 20-car starting grid preview when awaiting first batch
-  const displayCars = useMemo(() => {
+  // Build 20-car canvas models (live teams, or 20-car Starting Grid preview when awaiting batch)
+  const trackCars: TrackCarModel[] = useMemo(() => {
     if (teams.length > 0) {
+      const sortedByScore = [...teams].sort((a, b) => b.score - a.score || a.seat_no - b.seat_no);
+      const leaderId = sortedByScore[0]?.score > 0 ? sortedByScore[0].id : null;
+
       return teams.map((t) => ({
         id: t.id,
         seatNo: t.seat_no,
@@ -201,7 +192,8 @@ export const ProjectorPage: React.FC = () => {
         shielded: t.current_vault < t.shield_until_vault,
         nitro: t.nitro_active,
         frozen: Boolean(t.frozen_until && clock.secondsUntil(t.frozen_until) > 0),
-        status: t.status,
+        glitched: Boolean(t.glitch_until && clock.secondsUntil(t.glitch_until) > 0),
+        isLeader: t.id === leaderId,
       }));
     }
 
@@ -216,17 +208,15 @@ export const ProjectorPage: React.FC = () => {
       shielded: false,
       nitro: false,
       frozen: false,
-      status: 'REGISTERED' as const,
+      glitched: false,
+      isLeader: false,
     }));
   }, [teams, clock]);
 
-  const topFive = useMemo(() => {
-    return [...displayCars]
-      .sort((a, b) => b.score - a.score || a.seatNo - b.seatNo)
-      .slice(0, 5);
-  }, [displayCars]);
-
-  const leaderId = teams.length > 0 && topFive[0]?.score > 0 ? topFive[0].id : null;
+  const topFive = useMemo(
+    () => [...trackCars].sort((a, b) => b.score - a.score || a.seatNo - b.seatNo).slice(0, 5),
+    [trackCars]
+  );
 
   const handleToggleAudio = () => {
     if (!audioUnlocked) {
@@ -236,9 +226,9 @@ export const ProjectorPage: React.FC = () => {
       setAudioUnlocked(true);
       setMuted(false);
     } else {
-      const nextMuted = !muted;
-      soundEngine.setMuted(nextMuted);
-      setMuted(nextMuted);
+      const next = !muted;
+      soundEngine.setMuted(next);
+      setMuted(next);
     }
   };
 
@@ -249,158 +239,66 @@ export const ProjectorPage: React.FC = () => {
 
   return (
     <div
-      className={`flex h-screen w-screen overflow-hidden bg-slate-950 text-white ${
+      className={`relative flex h-screen w-screen overflow-hidden bg-slate-950 text-white ${
         isStarLapActive ? 'star-lap-pulse' : ''
       }`}
     >
-      {/* LEFT 75% — LIVE 60 FPS F1 × MARIO KART GRAND PRIX CIRCUIT */}
-      <section className="relative flex w-[75%] flex-col overflow-hidden gp-sky-backdrop">
-        {/* Top Broadcast Header Strip */}
-        <header className="relative z-20 flex items-center justify-between px-6 pt-4 pb-2">
+      {/* F1 5-Red-Lights Countdown Overlay */}
+      {batch?.status === 'COUNTDOWN' && (
+        <LightsOutOverlay
+          startsAtIso={batch.starts_at}
+          serverNowIso={serverNow}
+          playAudio={audioUnlocked && !muted}
+        />
+      )}
+
+      {/* Center Broadcast Toast Banner */}
+      <BroadcastBanner event={activeBanner} />
+
+      {/* End-of-Race Top-3 Podium Ceremony */}
+      {batch?.status === 'FINISHED' && teams.length > 0 && (
+        <PodiumCeremony batchLabel={batch.label} teams={teams} />
+      )}
+
+      {/* LEFT 75% — 60 FPS F1 × MARIO KART GRAND PRIX CANVAS */}
+      <section className="relative flex w-[75%] flex-col overflow-hidden">
+        {/* Crisp Floating Top Broadcast Header over Sky */}
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 pt-3">
           <div className="flex items-center gap-4">
             <CodeHeistLogo size="sm" />
-            <div className="hidden xl:flex items-center gap-2 text-xs font-bold text-slate-800">
+            <div className="hidden xl:flex items-center gap-2 text-xs font-extrabold text-slate-900">
               <span>AITM DS Lab</span>
               <span aria-hidden="true">·</span>
               <span>{batch ? batch.label : 'Starting Grid Ready'}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-extrabold tracking-wide text-slate-900">
-            <span className="text-emerald-700">Sector 1 · Vault 1 (250)</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-amber-700">Sector 2 · Vault 2 (600)</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-rose-700">Sector 3 · Castle (1000+)</span>
+          <div className="flex items-center gap-3 rounded-xl bg-slate-950/75 px-4 py-1.5 text-xs font-extrabold backdrop-blur-xs">
+            <span className="text-emerald-300">Vault 1 (250)</span>
+            <span className="text-slate-500" aria-hidden="true">/</span>
+            <span className="text-amber-300">Vault 2 (600)</span>
+            <span className="text-slate-500" aria-hidden="true">/</span>
+            <span className="text-rose-300">Castle Finish (1000+)</span>
           </div>
         </header>
 
-        {/* Sunlit Daytime Scenery Horizon (Clouds, Ferris Wheel, Hills, Piranha Plants, Castle) */}
-        <div className="relative h-36 w-full shrink-0 overflow-hidden">
-          {/* Fluffy Sunlit Clouds */}
-          <div className="absolute left-12 top-4 h-10 w-28 rounded-full bg-white/85 blur-[1px]" />
-          <div className="absolute left-20 top-1 h-11 w-16 rounded-full bg-white/90" />
-          <div className="absolute left-[42%] top-6 h-9 w-32 rounded-full bg-white/80 blur-[1px]" />
-          <div className="absolute left-[48%] top-2 h-11 w-16 rounded-full bg-white/90" />
-
-          {/* Rolling Green Hills */}
-          <svg
-            viewBox="0 0 1200 140"
-            preserveAspectRatio="none"
-            className="absolute inset-x-0 bottom-0 h-24 w-full"
-            aria-hidden="true"
-          >
-            <path d="M0 140 Q180 45 380 110 T780 92 T1200 105 L1200 140 Z" fill="#4ADE80" />
-            <path d="M0 140 Q260 72 520 120 T1020 96 L1200 120 L1200 140 Z" fill="#22C55E" />
-          </svg>
-
-          {/* Trackside Piranha Plants */}
-          <PiranhaPlantSvg className="absolute bottom-0 left-[24%] h-20 w-16 drop-shadow-md" />
-          <PiranhaPlantSvg className="absolute bottom-0 left-[58%] h-20 w-16 drop-shadow-md" />
-
-          {/* Fairytale Castle Finish Line on Right Horizon */}
-          <CastleFinishSvg className="absolute right-4 bottom-0 h-32 w-40 drop-shadow-lg" />
-        </div>
-
-        {/* Royal Blue Track Barrier + Top Red-White F1 Kerb */}
-        <div className="h-3 w-full bg-blue-600 border-y border-blue-800 shrink-0" aria-hidden="true" />
-        <div className="f1-kerb-stripe h-3.5 w-full shrink-0" aria-hidden="true" />
-
-        {/* Multi-Sector Racing Tarmac with 20 Staggered F1 Lanes */}
-        <div className="relative flex-1 gp-asphalt overflow-hidden">
-          {/* Sector Vertical Gate Lines */}
-          <div
-            className="pointer-events-none absolute inset-y-0 left-[28%] border-l-2 border-dashed border-emerald-400/70"
-            aria-hidden="true"
-          >
-            <span className="absolute top-2 left-2 font-display text-sm font-extrabold tracking-wider text-emerald-300">
-              VAULT 1 GATE · 250 PTS
-            </span>
-          </div>
-
-          <div
-            className="pointer-events-none absolute inset-y-0 left-[61%] border-l-2 border-dashed border-amber-400/70"
-            aria-hidden="true"
-          >
-            <span className="absolute top-2 left-2 font-display text-sm font-extrabold tracking-wider text-amber-300">
-              VAULT 2 GATE · 600 PTS
-            </span>
-          </div>
-
-          {/* Checkered Finish Line on Far Right */}
-          <div
-            className="checkered-flag pointer-events-none absolute inset-y-0 right-6 w-5 opacity-90 shadow-lg"
-            aria-hidden="true"
+        <div className="h-full w-full flex-1">
+          <GrandPrixCanvas
+            cars={trackCars}
+            projectiles={projectiles}
+            isStarLapActive={isStarLapActive}
+            isRacing={batch?.status === 'RUNNING'}
           />
-
-          {/* Horizontal Racing Lane Dashes */}
-          <div className="pointer-events-none absolute inset-0 flex flex-col justify-evenly opacity-20" aria-hidden="true">
-            {Array.from({ length: 9 }).map((_, idx) => (
-              <div key={idx} className="w-full border-t border-dashed border-slate-300" />
-            ))}
-          </div>
-
-          {/* 20 Live F1 Cars in Staggered Non-Overlapping Lanes */}
-          <div className="relative h-full w-full px-6 py-4">
-            {displayCars.map((car, idx) => {
-              // Map score 0..1050 smoothly to X% (3% start grid -> 88% Castle finish)
-              const progressPct = Math.min(1, Math.max(0, car.score / 1050));
-              // Slight staggered grid offset when score === 0 so starting grid looks like F1 formation!
-              const gridOffsetPct = car.score === 0 ? (idx % 2 === 0 ? 1.5 : 5.2) : 0;
-              const leftPct = 2 + gridOffsetPct + progressPct * 84;
-              const laneRow = idx % 10;
-              const topPct = 3 + laneRow * 9.3 + (idx >= 10 ? 2.4 : 0);
-              const livery = getLivery(car.liveryIndex);
-              const isLeader = leaderId === car.id;
-
-              return (
-                <div
-                  key={car.id}
-                  className="absolute flex items-center gap-1.5 transition-transform duration-500 ease-out"
-                  style={{
-                    left: `${leftPct}%`,
-                    top: `${topPct}%`,
-                    transform: 'translate3d(0, 0, 0)',
-                  }}
-                >
-                  {/* Crisp Team Tag */}
-                  <span
-                    className="font-mono text-[11px] font-extrabold tabular-nums px-1.5 py-0.5 rounded bg-slate-950/90 border border-white/15 text-white shadow"
-                    style={{ borderColor: livery.primary }}
-                  >
-                    {car.tag}
-                  </span>
-
-                  <div className="relative flex items-center">
-                    {isLeader && (
-                      <Crown className="absolute -top-3.5 left-6 h-4 w-4 text-amber-400 drop-shadow" />
-                    )}
-                    <F1CarSvg
-                      liveryIndex={car.liveryIndex}
-                      width={78}
-                      shielded={car.shielded}
-                      nitro={car.nitro}
-                      frozen={car.frozen}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
-
-        {/* Bottom Red-White F1 Kerb + Royal Blue Barrier */}
-        <div className="f1-kerb-stripe h-3.5 w-full shrink-0" aria-hidden="true" />
-        <div className="h-3 w-full bg-blue-600 border-t border-blue-800 shrink-0" aria-hidden="true" />
       </section>
 
       {/* RIGHT 25% — LIVE BROADCAST TELEMETRY SIDEBAR */}
       <aside className="flex w-[25%] flex-col border-l border-slate-800 bg-slate-950">
         {/* Race Clock & Audio Controls */}
         <div className="border-b border-slate-800 p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold tracking-wider text-slate-400">
-              {batch ? batch.status : 'STANDBY GRID'}
+              {isStarLapActive ? '★ GOLD STAR LAP' : batch ? batch.status : 'STANDBY GRID'}
             </span>
             <button
               type="button"
@@ -410,12 +308,12 @@ export const ProjectorPage: React.FC = () => {
               {muted || !audioUnlocked ? (
                 <>
                   <VolumeX className="h-3.5 w-3.5 text-amber-400" />
-                  <span>{audioUnlocked ? 'Unmute SFX' : 'Enable Audio'}</span>
+                  <span>{audioUnlocked ? 'Unmute' : 'Enable Audio'}</span>
                 </>
               ) : (
                 <>
                   <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>SFX Active</span>
+                  <span>SFX On</span>
                 </>
               )}
             </button>
@@ -447,17 +345,17 @@ export const ProjectorPage: React.FC = () => {
             <span className="font-mono text-xs text-slate-400">PTS</span>
           </div>
 
-          <ol className="mt-3 space-y-2.5">
-            {topFive.map((car, index) => {
+          <ol className="mt-3 space-y-2">
+            {topFive.map((car, idx) => {
               const liv = getLivery(car.liveryIndex);
               return (
                 <li
                   key={car.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-3 py-2 border border-slate-800"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-2"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="w-5 font-mono text-xs font-extrabold tabular-nums text-slate-400">
-                      P{index + 1}
+                      P{idx + 1}
                     </span>
                     <span
                       className="h-5 w-1.5 shrink-0 rounded-full"
@@ -467,7 +365,7 @@ export const ProjectorPage: React.FC = () => {
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-white">{car.name}</p>
                       <p className="text-[11px] text-slate-400">
-                        {car.tag} · Vault {Math.min(car.vault, 3)}
+                        {car.tag} · {car.vault > 3 ? 'Castle Done' : `Vault ${car.vault}`}
                       </p>
                     </div>
                   </div>
@@ -490,7 +388,7 @@ export const ProjectorPage: React.FC = () => {
           <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
             {events.length === 0 ? (
               <p className="text-xs leading-relaxed text-slate-400">
-                Live race events — seat check-ins, 1st-to-unlock Vault bonuses, Red Shell hits, Shield blocks, and breakdowns — stream here in real time.
+                Seat check-ins, 1st-to-unlock Vault bonuses, Red Shell hits, Shield blocks, and breakdowns stream here in real time.
               </p>
             ) : (
               events.map((ev) => (

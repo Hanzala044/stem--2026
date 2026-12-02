@@ -1,0 +1,6 @@
+{
+  "name": "CODE HEIST — Grand Prix",
+  "description": "F1 Grand Prix meets Mario Kart Arcade live multiplayer coding race for 20 DS Lab PCs, Live Projector, and Admin Command Console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

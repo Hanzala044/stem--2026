@@ -721,6 +721,7 @@ export class ThreeGrandPrixEngine {
 
     sortedTeams.forEach((t, gridIdx) => {
       let c = existingByTeamId.get(t.id);
+      const wasExisting = Boolean(c);
       if (!c) {
         const liveryIdx =
           ((t.livery_index ?? t.seat_no - 1) % CAR_LIVERIES.length + CAR_LIVERIES.length) %
@@ -747,13 +748,30 @@ export class ThreeGrandPrixEngine {
         c.labelEl = div;
       }
 
+      const scoreIncreased = wasExisting && t.score > c.score;
       c.id = gridIdx;
       c.code = `T${String(t.seat_no).padStart(2, '0')}`;
       c.name = t.team_name;
       c.score = t.score;
       c.vault = t.current_vault;
       c.shield = t.current_vault < t.shield_until_vault;
-      c.nitroUntil = t.nitro_active ? nowSec + 2.5 : 0;
+      c.nitroUntil = t.nitro_active
+        ? Math.max(c.nitroUntil, nowSec + 2.5)
+        : scoreIncreased
+        ? Math.max(c.nitroUntil, nowSec + 2.0)
+        : c.nitroUntil > nowSec
+        ? c.nitroUntil
+        : 0;
+
+      if (scoreIncreased) {
+        this.spawnParticles(
+          c.root.position.clone().add(new THREE.Vector3(0, 1.4, 0)),
+          0xfacc15,
+          14,
+          9,
+          4
+        );
+      }
 
       if (t.frozen_until) {
         const remSec = (new Date(t.frozen_until).getTime() - nowMs) / 1000;
@@ -923,6 +941,44 @@ export class ThreeGrandPrixEngine {
         });
         this.callbacks.onFeed('🏆', ev.message);
         break;
+      case 'ANNOUNCEMENT': {
+        const meta = (ev.meta ?? {}) as Record<string, unknown>;
+        const isStageClear = Boolean(meta.puzzle_type || meta.stage_clear);
+        this.audio.beep(true);
+        if (actor) {
+          actor.nitroUntil = Math.max(actor.nitroUntil, now + 2.2);
+          this.spawnParticles(
+            actor.root.position.clone().add(new THREE.Vector3(0, 1.5, 0)),
+            0xfacc15,
+            20,
+            10,
+            5
+          );
+          this.spawnParticles(
+            actor.root.position.clone().add(new THREE.Vector3(0, 1.1, 0)),
+            0x38bdf8,
+            14,
+            8,
+            4
+          );
+        }
+        if (isStageClear) {
+          const ptsLabel = typeof meta.points === 'number' ? `+${meta.points} PTS • ` : '';
+          const totalLabel =
+            typeof meta.score === 'number'
+              ? `${meta.score} PTS Total`
+              : 'Advancing on the Grand Prix Circuit';
+          this.callbacks.onBanner({
+            kicker: 'STAGE CLEARED!',
+            title: ev.message.toUpperCase(),
+            sub: `${ptsLabel}${totalLabel}`,
+            icon: '🏁',
+            gradientClass: 'from-amber-500 via-rose-500 to-indigo-600',
+          });
+        }
+        this.callbacks.onFeed('🏁', ev.message);
+        break;
+      }
       default:
         this.callbacks.onFeed('📢', ev.message);
         break;

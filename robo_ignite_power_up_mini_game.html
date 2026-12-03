@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROBO-IGNITE: Power-Up — CODE HEIST Grand Prix | AITM DS Lab</title>
+
+  <!-- Tailwind CSS for responsive Grand Prix HUD layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- CODE HEIST Grand Prix Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800;1,900&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      color: #0f172a;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .font-racing { font-family: 'Barlow Condensed', system-ui, sans-serif; }
+    .font-hud { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    .font-code { font-family: 'JetBrains Mono', monospace; }
+
+    /* Sunlit Grand Prix Sky & Track Backdrop (Matches Website Theme) */
+    .blueprint-bg {
+      background: linear-gradient(
+        180deg,
+        #0284c7 0%,
+        #38bdf8 34%,
+        #bae6fd 58%,
+        #f0f9ff 100%
+      );
+    }
+
+    /* Formula 1 Red-and-White Track Kerb Stripe */
+    .f1-kerb-stripe {
+      background: repeating-linear-gradient(
+        -55deg,
+        #e11d48 0px,
+        #e11d48 22px,
+        #ffffff 22px,
+        #ffffff 44px
+      );
+    }
+
+    /* High-Contrast CODE HEIST Cockpit Card */
+    .cyber-panel {
+      background: #ffffff;
+      border: 2px solid rgba(15, 23, 42, 0.15);
+      box-shadow: 0 14px 30px -10px rgba(15, 23, 42, 0.16);
+      color: #0f172a;
+    }
+
+    /* Poster-style angled title gradient */
+    .title-white {
+      background: linear-gradient(180deg, #ffffff 20%, #cbd5e1 90%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 0 rgba(15, 23, 42, 0.9));
+    }
+    .title-red {
+      background: linear-gradient(180deg, #fb7185 10%, #e11d48 85%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 0 rgba(69, 10, 10, 0.9));
+    }
+
+    /* Checkered Grand Prix Pattern */
+    .checkered-flag {
+      background-image:
+        linear-gradient(45deg, #0f172a 25%, transparent 25%),
+        linear-gradient(-45deg, #0f172a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #0f172a 75%),
+        linear-gradient(-45deg, transparent 75%, #0f172a 75%);
+      background-size: 10px 10px;
+      background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+      background-color: #ffffff;
+    }
+
+    /* Angled Section Badge (01, 02, 03...) */
+    .badge-skew {
+      transform: skewX(-14deg);
+    }
+    .badge-unskew {
+      transform: skewX(14deg);
+    }
+
+    /* Scattered Part Card Interaction */
+    .part-card {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+      touch-action: none;
+      user-select: none;
+    }
+    .part-card:hover:not(.part-placed) {
+      transform: translateY(-4px) scale(1.03);
+      border-color: rgba(56, 189, 248, 0.9);
+      box-shadow: 0 10px 24px rgba(14, 165, 233, 0.28);
+    }
+    .part-selected {
+      border-color: #facc15 !important;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55), 0 0 24px rgba(250, 204, 21, 0.35) !important;
+      transform: translateY(-3px) scale(1.03);
+    }
+    .part-placed {
+      opacity: 0.32;
+      filter: grayscale(0.7);
+      pointer-events: none;
+    }
+
+    /* Holographic Assembly Slot */
+    .holo-slot {
+      transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .holo-slot.slot-empty {
+      border: 2px dashed rgba(56, 189, 248, 0.65);
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.18), rgba(14, 165, 233, 0.04));
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.18);
+      animation: holoPulse 2.4s ease-in-out infinite;
+    }
+    .holo-slot.slot-hover {
+      border: 2px solid #facc15 !important;
+      background: radial-gradient(circle, rgba(250, 204, 21, 0.3), rgba(250, 204, 21, 0.08)) !important;
+      box-shadow: 0 0 24px rgba(250, 204, 21, 0.55) !important;
+      transform: scale(1.08);
+    }
+    .holo-slot.slot-filled {
+      border: 2px solid rgba(52, 211, 153, 0.75);
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.16), transparent 72%);
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.3);
+      animation: snapIn 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .holo-slot.slot-error {
+      border: 2px solid #fb7185 !important;
+      background: rgba(244, 63, 94, 0.28) !important;
+      animation: shakeX 0.36s ease;
+    }
+
+    @keyframes holoPulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.18); }
+      50% { box-shadow: 0 0 24px rgba(56, 189, 248, 0.45); }
+    }
+    @keyframes snapIn {
+      0% { transform: scale(1.22); }
+      60% { transform: scale(0.95); }
+      100% { transform: scale(1); }
+    }
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      45% { transform: translateX(7px); }
+      70% { transform: translateX(-5px); }
+      90% { transform: translateX(4px); }
+    }
+    @keyframes powerSurge {
+      0% { filter: brightness(1) drop-shadow(0 0 12px #38bdf8); transform: scale(1); }
+      45% { filter: brightness(1.6) drop-shadow(0 0 40px #facc15); transform: scale(1.06); }
+      100% { filter: brightness(1.1) drop-shadow(0 0 26px #34d399); transform: scale(1); }
+    }
+    .power-surge-active {
+      animation: powerSurge 1.2s ease-out forwards;
+    }
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .float-bob {
+      animation: floatBob 2.6s ease-in-out infinite;
+    }
+
+    /* Command Block Arcade Pill Buttons */
+    .cmd-block {
+      position: relative;
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+      user-select: none;
+    }
+    .cmd-block:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+    .cmd-block:active {
+      transform: translateY(1px) scale(0.98);
+    }
+    .cmd-green {
+      background: linear-gradient(180deg, #34d399 0%, #10b981 55%, #047857 100%);
+      border: 1.5px solid #a7f3d0;
+      box-shadow: 0 4px 0 #064e3b, 0 0 16px rgba(16, 185, 129, 0.35);
+    }
+    .cmd-blue {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 55%, #0369a1 100%);
+      border: 1.5px solid #bae6fd;
+      box-shadow: 0 4px 0 #0c4a6e, 0 0 16px rgba(14, 165, 233, 0.32);
+    }
+    .cmd-cyan {
+      background: linear-gradient(180deg, #22d3ee 0%, #0891b2 55%, #155e75 100%);
+      border: 1.5px solid #a5f3fc;
+      box-shadow: 0 4px 0 #164e63, 0 0 16px rgba(34, 211, 238, 0.35);
+    }
+    .cmd-red {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 55%, #9f1239 100%);
+      border: 1.5px solid #fecdd3;
+      box-shadow: 0 4px 0 #4c0519, 0 0 16px rgba(225, 29, 72, 0.35);
+    }
+
+    /* Drag Ghost Layer */
+    #drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.12);
+      filter: drop-shadow(0 12px 24px rgba(0, 212, 255, 0.55));
+      display: none;
+    }
+
+    /* Custom Scrollbars */
+    .cyber-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .cyber-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    .cyber-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.4); border-radius: 999px; }
+
+    /* Responsive Canvas */
+    #map-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="blueprint-bg flex flex-col min-h-screen lg:h-screen lg:overflow-hidden">
+
+  <!-- Floating Drag Ghost for Smooth Pointer / Touch Drag-and-Drop -->
+  <div id="drag-ghost"></div>
+
+  <div class="f1-kerb-stripe h-2.5 w-full shrink-0"></div>
+
+  <!-- ====================================================================== -->
+  <!-- TOP PIT-WALL HEADER — CODE HEIST GRAND PRIX THEME                      -->
+  <!-- ====================================================================== -->
+  <header class="w-full border-b border-slate-800 bg-slate-950 text-white sticky top-0 z-40 shadow-md">
+    <div class="w-full px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Institution Badge -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center shadow shrink-0 font-racing italic font-black text-white">
+          F1
+        </div>
+        <div class="leading-tight">
+          <div class="font-code text-[11px] font-bold tracking-wider text-rose-500 uppercase">CODE HEIST · DS LAB</div>
+          <div class="text-[11px] text-slate-300 font-medium">Anjuman ITM · Grand Prix Mini-Game</div>
+        </div>
+      </div>
+
+      <!-- Center: ROBO-IGNITE POWER-UP Logo -->
+      <div class="flex flex-col items-center">
+        <div class="flex items-center gap-2 italic tracking-tight">
+          <div class="checkered-flag w-5 h-3.5 rounded-sm hidden sm:block"></div>
+          <h1 class="font-racing font-black text-2xl sm:text-3xl leading-none">
+            <span class="title-white">ROBO-IGNITE</span>
+            <span class="title-red ml-1">POWER-UP</span>
+          </h1>
+          <div class="checkered-flag w-5 h-3.5 rounded-sm hidden sm:block"></div>
+        </div>
+        <div class="text-[10px] font-hud font-bold tracking-[0.22em] text-slate-400 uppercase mt-0.5">
+          Assemble • Program • Reach the Goal
+        </div>
+      </div>
+
+      <!-- Right: 5-Minute Challenge Timer, Score & Audio -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <div id="timer-box" class="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-900 border border-slate-700">
+          <span class="text-sm">⏱️</span>
+          <div class="leading-none">
+            <div class="text-[9px] font-hud font-bold uppercase tracking-widest text-slate-400">TIME LEFT</div>
+            <div id="game-timer" class="font-code text-lg font-extrabold text-white">05:00</div>
+          </div>
+        </div>
+
+        <div class="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-900 border border-slate-700">
+          <span class="text-sm">⭐</span>
+          <div class="leading-none">
+            <div class="text-[9px] font-hud font-bold uppercase tracking-widest text-slate-400">SCORE</div>
+            <div id="game-score" class="font-code text-lg font-extrabold text-emerald-400">0</div>
+          </div>
+        </div>
+
+        <button onclick="promptTeamName()" id="team-name-btn" title="Set Team Name" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-hud text-xs font-bold transition">
+          👤 <span id="team-name-label">PLAYER 1</span>
+        </button>
+
+        <button onclick="toggleLeaderboardPanel()" id="lb-toggle-btn" title="Toggle Live Leaderboard" class="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-hud text-xs font-bold transition">
+          🏆 <span id="lb-rank-pill">#1</span>
+        </button>
+
+        <button onclick="toggleMute()" id="mute-btn" title="Toggle Sound Effects" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white text-sm transition">
+          🔊
+        </button>
+        <button onclick="toggleFullscreen()" id="fs-btn" title="Toggle Fullscreen" class="p-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm transition">
+          ⛶
+        </button>
+        <button onclick="resetFullGame()" title="Restart Mini-Game" class="p-2 rounded-xl bg-slate-900 hover:bg-rose-600 border border-slate-700 text-white text-sm transition">
+          ↺
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ====================================================================== -->
+  <!-- FEEDBACK TOAST BANNER (REPLACES ALERT/CONFIRM)                         -->
+  <!-- ====================================================================== -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-full max-w-lg px-4"></div>
+
+  <!-- ====================================================================== -->
+  <!-- MAIN FULL-SCREEN GAME STAGE CONTAINER                                  -->
+  <!-- ====================================================================== -->
+  <main class="flex-1 min-h-0 w-full px-3 py-2.5 flex flex-col gap-2.5">
+
+    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <!-- LEFT + CENTER STAGES (9 COLS) -->
+      <div class="lg:col-span-9 min-h-0 flex flex-col">
+        <!-- PHASE 1: SCATTERED PARTS + HOLOGRAM ASSEMBLY STATION -->
+        <section id="phase-assembly" class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
+
+          <!-- 01 SCATTERED PARTS TRAY -->
+          <div class="lg:col-span-4 cyber-panel rounded-2xl p-3 flex flex-col min-h-0">
+            <div class="flex items-center justify-between mb-2 shrink-0">
+              <div class="inline-flex items-center gap-2">
+                <span class="badge-skew inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-racing text-xs shadow">
+                  <span class="badge-unskew inline-block">01</span>
+                </span>
+                <h2 class="font-racing italic text-base font-black tracking-tight uppercase text-slate-900">SCATTERED PARTS</h2>
+              </div>
+              <span id="parts-counter" class="font-code text-xs font-black px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-300 text-slate-800">0 / 7</span>
+            </div>
+
+            <p class="text-[11px] text-slate-600 mb-2 shrink-0">
+              <strong class="text-rose-600">Drag &amp; drop</strong> each component into its matching slot—or <strong class="text-slate-900">click part, then slot</strong>.
+            </p>
+
+            <div id="scattered-parts-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2 flex-1 min-h-0 overflow-y-auto cyber-scroll">
+            </div>
+
+            <div class="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px] text-slate-500 shrink-0">
+              <span>Match Left vs. Right!</span>
+              <button onclick="autoAssembleDemo()" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-hud font-bold transition">
+                ⚡ QUICK DEMO
+              </button>
+            </div>
+          </div>
+
+          <!-- 02 HOLOGRAPHIC ASSEMBLY STATION -->
+          <div class="lg:col-span-5 cyber-panel rounded-2xl p-3 flex flex-col relative overflow-hidden min-h-[380px]">
+            <div class="flex items-center justify-between mb-2 shrink-0">
+              <div class="inline-flex items-center gap-2">
+                <span class="badge-skew inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-racing text-xs shadow">
+                  <span class="badge-unskew inline-block">02</span>
+                </span>
+                <h2 class="font-racing italic text-base font-black tracking-tight uppercase text-slate-900">PIT GARAGE ASSEMBLY</h2>
+              </div>
+              <span id="assembly-badge" class="font-code text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-700">
+                HOLOGRAM BAY
+              </span>
+            </div>
+
+            <div class="relative flex-1 min-h-0 flex items-center justify-center rounded-xl bg-slate-900 border-2 border-slate-800 overflow-hidden">
+              <div class="absolute inset-0 pointer-events-none opacity-25" style="background: repeating-linear-gradient(0deg, rgba(56,189,248,0.12) 0px, rgba(56,189,248,0.12) 1px, transparent 1px, transparent 6px);"></div>
+              <div class="absolute bottom-4 w-64 h-12 rounded-[100%] border-2 border-rose-500/60 bg-rose-500/15 shadow-[0_0_30px_rgba(225,29,72,0.35)] pointer-events-none"></div>
+              <div class="absolute bottom-6 w-44 h-7 rounded-[100%] border border-cyan-300/70 bg-cyan-300/20 pointer-events-none"></div>
+
+              <div id="assembly-rig" class="relative w-[300px] h-[380px] select-none scale-90 sm:scale-100">
+                <svg viewBox="0 0 300 380" class="absolute inset-0 w-full h-full pointer-events-none">
+                  <line x1="150" y1="108" x2="150" y2="128" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.65" />
+                  <line x1="90" y1="155" x2="112" y2="155" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.65" />
+                  <line x1="188" y1="155" x2="210" y2="155" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.65" />
+                  <line x1="126" y1="224" x2="126" y2="242" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.65" />
+                  <line x1="174" y1="224" x2="174" y2="242" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.65" />
+                  <line x1="150" y1="298" x2="150" y2="314" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" opacity="0.65" />
+                  <g id="torso-shell">
+                    <rect x="106" y="122" width="88" height="104" rx="22" fill="rgba(14,165,233,0.12)" stroke="#38bdf8" stroke-width="2.5" />
+                    <rect x="118" y="134" width="64" height="80" rx="14" fill="rgba(15,23,42,0.75)" stroke="rgba(56,189,248,0.5)" stroke-width="1.5" />
+                    <rect x="134" y="110" width="32" height="14" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+                    <path d="M114 218 L186 218 L178 236 L122 236 Z" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+                  </g>
+                </svg>
+
+                <div class="holo-slot slot-empty absolute rounded-2xl flex flex-col items-center justify-center cursor-pointer" data-slot="head" style="left: 96px; top: 14px; width: 108px; height: 92px;"><span class="slot-label font-hud text-[10px] font-bold tracking-wider text-cyan-300/90 uppercase">HEAD</span></div>
+                <div class="holo-slot slot-empty absolute rounded-2xl flex flex-col items-center justify-center cursor-pointer" data-slot="leftArm" style="left: 24px; top: 122px; width: 76px; height: 98px;"><span class="slot-label font-hud text-[10px] font-bold tracking-wider text-cyan-300/90 uppercase text-center leading-tight">LEFT<br/>ARM</span></div>
+                <div class="holo-slot slot-empty absolute rounded-xl flex flex-col items-center justify-center cursor-pointer" data-slot="battery" style="left: 118px; top: 140px; width: 64px; height: 66px;"><span class="slot-label font-hud text-[9px] font-bold tracking-wider text-amber-300 uppercase text-center leading-tight">⚡<br/>CORE</span></div>
+                <div class="holo-slot slot-empty absolute rounded-2xl flex flex-col items-center justify-center cursor-pointer" data-slot="rightArm" style="left: 200px; top: 122px; width: 76px; height: 98px;"><span class="slot-label font-hud text-[10px] font-bold tracking-wider text-cyan-300/90 uppercase text-center leading-tight">RIGHT<br/>ARM</span></div>
+                <div class="holo-slot slot-empty absolute rounded-2xl flex flex-col items-center justify-center cursor-pointer" data-slot="leftLeg" style="left: 88px; top: 236px; width: 58px; height: 66px;"><span class="slot-label font-hud text-[9px] font-bold tracking-wider text-cyan-300/90 uppercase text-center leading-tight">LEFT<br/>LEG</span></div>
+                <div class="holo-slot slot-empty absolute rounded-2xl flex flex-col items-center justify-center cursor-pointer" data-slot="rightLeg" style="left: 154px; top: 236px; width: 58px; height: 66px;"><span class="slot-label font-hud text-[9px] font-bold tracking-wider text-cyan-300/90 uppercase text-center leading-tight">RIGHT<br/>LEG</span></div>
+                <div class="holo-slot slot-empty absolute rounded-2xl flex flex-col items-center justify-center cursor-pointer" data-slot="wheels" style="left: 92px; top: 308px; width: 116px; height: 58px;"><span class="slot-label font-hud text-[10px] font-bold tracking-wider text-cyan-300/90 uppercase">WHEELS / BASE</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 03 DIAGNOSTICS, POWER CHECK & DEPLOY PANEL -->
+          <div class="lg:col-span-3 cyber-panel rounded-2xl p-3 flex flex-col justify-between gap-2.5 min-h-0">
+            <div>
+              <div class="flex items-center gap-2 mb-2">
+                <span class="badge-skew inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-racing text-xs shadow">
+                  <span class="badge-unskew inline-block">03</span>
+                </span>
+                <h2 class="font-racing italic text-base font-black tracking-tight uppercase text-slate-900">DIAGNOSTICS</h2>
+              </div>
+
+              <div class="space-y-2">
+                <div id="chk-parts" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+                  <span class="chk-icon w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px]">○</span>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-bold text-slate-800">Chassis Parts</div>
+                    <div id="chk-parts-sub" class="text-[10px] text-slate-500">0 of 6 locked</div>
+                  </div>
+                </div>
+
+                <div id="chk-battery" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+                  <span class="chk-icon w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px]">○</span>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-bold text-slate-800">Battery Core</div>
+                    <div id="chk-battery-sub" class="text-[10px] text-slate-500">Waiting for ⚡ Core</div>
+                  </div>
+                </div>
+
+                <div id="chk-power" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+                  <span class="chk-icon w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px]">○</span>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-bold text-slate-800">Power Check</div>
+                    <div id="chk-power-sub" class="text-[10px] text-slate-500">Assemble 7 parts</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-2.5 p-2.5 rounded-xl bg-sky-50 border border-sky-200 space-y-1 text-[11px] text-slate-700">
+                <div class="font-hud text-[10px] font-extrabold tracking-widest text-rose-600 uppercase">MISSION BRIEFING</div>
+                <div>⏱️ <strong>Limit:</strong> 5 Minutes</div>
+                <div>⭐ <strong>Bonus:</strong> Golden Stars</div>
+                <div>⚡ <strong>Jump:</strong> Ramps &amp; Cones</div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <button id="btn-power-check" onclick="runPowerCheck()" disabled
+                class="w-full py-2.5 px-3 rounded-xl font-racing italic tracking-wide text-sm uppercase transition flex items-center justify-center gap-1.5 bg-slate-200 text-slate-400 cursor-not-allowed">
+                <span>⚡</span>
+                <span>RUN POWER CHECK</span>
+              </button>
+
+              <button id="btn-deploy-bot" onclick="deployToArena()"
+                class="hidden w-full py-3 px-3 rounded-xl font-racing italic tracking-wide text-sm uppercase transition flex items-center justify-center gap-1.5 bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white shadow-[0_4px_0_#9f1239]">
+                <span>🏎️</span>
+                <span>DEPLOY TO START GRID</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PHASE 2: COMMAND PROGRAMMING + ISOMETRIC 3D GAME MAP -->
+        <section id="phase-arena" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-3 flex-1 min-h-0">
+
+          <!-- 04 COMMAND / NO-CODE PROGRAMMING PANEL -->
+          <div class="xl:col-span-5 cyber-panel rounded-2xl p-3 flex flex-col gap-2 min-h-0">
+            <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div class="inline-flex items-center gap-2">
+                <span class="badge-skew inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-racing text-xs shadow">
+                  <span class="badge-unskew inline-block">04</span>
+                </span>
+                <h2 class="font-racing italic text-base font-black tracking-tight uppercase text-slate-900">RACE COMMANDS</h2>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button onclick="loadLevel(0)" id="lvl-btn-0" class="lvl-pill px-2 py-0.5 rounded-lg text-[10px] font-hud font-bold bg-rose-600 text-white">LVL 1</button>
+                <button onclick="loadLevel(1)" id="lvl-btn-1" class="lvl-pill px-2 py-0.5 rounded-lg text-[10px] font-hud font-bold bg-slate-200 text-slate-700 hover:bg-slate-300">LVL 2</button>
+                <button onclick="loadLevel(2)" id="lvl-btn-2" class="lvl-pill px-2 py-0.5 rounded-lg text-[10px] font-hud font-bold bg-slate-200 text-slate-700 hover:bg-slate-300">LVL 3</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 flex-1 min-h-0">
+              <div class="sm:col-span-5 flex flex-col gap-1.5 min-h-0 overflow-y-auto cyber-scroll">
+                <div class="text-[9px] font-hud font-extrabold tracking-widest text-slate-500 uppercase">CLICK OR DRAG</div>
+                <button draggable="true" ondragstart="onPaletteDragStart(event, 'START')" onclick="addCommand('START')" class="cmd-block cmd-green rounded-xl px-2.5 py-2 text-left text-[11px] font-hud font-bold tracking-wider text-white flex items-center gap-1.5"><span>▶</span><span>START</span></button>
+                <button draggable="true" ondragstart="onPaletteDragStart(event, 'POWER_ON')" onclick="addCommand('POWER_ON')" class="cmd-block cmd-green rounded-xl px-2.5 py-2 text-left text-[11px] font-hud font-bold tracking-wider text-white flex items-center gap-1.5"><span>⚡</span><span>POWER ON</span></button>
+                <button draggable="true" ondragstart="onPaletteDragStart(event, 'MOVE_FORWARD')" onclick="addCommand('MOVE_FORWARD')" class="cmd-block cmd-blue rounded-xl px-2.5 py-2 text-left text-[11px] font-hud font-bold tracking-wider text-white flex items-center gap-1.5"><span>⬆️</span><span>MOVE FORWARD</span></button>
+                <button draggable="true" ondragstart="onPaletteDragStart(event, 'TURN_LEFT')" onclick="addCommand('TURN_LEFT')" class="cmd-block cmd-blue rounded-xl px-2.5 py-2 text-left text-[11px] font-hud font-bold tracking-wider text-white flex items-center gap-1.5"><span>↩️</span><span>TURN LEFT</span></button>
+                <button draggable="true" ondragstart="onPaletteDragStart(event, 'TURN_RIGHT')" onclick="addCommand('TURN_RIGHT')" class="cmd-block cmd-blue rounded-xl px-2.5 py-2 text-left text-[11px] font-hud font-bold tracking-wider text-white flex items-center gap-1.5"><span>↪️</span><span>TURN RIGHT</span></button>
+                <button draggable="true" ondragstart="onPaletteDragStart(event, 'JUMP')" onclick="addCommand('JUMP')" class="cmd-block cmd-cyan rounded-xl px-2.5 py-2 text-left text-[11px] font-hud font-bold tracking-wider text-white flex items-center gap-1.5"><span>🦘</span><span>JUMP</span></button>
+                <button draggable="true" ondragstart="onPaletteDragStart(event, 'END')" onclick="addCommand('END')" class="cmd-block cmd-red rounded-xl px-2.5 py-2 text-left text-[11px] font-hud font-bold tracking-wider text-white flex items-center gap-1.5"><span>🏁</span><span>END</span></button>
+              </div>
+
+              <div class="sm:col-span-7 flex flex-col bg-slate-950 border-2 border-slate-800 rounded-xl overflow-hidden min-h-0">
+                <div class="px-2.5 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0">
+                  <span class="font-code text-[10px] font-bold tracking-wider text-slate-300 uppercase">&lt;/&gt; RACE SEQUENCE</span>
+                  <button onclick="clearProgram()" class="text-[10px] font-hud font-bold text-rose-400 hover:text-white px-1.5 py-0.5 rounded bg-rose-500/15 hover:bg-rose-600 transition">CLEAR</button>
+                </div>
+
+                <div id="program-dropzone" ondragover="onWorkspaceDragOver(event)" ondragleave="onWorkspaceDragLeave(event)" ondrop="onWorkspaceDrop(event)" class="flex-1 min-h-0 p-2 space-y-1 overflow-y-auto cyber-scroll transition"></div>
+
+                <div class="p-2 bg-slate-900 border-t border-slate-800 flex items-center gap-1.5 shrink-0">
+                  <button id="btn-run-sim" onclick="runSimulation()" class="flex-1 py-2 px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white font-racing italic text-sm tracking-wide shadow-[0_3px_0_#065f46] transition flex items-center justify-center gap-1">
+                    <span>▶</span><span>LIGHTS OUT &amp; RUN</span>
+                  </button>
+                  <button onclick="resetRobotPosition()" title="Reset Robot to Start" class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-hud text-[11px] font-bold transition">↺</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 05 INTERACTIVE ISOMETRIC 3D GAME MAP -->
+          <div class="xl:col-span-7 cyber-panel rounded-2xl p-3 flex flex-col gap-2 min-h-[380px]">
+            <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div class="inline-flex items-center gap-2 min-w-0">
+                <span class="badge-skew inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-racing text-xs shadow">
+                  <span class="badge-unskew inline-block">05</span>
+                </span>
+                <div class="min-w-0">
+                  <h2 id="level-title" class="font-racing italic text-base font-black tracking-tight uppercase text-slate-900 truncate">GRAND PRIX PIT CIRCUIT</h2>
+                  <div id="level-subtitle" class="text-[11px] text-slate-500 truncate">Guide the assembled bot from START to GOAL and grab the Star!</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="togglePathGuide()" id="btn-guide" class="px-2 py-1 rounded-lg text-[10px] font-hud font-extrabold bg-sky-100 border border-sky-400 text-sky-900 transition">💡 GUIDE: ON</button>
+                <button onclick="backToAssembly()" class="px-2 py-1 rounded-lg text-[10px] font-hud font-extrabold bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 transition">🔧 BOT</button>
+              </div>
+            </div>
+
+            <div id="map-canvas-wrap" class="relative flex-1 min-h-0 rounded-xl overflow-hidden bg-slate-900 border-2 border-slate-800 shadow-inner">
+              <canvas id="map-canvas"></canvas>
+
+              <div class="absolute top-2.5 left-2.5 pointer-events-none flex flex-wrap items-center gap-1.5">
+                <div class="px-2 py-1 rounded-lg bg-slate-950/85 border border-slate-700 text-[10px] font-code text-slate-200">FACING: <span id="hud-facing" class="font-extrabold text-white">EAST →</span></div>
+                <div class="px-2 py-1 rounded-lg bg-slate-950/85 border border-amber-400/60 text-[10px] font-code text-amber-200">STARS: <span id="hud-stars" class="font-extrabold text-amber-300">0 / 1</span></div>
+              </div>
+
+              <div class="absolute bottom-2 left-2 right-2 pointer-events-none flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-hud">
+                <div class="flex flex-wrap items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-950/85 border border-white/15 text-slate-100">
+                  <span>🟨/🔺 = <strong class="text-amber-300">JUMP</strong></span>
+                  <span class="text-slate-500">|</span>
+                  <span>📦/🚧 = <strong class="text-rose-400">SOLID</strong></span>
+                  <span class="text-slate-500">|</span>
+                  <span>⭐ = <strong class="text-amber-300">+50 PTS</strong></span>
+                </div>
+                <div id="sim-status-pill" class="px-2 py-1 rounded-lg bg-emerald-600 border border-emerald-300 text-white font-bold">READY ON START GRID</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT SIDEBAR (3 COLS): 06 LIVE TELEMETRY LEADERBOARD -->
+      <aside id="leaderboard-panel" class="lg:col-span-3 cyber-panel rounded-2xl overflow-hidden flex flex-col min-h-0">
+        <div class="px-3.5 py-2.5 bg-gradient-to-r from-rose-600 via-rose-500 to-orange-500 flex items-center justify-between border-b border-rose-700/30 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm">🏁</span>
+            <h2 class="font-racing italic text-sm font-black tracking-wider uppercase text-white flex items-center gap-1.5">
+              <span>LIVE TELEMETRY</span>
+              <span class="text-[9px] px-1.5 py-0.5 rounded-full bg-black/25 text-emerald-200 font-bold">● SYNCED</span>
+            </h2>
+          </div>
+          <button onclick="clearLocalLeaderboard()" class="px-1.5 py-0.5 rounded bg-black/25 hover:bg-black/45 text-white text-[9px] font-hud font-bold">RESET</button>
+        </div>
+        <div class="px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[10px] font-code font-bold text-slate-700 shrink-0" id="lb-summary">RANK #1</div>
+        <div id="leaderboard-list" class="flex-1 min-h-0 p-2 space-y-1.5 overflow-y-auto bg-slate-50"></div>
+      </aside>
+    </div>
+
+    <!-- 07 CORE RACE FLOW PROGRESS BAR -->
+    <footer class="shrink-0 cyber-panel rounded-xl px-3 py-1.5 flex flex-wrap items-center gap-2">
+      <div class="inline-flex items-center gap-1.5 mr-2 shrink-0">
+        <span class="badge-skew inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-racing text-[10px]">
+          <span class="badge-unskew inline-block">07</span>
+        </span>
+        <span class="font-hud text-[11px] font-extrabold tracking-wider uppercase text-slate-800">RACE FLOW</span>
+      </div>
+
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 flex-1" id="flow-stepper">
+        <div data-step="0" class="flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition"><span>🔧</span><span>Scatter Parts</span></div>
+        <div data-step="1" class="flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition"><span>⚙️</span><span>Assemble Bot</span></div>
+        <div data-step="2" class="flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition"><span>🏎️</span><span>Deploy Grid</span></div>
+        <div data-step="3" class="flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition"><span>&lt;/&gt;</span><span>Commands</span></div>
+        <div data-step="4" class="flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition"><span>▶</span><span>Run Sim</span></div>
+        <div data-step="5" class="flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition"><span>🏁</span><span>Reach Goal</span></div>
+      </div>
+    </footer>
+  </main>
+  <div class="f1-kerb-stripe h-2.5 w-full shrink-0"></div>
+
+  <!-- ====================================================================== -->
+  <!-- VICTORY / TIME-UP MODAL OVERLAY                                        -->
+  <!-- ====================================================================== -->
+  <div id="result-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="cyber-panel rounded-3xl max-w-md w-full p-6 text-center relative overflow-hidden border-2 border-slate-900">
+      <div class="f1-kerb-stripe h-3 w-full absolute top-0 left-0 right-0"></div>
+      <div id="modal-emoji" class="text-5xl mt-4 mb-2">🏆</div>
+      <div id="modal-kicker" class="font-hud text-xs font-extrabold tracking-[0.22em] text-rose-600 uppercase">CIRCUIT COMPLETE!</div>
+      <h3 id="modal-title" class="font-racing text-3xl text-slate-900 mt-1 italic font-black">GOAL REACHED!</h3>
+      <p id="modal-desc" class="text-sm text-slate-600 mt-2">Your assembled robot executed the program flawlessly!</p>
+
+      <div id="modal-stats" class="grid grid-cols-3 gap-2 mt-5 mb-6">
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[10px] font-hud font-bold text-slate-500 uppercase">COMMANDS</div>
+          <div id="stat-cmds" class="font-code text-lg font-extrabold text-sky-700">0</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+          <div class="text-[10px] font-hud font-bold text-amber-800 uppercase">STARS</div>
+          <div id="stat-stars" class="font-code text-lg font-extrabold text-amber-600">0</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div class="text-[10px] font-hud font-bold text-emerald-800 uppercase">SCORE</div>
+          <div id="stat-score" class="font-code text-lg font-extrabold text-emerald-700">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-2.5">
+        <button id="modal-primary-btn" onclick="handleModalPrimary()"
+          class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white font-racing italic font-black text-base tracking-wide shadow-[0_4px_0_#9f1239] transition">
+          NEXT CIRCUIT ▶
+        </button>
+        <button onclick="closeResultModal()"
+          class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-hud text-xs font-extrabold transition">
+          CLOSE
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- COMPLETE GAME ENGINE (AUDIO, SVG PARTS, ASSEMBLY, PROGRAMMER, 3D MAP)  -->
+  <!-- ====================================================================== -->
+  <script>
+    // ========================================================================
+    // 1. SYNTHESIZED OFFLINE ROBOTICS & ARCADE AUDIO ENGINE (Web Audio API)
+    // ========================================================================
+    class RoboAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      ensure() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+      play(freq, dur = 0.12, type = 'triangle', vol = 0.13, delay = 0, slideTo = null) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+      snap() {
+        this.play(520, 0.08, 'triangle', 0.14, 0, 880);
+        this.play(980, 0.1, 'sine', 0.11, 0.06);
+      }
+      error() {
+        this.play(195, 0.15, 'sawtooth', 0.13, 0, 120);
+        this.play(140, 0.18, 'sawtooth', 0.12, 0.12, 95);
+      }
+      powerUp() {
+        [330, 440, 554, 659, 880, 1174].forEach((f, i) =>
+          this.play(f, 0.16, 'triangle', 0.13, i * 0.075)
+        );
+      }
+      click() {
+        this.play(680, 0.05, 'sine', 0.08);
+      }
+      step() {
+        this.play(320, 0.07, 'triangle', 0.09, 0, 460);
+      }
+      turn() {
+        this.play(420, 0.06, 'sine', 0.08, 0, 340);
+      }
+      jump() {
+        this.play(260, 0.24, 'triangle', 0.14, 0, 820);
+      }
+      star() {
+        this.play(880, 0.1, 'sine', 0.14, 0);
+        this.play(1318, 0.22, 'triangle', 0.15, 0.08);
+      }
+      crash() {
+        this.play(160, 0.26, 'sawtooth', 0.16, 0, 48);
+      }
+      win() {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
+          this.play(f, 0.22, 'triangle', 0.15, i * 0.09)
+        );
+      }
+    }
+    const sfx = new RoboAudio();
+
+    // ========================================================================
+    // 2. CUSTOM HIGH-DETAIL INLINE SVG ROBOT PARTS (MATCHING POSTER DESIGN!)
+    // ========================================================================
+    const ROBOT_PARTS = [
+      {
+        id: 'head',
+        label: 'Head',
+        svg: `
+          <svg viewBox="0 0 110 90" class="w-full h-full drop-shadow-[0_4px_10px_rgba(0,212,255,0.35)]">
+            <!-- Red Side Ear-Pods -->
+            <rect x="6" y="34" width="12" height="24" rx="5" fill="#ef1a2d" stroke="#fca5a5" stroke-width="1.5"/>
+            <rect x="92" y="34" width="12" height="24" rx="5" fill="#ef1a2d" stroke="#fca5a5" stroke-width="1.5"/>
+            <!-- Glossy White Helmet Shell -->
+            <rect x="15" y="14" width="80" height="62" rx="28" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2.5"/>
+            <!-- Red Top Racing Stripe -->
+            <path d="M40 14 Q55 10 70 14 L67 24 Q55 21 43 24 Z" fill="#ef1a2d"/>
+            <!-- Dark Glass Visor -->
+            <rect x="24" y="29" width="62" height="36" rx="16" fill="#061224" stroke="#38bdf8" stroke-width="2"/>
+            <!-- Cute Glowing Cyan Smiling Eyes -->
+            <path d="M36 47 Q43 38 50 47" fill="none" stroke="#22d3ee" stroke-width="4.2" stroke-linecap="round"/>
+            <path d="M60 47 Q67 38 74 47" fill="none" stroke="#22d3ee" stroke-width="4.2" stroke-linecap="round"/>
+            <!-- Subtle Chin Smile Glow -->
+            <path d="M49 56 Q55 60 61 56" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+            <!-- Visor Highlight -->
+            <ellipse cx="42" cy="35" rx="10" ry="3" fill="#ffffff" opacity="0.22"/>
+          </svg>`,
+      },
+      {
+        id: 'battery',
+        label: 'Battery Core',
+        svg: `
+          <svg viewBox="0 0 80 76" class="w-full h-full drop-shadow-[0_0_12px_rgba(250,204,21,0.5)]">
+            <!-- Top Terminals -->
+            <rect x="20" y="6" width="14" height="8" rx="3" fill="#94a3b8"/>
+            <rect x="46" y="6" width="14" height="8" rx="3" fill="#94a3b8"/>
+            <!-- Metallic Outer Casing -->
+            <rect x="10" y="13" width="60" height="54" rx="11" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
+            <rect x="16" y="19" width="48" height="42" rx="7" fill="#0b1528" stroke="#f59e0b" stroke-width="1.5"/>
+            <!-- Glowing Energy Lightning Bolt -->
+            <polygon points="44,23 29,43 39,43 35,57 51,37 41,37" fill="#facc15" stroke="#fef08a" stroke-width="1"/>
+            <!-- Corner Bolts -->
+            <circle cx="15" cy="18" r="2" fill="#38bdf8"/>
+            <circle cx="65" cy="18" r="2" fill="#38bdf8"/>
+            <circle cx="15" cy="62" r="2" fill="#38bdf8"/>
+            <circle cx="65" cy="62" r="2" fill="#38bdf8"/>
+          </svg>`,
+      },
+      {
+        id: 'wheels',
+        label: 'Wheels / Base',
+        svg: `
+          <svg viewBox="0 0 124 64" class="w-full h-full drop-shadow-[0_4px_10px_rgba(34,211,238,0.4)]">
+            <!-- Central Axle Chassis -->
+            <rect x="28" y="20" width="68" height="24" rx="10" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+            <rect x="46" y="25" width="32" height="14" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+            <circle cx="62" cy="32" r="4" fill="#22d3ee"/>
+            <!-- Left Neon Tire -->
+            <rect x="6" y="8" width="26" height="48" rx="11" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+            <ellipse cx="19" cy="32" rx="6" ry="15" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.5"/>
+            <!-- Right Neon Tire -->
+            <rect x="92" y="8" width="26" height="48" rx="11" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+            <ellipse cx="105" cy="32" rx="6" ry="15" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.5"/>
+          </svg>`,
+      },
+      {
+        id: 'leftArm',
+        label: 'Left Arm',
+        svg: `
+          <svg viewBox="0 0 80 100" class="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.4)]">
+            <!-- Shoulder Ball Joint -->
+            <circle cx="56" cy="24" r="14" fill="#ef1a2d" stroke="#fecdd3" stroke-width="1.5"/>
+            <circle cx="56" cy="24" r="6" fill="#0f172a"/>
+            <!-- Upper Arm -->
+            <path d="M48 28 L26 48 L36 60 L58 40 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+            <!-- Elbow Joint -->
+            <circle cx="28" cy="54" r="9" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+            <!-- Forearm & Gripper Hand -->
+            <rect x="18" y="58" width="20" height="24" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+            <path d="M18 80 Q28 94 38 80" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+          </svg>`,
+      },
+      {
+        id: 'rightArm',
+        label: 'Right Arm',
+        svg: `
+          <svg viewBox="0 0 80 100" class="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.4)]">
+            <!-- Shoulder Ball Joint -->
+            <circle cx="24" cy="24" r="14" fill="#ef1a2d" stroke="#fecdd3" stroke-width="1.5"/>
+            <circle cx="24" cy="24" r="6" fill="#0f172a"/>
+            <!-- Upper Arm -->
+            <path d="M32 28 L54 48 L44 60 L22 40 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+            <!-- Elbow Joint -->
+            <circle cx="52" cy="54" r="9" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+            <!-- Forearm & Gripper Hand -->
+            <rect x="42" y="58" width="20" height="24" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+            <path d="M42 80 Q52 94 62 80" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+          </svg>`,
+      },
+      {
+        id: 'leftLeg',
+        label: 'Left Leg',
+        svg: `
+          <svg viewBox="0 0 70 78" class="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.4)]">
+            <!-- Knee Joint -->
+            <rect x="22" y="6" width="26" height="14" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+            <!-- Armored Shin -->
+            <path d="M18 18 L52 18 L56 58 L14 58 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+            <!-- Red Racing Accent -->
+            <rect x="26" y="24" width="18" height="8" rx="3" fill="#ef1a2d"/>
+            <!-- Boot Sole -->
+            <rect x="10" y="56" width="50" height="14" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+          </svg>`,
+      },
+      {
+        id: 'rightLeg',
+        label: 'Right Leg',
+        svg: `
+          <svg viewBox="0 0 70 78" class="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.4)]">
+            <!-- Knee Joint -->
+            <rect x="22" y="6" width="26" height="14" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+            <!-- Armored Shin -->
+            <path d="M18 18 L52 18 L56 58 L14 58 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+            <!-- Red Racing Accent -->
+            <rect x="26" y="24" width="18" height="8" rx="3" fill="#ef1a2d"/>
+            <!-- Boot Sole -->
+            <rect x="10" y="56" width="50" height="14" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+          </svg>`,
+      },
+    ];
+
+    // ========================================================================
+    // 3. THREE VERIFIED ISOMETRIC CIRCUITS (6x5 GRID)
+    // Coordinate convention:
+    //   dir 0 = +x (Up-Right / NE)
+    //   dir 1 = +y (Down-Right / SE)
+    //   dir 2 = -x (Down-Left / SW)
+    //   dir 3 = -y (Up-Left / NW)
+    // ========================================================================
+    const DIRS = [
+      { dx: 1, dy: 0, label: 'EAST →' },
+      { dx: 0, dy: 1, label: 'SOUTH ↓' },
+      { dx: -1, dy: 0, label: 'WEST ←' },
+      { dx: 0, dy: -1, label: 'NORTH ↑' },
+    ];
+
+    const LEVELS = [
+      {
+        id: 0,
+        title: 'GAME MAP • BLUEPRINT CIRCUIT',
+        subtitle: 'Drive to the Golden Star, turn past the barrier, JUMP the ramp & reach GOAL!',
+        cols: 6,
+        rows: 5,
+        start: { x: 0, y: 3, dir: 0 },
+        goal: { x: 5, y: 2 },
+        stars: [{ x: 2, y: 3 }],
+        crates: [{ x: 1, y: 2 }, { x: 4, y: 0 }, { x: 1, y: 1 }],
+        barriers: [{ x: 2, y: 1 }, { x: 3, y: 3 }],
+        cones: [{ x: 3, y: 4 }, { x: 4, y: 3 }],
+        ramps: [{ x: 3, y: 2, dir: 0 }],
+        // Glowing cyan guide path (matches Panel 05 of the blueprint!)
+        guidePath: [
+          { x: 0, y: 3 }, { x: 1, y: 3 }, { x: 2, y: 3 },
+          { x: 2, y: 2 }, { x: 3, y: 2 }, { x: 4, y: 2 }, { x: 5, y: 2 }
+        ],
+        starterProgram: ['START', 'POWER_ON', 'MOVE_FORWARD'],
+      },
+      {
+        id: 1,
+        title: 'GAME MAP • STAR CHICANE',
+        subtitle: 'Hop over the Orange Cone, grab both Stars, launch off the Ramp & reach GOAL!',
+        cols: 6,
+        rows: 5,
+        start: { x: 0, y: 4, dir: 3 },
+        goal: { x: 5, y: 0 },
+        stars: [{ x: 0, y: 1 }, { x: 4, y: 1 }],
+        crates: [{ x: 1, y: 3 }, { x: 1, y: 2 }, { x: 2, y: 0 }, { x: 5, y: 1 }],
+        barriers: [{ x: 2, y: 2 }, { x: 3, y: 2 }, { x: 4, y: 2 }],
+        cones: [{ x: 0, y: 2 }],
+        ramps: [{ x: 3, y: 1, dir: 0 }],
+        guidePath: [
+          { x: 0, y: 4 }, { x: 0, y: 3 }, { x: 0, y: 2 }, { x: 0, y: 1 },
+          { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 },
+          { x: 4, y: 0 }, { x: 5, y: 0 }
+        ],
+        starterProgram: ['START', 'POWER_ON'],
+      },
+      {
+        id: 2,
+        title: 'GAME MAP • GRAND CYBER ARENA',
+        subtitle: 'Triple-jump master challenge! Chain turns and jumps through the full arena.',
+        cols: 6,
+        rows: 5,
+        start: { x: 0, y: 1, dir: 1 },
+        goal: { x: 5, y: 3 },
+        stars: [{ x: 0, y: 3 }, { x: 2, y: 1 }],
+        crates: [{ x: 1, y: 1 }, { x: 1, y: 2 }, { x: 5, y: 1 }, { x: 5, y: 2 }],
+        barriers: [{ x: 3, y: 2 }, { x: 3, y: 3 }, { x: 2, y: 4 }],
+        cones: [{ x: 1, y: 3 }],
+        ramps: [{ x: 3, y: 1, dir: 0 }, { x: 4, y: 2, dir: 1 }],
+        guidePath: [
+          { x: 0, y: 1 }, { x: 0, y: 2 }, { x: 0, y: 3 },
+          { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 2, y: 2 }, { x: 2, y: 1 },
+          { x: 3, y: 1 }, { x: 4, y: 1 }, { x: 4, y: 2 }, { x: 4, y: 3 }, { x: 5, y: 3 }
+        ],
+        starterProgram: ['START', 'POWER_ON'],
+      },
+    ];
+
+    const CMD_META = {
+      START:        { label: 'START',        icon: '▶',  colorClass: 'text-emerald-300', badge: 'bg-emerald-500/20 border-emerald-400/40' },
+      POWER_ON:     { label: 'POWER ON',     icon: '⚡', colorClass: 'text-emerald-300', badge: 'bg-emerald-500/20 border-emerald-400/40' },
+      MOVE_FORWARD: { label: 'MOVE FORWARD', icon: '⬆️', colorClass: 'text-sky-300',     badge: 'bg-sky-500/20 border-sky-400/40' },
+      TURN_LEFT:    { label: 'TURN LEFT',    icon: '↩️', colorClass: 'text-sky-300',     badge: 'bg-sky-500/20 border-sky-400/40' },
+      TURN_RIGHT:   { label: 'TURN RIGHT',   icon: '↪️', colorClass: 'text-sky-300',     badge: 'bg-sky-500/20 border-sky-400/40' },
+      JUMP:         { label: 'JUMP',         icon: '🦘', colorClass: 'text-cyan-300',    badge: 'bg-cyan-500/25 border-cyan-400/50' },
+      END:          { label: 'END',          icon: '🏁', colorClass: 'text-rose-300',    badge: 'bg-rose-500/20 border-rose-400/40' },
+    };
+
+    // ========================================================================
+    // 4. GLOBAL GAME STATE
+    // ========================================================================
+    let timeLeftSec = 300; // 5-Minute Challenge
+    let timerInterval = null;
+    let gameOver = false;
+    let totalScore = 0;
+    let completedLevels = new Set();
+
+    // Phase 1: Assembly State
+    let placedParts = {};
+    let selectedPartId = null;
+    let pointerDragPartId = null;
+    let powerChecked = false;
+    let currentPhase = 'assembly'; // 'assembly' | 'arena'
+    let activeFlowStep = 0; // 0..5
+
+    // Phase 2: Programming & Isometric Map State
+    let currentLevelIdx = 0;
+    let programBlocks = [];
+    let showPathGuide = true;
+    let isSimulating = false;
+    let activeExecLine = -1;
+    let simCancelToken = 0;
+    let draggedWorkspaceIdx = null;
+    let modalNextAction = 'next'; // 'next' | 'restart'
+
+    // Live Isometric Robot Visual State (smoothly interpolated at 60 FPS)
+    let botVis = {
+      x: 0,
+      y: 3,
+      z: 0,       // jump arc height
+      dir: 0,
+      powered: true,
+      shake: 0,
+      collectedStars: new Set(),
+    };
+    let mapParticles = [];
+
+    // Canvas references
+    let mapCanvas = null;
+    let mapCtx = null;
+    let animTime = 0;
+
+    // ========================================================================
+    // 5. TOAST NOTIFICATIONS & FLOW STEPPER UI
+    // ========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const styles = {
+        info: 'bg-slate-900/95 border-cyan-400/70 text-cyan-100',
+        success: 'bg-emerald-950/95 border-emerald-400/80 text-emerald-100',
+        error: 'bg-rose-950/95 border-rose-400/80 text-rose-100',
+        warn: 'bg-amber-950/95 border-amber-400/80 text-amber-100',
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2 rounded-xl border text-xs sm:text-sm font-hud font-bold shadow-2xl backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function updateFlowStepper(stepIdx) {
+      activeFlowStep = Math.max(activeFlowStep, stepIdx);
+      document.querySelectorAll('.flow-step').forEach((el) => {
+        const s = Number(el.dataset.step);
+        if (s < stepIdx) {
+          el.className = 'flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition bg-emerald-50 border-emerald-400 text-emerald-800';
+        } else if (s === stepIdx) {
+          el.className = 'flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition bg-rose-600 border-rose-700 text-white shadow-sm';
+        } else {
+          el.className = 'flow-step flex items-center justify-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-hud font-bold transition bg-slate-100 border-slate-200 text-slate-500';
+        }
+      });
+    }
+
+    function updateScoreUI() {
+      document.getElementById('game-score').textContent = totalScore;
+      syncLeaderboardScore();
+    }
+
+    // ========================================================================
+    // 5B. LIVE LEADERBOARD SYNC (BroadcastChannel + localStorage)
+    // ========================================================================
+    const LB_STORAGE_KEY = 'robo_ignite_leaderboard_v1';
+    const LB_TEAM_KEY = 'robo_ignite_team_name_v1';
+    const lbChannel = typeof BroadcastChannel !== 'undefined'
+      ? new BroadcastChannel('robo_ignite_leaderboard')
+      : null;
+
+    let currentTeamName = localStorage.getItem(LB_TEAM_KEY) || `BOT-${Math.floor(100 + Math.random() * 900)}`;
+    localStorage.setItem(LB_TEAM_KEY, currentTeamName);
+
+    function getLeaderboardEntries() {
+      try {
+        const raw = localStorage.getItem(LB_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLeaderboardEntries(entries) {
+      try {
+        localStorage.setItem(LB_STORAGE_KEY, JSON.stringify(entries));
+      } catch {}
+    }
+
+    function syncLeaderboardScore() {
+      const nameEl = document.getElementById('team-name-label');
+      if (nameEl) nameEl.textContent = currentTeamName;
+
+      const entries = getLeaderboardEntries();
+      const idx = entries.findIndex((e) => e.name === currentTeamName);
+      const record = {
+        name: currentTeamName,
+        score: totalScore,
+        circuits: completedLevels.size,
+        updatedAt: Date.now(),
+      };
+      if (idx >= 0) entries[idx] = record;
+      else entries.push(record);
+
+      entries.sort((a, b) => (b.score - a.score) || (b.circuits - a.circuits) || (a.updatedAt - b.updatedAt));
+      saveLeaderboardEntries(entries);
+      if (lbChannel) {
+        lbChannel.postMessage({ type: 'SYNC', entries });
+      }
+      renderLeaderboard(entries);
+    }
+
+    function renderLeaderboard(entries = getLeaderboardEntries()) {
+      const list = document.getElementById('leaderboard-list');
+      const rankPill = document.getElementById('lb-rank-pill');
+      const summary = document.getElementById('lb-summary');
+      if (!list) return;
+
+      const sorted = [...entries].sort((a, b) => (b.score - a.score) || (b.circuits - a.circuits));
+      const myIdx = sorted.findIndex((e) => e.name === currentTeamName);
+      const myRank = myIdx >= 0 ? myIdx + 1 : 1;
+      if (rankPill) rankPill.textContent = `#${myRank}`;
+      if (summary) summary.textContent = `RANK #${myRank} OF ${Math.max(1, sorted.length)}`;
+
+      list.innerHTML = sorted.slice(0, 12).map((entry, i) => {
+        const isMe = entry.name === currentTeamName;
+        const badgeClass = i === 0 ? 'bg-amber-400 text-slate-950' : i === 1 ? 'bg-slate-300 text-slate-900' : i === 2 ? 'bg-orange-400 text-slate-950' : 'bg-slate-200 text-slate-700';
+        return `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs ${
+            isMe ? 'bg-rose-50 border-rose-500 shadow-sm' : 'bg-white border-slate-200'
+          }">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 rounded-md flex items-center justify-center font-code text-[10px] font-black shrink-0 ${badgeClass}">${i + 1}</span>
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 truncate text-[11px]">${entry.name} ${isMe ? '<span class="text-[8px] px-1 rounded bg-rose-600 text-white font-extrabold ml-1">YOU</span>' : ''}</div>
+                <div class="text-[9px] font-code text-slate-500">Circuits: ${entry.circuits || 0}/3</div>
+              </div>
+            </div>
+            <div class="font-code font-black text-emerald-700 shrink-0">${entry.score}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function promptTeamName() {
+      const next = window.prompt('Enter your Team / Player Name for the Live Leaderboard:', currentTeamName);
+      if (next && next.trim()) {
+        currentTeamName = next.trim().slice(0, 20).toUpperCase();
+        localStorage.setItem(LB_TEAM_KEY, currentTeamName);
+        syncLeaderboardScore();
+        showToast(`Team name set to ${currentTeamName}!`, 'success');
+      }
+    }
+
+    function toggleLeaderboardPanel() {
+      const el = document.getElementById('leaderboard-panel');
+      if (el) el.classList.toggle('hidden');
+      setTimeout(resizeMapCanvas, 50);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+      setTimeout(resizeMapCanvas, 150);
+    }
+
+    function clearLocalLeaderboard() {
+      saveLeaderboardEntries([]);
+      syncLeaderboardScore();
+      showToast('Leaderboard cleared!', 'info');
+    }
+
+    if (lbChannel) {
+      lbChannel.onmessage = (ev) => {
+        if (ev.data?.type === 'SYNC') {
+          renderLeaderboard(ev.data.entries);
+        }
+      };
+    }
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === LB_STORAGE_KEY) renderLeaderboard();
+    });
+
+    // ========================================================================
+    // 6. 5-MINUTE COUNTDOWN TIMER
+    // ========================================================================
+    function startTimer() {
+      clearInterval(timerInterval);
+      renderTimer();
+      timerInterval = setInterval(() => {
+        if (gameOver) return;
+        timeLeftSec = Math.max(0, timeLeftSec - 1);
+        renderTimer();
+        if (timeLeftSec <= 0) {
+          gameOver = true;
+          clearInterval(timerInterval);
+          sfx.error();
+          openResultModal({
+            emoji: '⏰',
+            kicker: 'TIME EXPIRED',
+            title: '5-MINUTE CHALLENGE OVER',
+            desc: 'The clock hit 00:00! Reset the station and try beating your score.',
+            cmds: programBlocks.length,
+            stars: botVis.collectedStars.size,
+            score: totalScore,
+            btnLabel: 'TRY AGAIN ↺',
+            action: 'restart',
+          });
+        }
+      }, 1000);
+    }
+
+    function renderTimer() {
+      const m = Math.floor(timeLeftSec / 60);
+      const s = timeLeftSec % 60;
+      const el = document.getElementById('game-timer');
+      const box = document.getElementById('timer-box');
+      el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      if (timeLeftSec <= 30) {
+        box.classList.add('animate-pulse', 'border-rose-400');
+      } else {
+        box.classList.remove('animate-pulse');
+      }
+    }
+
+    // ========================================================================
+    // 7. PHASE 1: SCATTERED PARTS & HOLOGRAM ASSEMBLY STATION
+    // ========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function initAssemblyStation() {
+      placedParts = {};
+      selectedPartId = null;
+      powerChecked = false;
+      const grid = document.getElementById('scattered-parts-grid');
+      const randomized = shuffleArray(ROBOT_PARTS);
+
+      grid.innerHTML = randomized
+        .map(
+          (p) => `
+          <div class="part-card rounded-xl bg-slate-50 border-2 border-slate-200 hover:border-rose-500 p-2 flex flex-col items-center justify-between gap-1 cursor-grab"
+               data-part-id="${p.id}">
+            <div class="w-14 h-12 sm:w-16 sm:h-14 flex items-center justify-center pointer-events-none">${p.svg}</div>
+            <div class="font-hud text-[11px] font-extrabold tracking-wide text-slate-800 pointer-events-none">${p.label}</div>
+          </div>`
+        )
+        .join('');
+
+      // Wire smooth unified Pointer Drag-and-Drop + Click-to-Select for every part card
+      grid.querySelectorAll('.part-card').forEach((card) => {
+        card.addEventListener('pointerdown', (e) => {
+          const partId = card.dataset.partId;
+          if (placedParts[partId]) return;
+          e.preventDefault();
+          sfx.click();
+
+          // Select immediately so click-to-place also works effortlessly
+          selectPart(partId);
+
+          // Begin pointer drag tracking
+          pointerDragPartId = partId;
+          const partObj = ROBOT_PARTS.find((x) => x.id === partId);
+          const ghost = document.getElementById('drag-ghost');
+          ghost.innerHTML = `<div class="w-24 h-24">${partObj.svg}</div>`;
+          ghost.style.left = `${e.clientX}px`;
+          ghost.style.top = `${e.clientY}px`;
+          ghost.style.display = 'block';
+        });
+      });
+
+      // Reset all 7 hologram slots
+      document.querySelectorAll('.holo-slot').forEach((slot) => {
+        const sId = slot.dataset.slot;
+        const labels = {
+          head: 'HEAD',
+          leftArm: 'LEFT<br/>ARM',
+          battery: '⚡<br/>CORE',
+          rightArm: 'RIGHT<br/>ARM',
+          leftLeg: 'LEFT<br/>LEG',
+          rightLeg: 'RIGHT<br/>LEG',
+          wheels: 'WHEELS / BASE',
+        };
+        slot.className = 'holo-slot slot-empty absolute rounded-2xl flex flex-col items-center justify-center cursor-pointer';
+        slot.innerHTML = `<span class="slot-label font-hud text-[10px] font-bold tracking-wider ${sId === 'battery' ? 'text-amber-300' : 'text-cyan-300/90'} uppercase text-center leading-tight">${labels[sId]}</span>`;
+
+        // Click-to-place support
+        slot.onclick = () => {
+          if (selectedPartId && !placedParts[sId]) {
+            attemptPlacePart(selectedPartId, sId);
+          }
+        };
+      });
+
+      // Reset Torso & Diagnostics UI
+      const rig = document.getElementById('assembly-rig');
+      rig.classList.remove('power-surge-active', 'float-bob');
+      document.getElementById('torso-shell').querySelector('rect').setAttribute('fill', 'rgba(14,165,233,0.12)');
+      document.getElementById('assembly-badge').textContent = 'HOLOGRAM BAY';
+      document.getElementById('assembly-badge').className = 'font-code text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-700';
+      document.getElementById('btn-deploy-bot').classList.add('hidden');
+      updateDiagnosticsUI();
+      updateFlowStepper(0);
+    }
+
+    function selectPart(partId) {
+      selectedPartId = partId;
+      document.querySelectorAll('.part-card').forEach((c) => {
+        c.classList.toggle('part-selected', c.dataset.partId === partId);
+      });
+    }
+
+    // Global pointermove / pointerup listeners for buttery-smooth Assembly drag & drop
+    window.addEventListener('pointermove', (e) => {
+      if (!pointerDragPartId) return;
+      const ghost = document.getElementById('drag-ghost');
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+
+      // Highlight hovered hologram slot
+      document.querySelectorAll('.holo-slot').forEach((slot) => {
+        const rect = slot.getBoundingClientRect();
+        const over =
+          e.clientX >= rect.left - 12 &&
+          e.clientX <= rect.right + 12 &&
+          e.clientY >= rect.top - 12 &&
+          e.clientY <= rect.bottom + 12;
+        slot.classList.toggle('slot-hover', over && !placedParts[slot.dataset.slot]);
+      });
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!pointerDragPartId) return;
+      const partId = pointerDragPartId;
+      pointerDragPartId = null;
+      document.getElementById('drag-ghost').style.display = 'none';
+
+      let targetSlotId = null;
+      document.querySelectorAll('.holo-slot').forEach((slot) => {
+        slot.classList.remove('slot-hover');
+        const rect = slot.getBoundingClientRect();
+        if (
+          e.clientX >= rect.left - 14 &&
+          e.clientX <= rect.right + 14 &&
+          e.clientY >= rect.top - 14 &&
+          e.clientY <= rect.bottom + 14
+        ) {
+          targetSlotId = slot.dataset.slot;
+        }
+      });
+
+      if (targetSlotId && !placedParts[targetSlotId]) {
+        attemptPlacePart(partId, targetSlotId);
+      }
+    });
+
+    function attemptPlacePart(partId, slotId) {
+      const slotEl = document.querySelector(`.holo-slot[data-slot="${slotId}"]`);
+      if (partId === slotId) {
+        // Correct Match!
+        const partObj = ROBOT_PARTS.find((p) => p.id === partId);
+        placedParts[partId] = true;
+        selectedPartId = null;
+        sfx.snap();
+
+        // Mark tray card placed
+        const card = document.querySelector(`.part-card[data-part-id="${partId}"]`);
+        if (card) {
+          card.classList.remove('part-selected');
+          card.classList.add('part-placed');
+        }
+
+        // Render full glossy SVG part inside hologram slot
+        slotEl.classList.remove('slot-empty', 'slot-hover', 'slot-error');
+        slotEl.classList.add('slot-filled');
+        slotEl.innerHTML = `<div class="w-full h-full p-0.5">${partObj.svg}</div>`;
+
+        totalScore += 15;
+        updateScoreUI();
+        updateDiagnosticsUI();
+        updateFlowStepper(1);
+
+        const count = Object.keys(placedParts).length;
+        if (count === 7) {
+          showToast('All 7 parts locked in! Hit ⚡ RUN POWER CHECK!', 'success');
+        }
+      } else {
+        // Wrong Slot Feedback
+        sfx.error();
+        slotEl.classList.remove('slot-error');
+        void slotEl.offsetWidth;
+        slotEl.classList.add('slot-error');
+        const partObj = ROBOT_PARTS.find((p) => p.id === partId);
+        showToast(`Wrong slot! "${partObj.label}" doesn't fit there.`, 'error');
+        setTimeout(() => slotEl.classList.remove('slot-error'), 420);
+      }
+    }
+
+    function updateDiagnosticsUI() {
+      const count = Object.keys(placedParts).length;
+      const hasBattery = !!placedParts.battery;
+      const chassisCount = count - (hasBattery ? 1 : 0);
+
+      document.getElementById('parts-counter').textContent = `${count} / 7`;
+
+      // Checklist 1: Chassis parts (6/6)
+      const c1 = document.getElementById('chk-parts');
+      document.getElementById('chk-parts-sub').textContent =
+        chassisCount === 6 ? 'All 6 chassis parts locked!' : `${chassisCount} of 6 chassis parts locked`;
+      setCheckStyle(c1, chassisCount === 6);
+
+      // Checklist 2: Battery Core
+      const c2 = document.getElementById('chk-battery');
+      document.getElementById('chk-battery-sub').textContent =
+        hasBattery ? '⚡ Battery Core online!' : 'Waiting for ⚡ Power Core';
+      setCheckStyle(c2, hasBattery);
+
+      // Checklist 3: Power Check
+      const c3 = document.getElementById('chk-power');
+      document.getElementById('chk-power-sub').textContent = powerChecked
+        ? 'Systems 100% nominal!'
+        : count === 7
+        ? 'Ready — click Run Power Check!'
+        : 'Assemble all 7 parts first';
+      setCheckStyle(c3, powerChecked);
+
+      // Enable Power Check button once all 7 parts are placed
+      const pwrBtn = document.getElementById('btn-power-check');
+      if (count === 7 && !powerChecked) {
+        pwrBtn.disabled = false;
+        pwrBtn.className =
+          'w-full py-2.5 px-3 rounded-xl font-racing italic tracking-wide text-sm uppercase transition flex items-center justify-center gap-1.5 bg-gradient-to-b from-amber-400 to-orange-500 hover:brightness-105 text-slate-950 shadow-[0_4px_0_#9a3412] animate-pulse cursor-pointer';
+      } else if (powerChecked) {
+        pwrBtn.disabled = true;
+        pwrBtn.className =
+          'w-full py-2.5 px-3 rounded-xl font-racing italic tracking-wide text-xs uppercase flex items-center justify-center gap-1.5 bg-emerald-100 text-emerald-800 border-2 border-emerald-400 cursor-default';
+        pwrBtn.innerHTML = '<span>✓</span><span>POWER NOMINAL</span>';
+      } else {
+        pwrBtn.disabled = true;
+        pwrBtn.className =
+          'w-full py-2.5 px-3 rounded-xl font-racing italic tracking-wide text-sm uppercase transition flex items-center justify-center gap-1.5 bg-slate-200 text-slate-400 cursor-not-allowed';
+        pwrBtn.innerHTML = '<span>⚡</span><span>RUN POWER CHECK</span>';
+      }
+    }
+
+    function setCheckStyle(cardEl, done) {
+      const icon = cardEl.querySelector('.chk-icon');
+      if (done) {
+        cardEl.className = 'flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-400 text-emerald-950 transition';
+        icon.className = 'chk-icon w-5 h-5 rounded-full bg-emerald-600 text-white font-extrabold flex items-center justify-center text-[10px]';
+        icon.textContent = '✓';
+      } else {
+        cardEl.className = 'flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 transition';
+        icon.className = 'chk-icon w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px]';
+        icon.textContent = '○';
+      }
+    }
+
+    function runPowerCheck() {
+      if (Object.keys(placedParts).length < 7 || powerChecked) return;
+      powerChecked = true;
+      sfx.powerUp();
+
+      // Transform torso from blueprint wireframe to solid glossy white F1 chassis!
+      const torsoRect = document.getElementById('torso-shell').querySelector('rect');
+      torsoRect.setAttribute('fill', '#f8fafc');
+      torsoRect.setAttribute('stroke', '#34d399');
+
+      const rig = document.getElementById('assembly-rig');
+      rig.classList.add('power-surge-active');
+      setTimeout(() => rig.classList.add('float-bob'), 1200);
+
+      document.getElementById('assembly-badge').textContent = '✓ BOT READY';
+      document.getElementById('assembly-badge').className =
+        'font-code text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-400 text-emerald-800';
+
+      totalScore += 45;
+      updateScoreUI();
+      updateDiagnosticsUI();
+      updateFlowStepper(2);
+
+      showToast('⚡ Power Check PASSED! Robot ready for deployment!', 'success');
+      document.getElementById('btn-deploy-bot').classList.remove('hidden');
+    }
+
+    function autoAssembleDemo() {
+      ROBOT_PARTS.forEach((p, idx) => {
+        if (!placedParts[p.id]) {
+          setTimeout(() => attemptPlacePart(p.id, p.id), idx * 95);
+        }
+      });
+    }
+
+    function deployToArena() {
+      sfx.powerUp();
+      currentPhase = 'arena';
+      document.getElementById('phase-assembly').classList.add('hidden');
+      document.getElementById('phase-arena').classList.remove('hidden');
+      updateFlowStepper(3);
+      resizeMapCanvas();
+      loadLevel(currentLevelIdx);
+      showToast('🚀 Robot deployed to START pad! Program the sequence to reach GOAL!', 'info');
+    }
+
+    function backToAssembly() {
+      if (isSimulating) return;
+      currentPhase = 'assembly';
+      document.getElementById('phase-arena').classList.add('hidden');
+      document.getElementById('phase-assembly').classList.remove('hidden');
+    }
+
+    // ========================================================================
+    // 8. PHASE 2: NO-CODE COMMAND BLOCK PROGRAMMING & PSEUDOCODE SYNC
+    // ========================================================================
+    function loadLevel(idx) {
+      simCancelToken++;
+      isSimulating = false;
+      activeExecLine = -1;
+      currentLevelIdx = idx;
+      const lvl = LEVELS[idx];
+
+      document.getElementById('level-title').textContent = lvl.title;
+      document.getElementById('level-subtitle').textContent = lvl.subtitle;
+
+      // Update level selector buttons
+      LEVELS.forEach((_, i) => {
+        const b = document.getElementById(`lvl-btn-${i}`);
+        const done = completedLevels.has(i);
+        if (i === idx) {
+          b.className = 'lvl-pill px-2 py-0.5 rounded-lg text-[10px] font-hud font-bold bg-rose-600 text-white shadow-xs';
+        } else if (done) {
+          b.className = 'lvl-pill px-2 py-0.5 rounded-lg text-[10px] font-hud font-bold bg-emerald-100 border border-emerald-400 text-emerald-800';
+        } else {
+          b.className = 'lvl-pill px-2 py-0.5 rounded-lg text-[10px] font-hud font-bold bg-slate-200 text-slate-700 hover:bg-slate-300';
+        }
+        b.textContent = done ? `LVL ${i + 1} ✓` : `LVL ${i + 1}`;
+      });
+
+      // Enable glowing guide path on Level 1 by default (matching blueprint)
+      showPathGuide = idx === 0;
+      updateGuideBtn();
+
+      programBlocks = [...lvl.starterProgram];
+      resetRobotPosition(false);
+      renderProgramWorkspace();
+    }
+
+    function resetRobotPosition(toast = true) {
+      simCancelToken++;
+      isSimulating = false;
+      activeExecLine = -1;
+      const lvl = LEVELS[currentLevelIdx];
+      botVis = {
+        x: lvl.start.x,
+        y: lvl.start.y,
+        z: 0,
+        dir: lvl.start.dir,
+        powered: true,
+        shake: 0,
+        collectedStars: new Set(),
+      };
+      updateArenaHud('READY ON START PAD', 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200');
+      renderProgramWorkspace();
+      if (toast) sfx.click();
+    }
+
+    function addCommand(cmd, insertAt = null) {
+      if (isSimulating) return;
+      if (programBlocks.length >= 24) {
+        showToast('Maximum 24 commands reached!', 'warn');
+        return;
+      }
+      sfx.click();
+      if (insertAt !== null && insertAt >= 0 && insertAt <= programBlocks.length) {
+        programBlocks.splice(insertAt, 0, cmd);
+      } else {
+        programBlocks.push(cmd);
+      }
+      renderProgramWorkspace();
+    }
+
+    function removeCommand(idx) {
+      if (isSimulating) return;
+      sfx.click();
+      programBlocks.splice(idx, 1);
+      renderProgramWorkspace();
+    }
+
+    function moveCommand(idx, delta) {
+      if (isSimulating) return;
+      const target = idx + delta;
+      if (target < 0 || target >= programBlocks.length) return;
+      sfx.click();
+      const [item] = programBlocks.splice(idx, 1);
+      programBlocks.splice(target, 0, item);
+      renderProgramWorkspace();
+    }
+
+    function clearProgram() {
+      if (isSimulating) return;
+      sfx.click();
+      programBlocks = [];
+      renderProgramWorkspace();
+    }
+
+    // HTML5 Drag & Drop for Command Palette -> Pseudocode Workspace & Reordering
+    function onPaletteDragStart(e, cmd) {
+      draggedWorkspaceIdx = null;
+      e.dataTransfer.setData('text/plain', `PALETTE:${cmd}`);
+      e.dataTransfer.effectAllowed = 'copy';
+    }
+
+    function onLineDragStart(e, idx) {
+      draggedWorkspaceIdx = idx;
+      e.dataTransfer.setData('text/plain', `LINE:${idx}`);
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function onWorkspaceDragOver(e) {
+      e.preventDefault();
+      document.getElementById('program-dropzone').classList.add('bg-cyan-500/10');
+    }
+
+    function onWorkspaceDragLeave() {
+      document.getElementById('program-dropzone').classList.remove('bg-cyan-500/10');
+    }
+
+    function onWorkspaceDrop(e, dropIndex = null) {
+      e.preventDefault();
+      e.stopPropagation();
+      document.getElementById('program-dropzone').classList.remove('bg-cyan-500/10');
+      const data = e.dataTransfer.getData('text/plain');
+      if (!data) return;
+
+      if (data.startsWith('PALETTE:')) {
+        const cmd = data.replace('PALETTE:', '');
+        addCommand(cmd, dropIndex);
+      } else if (data.startsWith('LINE:')) {
+        const fromIdx = Number(data.replace('LINE:', ''));
+        if (isNaN(fromIdx)) return;
+        const [moved] = programBlocks.splice(fromIdx, 1);
+        const dest = dropIndex === null ? programBlocks.length : dropIndex > fromIdx ? dropIndex - 1 : dropIndex;
+        programBlocks.splice(dest, 0, moved);
+        sfx.click();
+        renderProgramWorkspace();
+      }
+    }
+
+    function renderProgramWorkspace() {
+      const zone = document.getElementById('program-dropzone');
+      if (programBlocks.length === 0) {
+        zone.innerHTML = `
+          <div class="h-full min-h-[220px] flex flex-col items-center justify-center text-center p-4 border-2 border-dashed border-cyan-500/30 rounded-xl text-slate-400">
+            <div class="text-2xl mb-1">🧩</div>
+            <div class="font-hud text-xs font-bold text-cyan-200">DROP OR CLICK COMMANDS HERE</div>
+            <div class="text-[11px] mt-1">Start with <span class="text-emerald-300 font-code">START</span> → <span class="text-emerald-300 font-code">POWER ON</span></div>
+          </div>`;
+        return;
+      }
+
+      zone.innerHTML = programBlocks
+        .map((cmd, idx) => {
+          const meta = CMD_META[cmd];
+          const isActive = idx === activeExecLine;
+          return `
+            <div draggable="${!isSimulating}"
+                 ondragstart="onLineDragStart(event, ${idx})"
+                 ondragover="event.preventDefault()"
+                 ondrop="onWorkspaceDrop(event, ${idx})"
+                 class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border font-code text-xs transition cursor-grab ${
+                   isActive
+                     ? 'bg-cyan-500/30 border-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.5)] scale-[1.02]'
+                     : 'bg-slate-900/90 border-slate-700/80 hover:border-cyan-500/50'
+                 }">
+              <span class="w-5 text-[11px] font-bold ${isActive ? 'text-yellow-300' : 'text-slate-500'} select-none">
+                ${isActive ? '▶' : idx + 1}
+              </span>
+              <span class="text-sm">${meta.icon}</span>
+              <span class="flex-1 font-bold tracking-wide ${meta.colorClass}">${meta.label}</span>
+              <div class="flex items-center gap-0.5 ${isSimulating ? 'opacity-30 pointer-events-none' : ''}">
+                <button onclick="moveCommand(${idx}, -1)" title="Move Up" class="w-5 h-5 rounded hover:bg-slate-700 text-slate-400 hover:text-white text-[10px]">▲</button>
+                <button onclick="moveCommand(${idx}, 1)" title="Move Down" class="w-5 h-5 rounded hover:bg-slate-700 text-slate-400 hover:text-white text-[10px]">▼</button>
+                <button onclick="removeCommand(${idx})" title="Delete" class="w-5 h-5 rounded hover:bg-rose-600/60 text-slate-400 hover:text-white text-[10px]">✕</button>
+              </div>
+            </div>`;
+        })
+        .join('');
+    }
+
+    function updateArenaHud(statusText, badgeClasses) {
+      const lvl = LEVELS[currentLevelIdx];
+      document.getElementById('hud-facing').textContent = DIRS[botVis.dir].label;
+      document.getElementById('hud-stars').textContent = `${botVis.collectedStars.size} / ${lvl.stars.length}`;
+      const pill = document.getElementById('sim-status-pill');
+      pill.textContent = statusText;
+      pill.className = `px-2.5 py-1 rounded-lg border font-bold ${badgeClasses}`;
+    }
+
+    function togglePathGuide() {
+      showPathGuide = !showPathGuide;
+      sfx.click();
+      updateGuideBtn();
+    }
+
+    function updateGuideBtn() {
+      const btn = document.getElementById('btn-guide');
+      btn.textContent = showPathGuide ? '💡 GUIDE: ON' : '💡 GUIDE: OFF';
+      btn.className = showPathGuide
+        ? 'px-2 py-1 rounded-lg text-[10px] font-hud font-extrabold bg-sky-100 border border-sky-400 text-sky-900 transition'
+        : 'px-2 py-1 rounded-lg text-[10px] font-hud font-extrabold bg-slate-100 border border-slate-300 text-slate-600 transition';
+    }
+
+    // ========================================================================
+    // 9. SIMULATION ENGINE (VALIDATES & ANIMATES EVERY COMMAND STEP-BY-STEP)
+    // ========================================================================
+    function isSolidTile(lvl, x, y) {
+      if (x < 0 || x >= lvl.cols || y < 0 || y >= lvl.rows) return true;
+      if (lvl.crates.some((c) => c.x === x && c.y === y)) return true;
+      if (lvl.barriers.some((b) => b.x === x && b.y === y)) return true;
+      return false;
+    }
+
+    function isJumpableHazard(lvl, x, y) {
+      return (
+        lvl.cones.some((c) => c.x === x && c.y === y) ||
+        lvl.ramps.some((r) => r.x === x && r.y === y)
+      );
+    }
+
+    function tweenBot(durationMs, onStep, token) {
+      return new Promise((resolve) => {
+        const start = performance.now();
+        function tick(now) {
+          if (token !== simCancelToken) return resolve(false);
+          const t = Math.min(1, (now - start) / durationMs);
+          // Smooth ease-in-out
+          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          onStep(t, ease);
+          if (t < 1) requestAnimationFrame(tick);
+          else resolve(true);
+        }
+        requestAnimationFrame(tick);
+      });
+    }
+
+    function spawnMapParticles(gx, gy, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        mapParticles.push({
+          gx,
+          gy,
+          gz: 0.45,
+          vx: (Math.random() - 0.5) * 2.4,
+          vy: (Math.random() - 0.5) * 2.4,
+          vz: 1.8 + Math.random() * 2.2,
+          color,
+          life: 1.0,
+          size: 3 + Math.random() * 4,
+        });
+      }
+    }
+
+    async function runSimulation() {
+      if (isSimulating || gameOver) return;
+      if (programBlocks.length === 0) {
+        sfx.error();
+        showToast('Add commands first! Begin with START and POWER ON.', 'warn');
+        return;
+      }
+
+      const token = ++simCancelToken;
+      const lvl = LEVELS[currentLevelIdx];
+
+      // Reset bot cleanly to Start
+      botVis = {
+        x: lvl.start.x,
+        y: lvl.start.y,
+        z: 0,
+        dir: lvl.start.dir,
+        powered: false,
+        shake: 0,
+        collectedStars: new Set(),
+      };
+      isSimulating = true;
+      updateFlowStepper(4);
+      updateArenaHud('EXECUTING PROGRAM...', 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200');
+
+      let started = false;
+      let poweredOn = false;
+      let ended = false;
+      let reachedGoal = false;
+
+      for (let i = 0; i < programBlocks.length; i++) {
+        if (token !== simCancelToken) return;
+        const cmd = programBlocks[i];
+        activeExecLine = i;
+        renderProgramWorkspace();
+
+        if (i === 0 && cmd !== 'START') {
+          await triggerCrash('Line 1 must begin with a START block!', token);
+          return;
+        }
+
+        if (cmd === 'START') {
+          started = true;
+          sfx.click();
+          await tweenBot(260, () => {}, token);
+          continue;
+        }
+
+        if (cmd === 'POWER_ON') {
+          poweredOn = true;
+          botVis.powered = true;
+          sfx.snap();
+          spawnMapParticles(botVis.x, botVis.y, '#22d3ee', 12);
+          await tweenBot(340, () => {}, token);
+          continue;
+        }
+
+        if (cmd === 'END') {
+          ended = true;
+          sfx.click();
+          await tweenBot(220, () => {}, token);
+          break;
+        }
+
+        // Movement / Turn / Jump requires POWER ON!
+        if (!started || !poweredOn) {
+          await triggerCrash(`Line ${i + 1}: Insert POWER ON before moving the robot!`, token);
+          return;
+        }
+
+        const dv = DIRS[botVis.dir];
+
+        if (cmd === 'TURN_LEFT') {
+          sfx.turn();
+          botVis.dir = (botVis.dir + 3) % 4;
+          updateArenaHud('TURNING LEFT...', 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200');
+          await tweenBot(280, () => {}, token);
+        } else if (cmd === 'TURN_RIGHT') {
+          sfx.turn();
+          botVis.dir = (botVis.dir + 1) % 4;
+          updateArenaHud('TURNING RIGHT...', 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200');
+          await tweenBot(280, () => {}, token);
+        } else if (cmd === 'MOVE_FORWARD') {
+          const sx = botVis.x;
+          const sy = botVis.y;
+          const nx = sx + dv.dx;
+          const ny = sy + dv.dy;
+
+          if (isSolidTile(lvl, nx, ny) || isJumpableHazard(lvl, nx, ny)) {
+            const reason = isJumpableHazard(lvl, nx, ny)
+              ? `Line ${i + 1}: Obstacle ahead! Use JUMP to leap over ramps & cones!`
+              : `Line ${i + 1}: Bot crashed into a barrier or arena wall!`;
+            await triggerCrash(reason, token);
+            return;
+          }
+
+          sfx.step();
+          updateArenaHud('MOVING FORWARD...', 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200');
+          const ok = await tweenBot(
+            380,
+            (_, ease) => {
+              botVis.x = sx + (nx - sx) * ease;
+              botVis.y = sy + (ny - sy) * ease;
+            },
+            token
+          );
+          if (!ok) return;
+          botVis.x = nx;
+          botVis.y = ny;
+          checkTilePickups(lvl);
+        } else if (cmd === 'JUMP') {
+          const sx = botVis.x;
+          const sy = botVis.y;
+          const mx = sx + dv.dx;
+          const my = sy + dv.dy;
+          const lx = sx + dv.dx * 2;
+          const ly = sy + dv.dy * 2;
+
+          // Cannot jump through tall solid crates/barriers or land on solid/hazard tiles
+          if (isSolidTile(lvl, mx, my)) {
+            await triggerCrash(`Line ${i + 1}: Can't jump over tall crates/roadblocks!`, token);
+            return;
+          }
+          if (isSolidTile(lvl, lx, ly) || isJumpableHazard(lvl, lx, ly)) {
+            await triggerCrash(`Line ${i + 1}: Landing tile is blocked or out of bounds!`, token);
+            return;
+          }
+
+          sfx.jump();
+          spawnMapParticles(sx, sy, '#facc15', 10);
+          updateArenaHud('JUMPING OBSTACLE!', 'bg-amber-500/25 border-amber-400/60 text-amber-200');
+          const ok = await tweenBot(
+            560,
+            (t, ease) => {
+              botVis.x = sx + (lx - sx) * ease;
+              botVis.y = sy + (ly - sy) * ease;
+              botVis.z = Math.sin(t * Math.PI) * 1.45; // Smooth parabolic arc!
+            },
+            token
+          );
+          if (!ok) return;
+          botVis.x = lx;
+          botVis.y = ly;
+          botVis.z = 0;
+          spawnMapParticles(lx, ly, '#22d3ee', 10);
+          checkTilePickups(lvl);
+        }
+
+        if (botVis.x === lvl.goal.x && botVis.y === lvl.goal.y) {
+          reachedGoal = true;
+        }
+      }
+
+      isSimulating = false;
+      activeExecLine = -1;
+      renderProgramWorkspace();
+
+      if (reachedGoal && ended) {
+        // FULL VICTORY!
+        sfx.win();
+        spawnMapParticles(lvl.goal.x, lvl.goal.y, '#facc15', 28);
+        spawnMapParticles(lvl.goal.x, lvl.goal.y, '#34d399', 22);
+        updateFlowStepper(5);
+        updateArenaHud('GOAL REACHED! 🏆', 'bg-emerald-500/30 border-emerald-400 text-emerald-100');
+
+        const isFirstClear = !completedLevels.has(currentLevelIdx);
+        completedLevels.add(currentLevelIdx);
+        const starPts = botVis.collectedStars.size * 50;
+        const clearPts = isFirstClear ? 150 : 25;
+        totalScore += clearPts + starPts;
+        updateScoreUI();
+
+        const hasMore = currentLevelIdx < LEVELS.length - 1;
+        setTimeout(() => {
+          openResultModal({
+            emoji: hasMore ? '🏁' : '🏆',
+            kicker: hasMore ? `CIRCUIT ${currentLevelIdx + 1} CLEARED!` : 'ALL 3 CIRCUITS CONQUERED!',
+            title: hasMore ? 'GOAL REACHED!' : 'ROBO-IGNITE CHAMPION!',
+            desc: hasMore
+              ? `Awesome coding! You earned +${clearPts + starPts} pts. Ready for Circuit ${currentLevelIdx + 2}?`
+              : `Incredible! You assembled the bot and mastered all 3 circuits with ${Math.floor(timeLeftSec / 60)}m ${timeLeftSec % 60}s to spare!`,
+            cmds: programBlocks.length,
+            stars: `${botVis.collectedStars.size}/${lvl.stars.length}`,
+            score: totalScore,
+            btnLabel: hasMore ? `NEXT CIRCUIT (LVL ${currentLevelIdx + 2}) ▶` : 'PLAY AGAIN ↺',
+            action: hasMore ? 'next' : 'restart',
+          });
+        }, 450);
+      } else if (reachedGoal && !ended) {
+        sfx.error();
+        updateArenaHud('MISSING END BLOCK!', 'bg-amber-500/25 border-amber-400 text-amber-100');
+        showToast('You reached GOAL, but forgot the 🏁 END block at the bottom!', 'warn');
+      } else {
+        sfx.error();
+        updateArenaHud('STOPPED SHORT OF GOAL', 'bg-rose-500/25 border-rose-400 text-rose-100');
+        showToast('Program finished before reaching GOAL! Add more commands and re-run.', 'error');
+      }
+    }
+
+    function checkTilePickups(lvl) {
+      lvl.stars.forEach((st, idx) => {
+        if (st.x === botVis.x && st.y === botVis.y && !botVis.collectedStars.has(idx)) {
+          botVis.collectedStars.add(idx);
+          sfx.star();
+          spawnMapParticles(st.x, st.y, '#facc15', 18);
+          showToast('⭐ Golden Star collected! (+50 Bonus Pts)', 'success');
+          updateArenaHud('STAR COLLECTED! ⭐', 'bg-amber-500/25 border-amber-400 text-amber-100');
+        }
+      });
+    }
+
+    async function triggerCrash(message, token) {
+      sfx.crash();
+      spawnMapParticles(botVis.x, botVis.y, '#fb7185', 18);
+      updateArenaHud('SIMULATION FAILED!', 'bg-rose-500/30 border-rose-400 text-rose-100');
+      showToast(`❌ ${message}`, 'error');
+
+      await tweenBot(
+        420,
+        (t) => {
+          botVis.shake = Math.sin(t * Math.PI * 10) * (1 - t) * 9;
+        },
+        token
+      );
+      botVis.shake = 0;
+      isSimulating = false;
+      activeExecLine = -1;
+      renderProgramWorkspace();
+    }
+
+    // ========================================================================
+    // 10. HIGH-DPI ISOMETRIC 3D-STYLED GAME MAP CANVAS RENDERER (60 FPS)
+    // ========================================================================
+    function resizeMapCanvas() {
+      const wrap = document.getElementById('map-canvas-wrap');
+      if (!wrap || !mapCanvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      mapCanvas.width = Math.floor(rect.width * dpr);
+      mapCanvas.height = Math.floor(rect.height * dpr);
+      mapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function getBoardMetrics(w, h, cols, rows) {
+      const padX = 48;
+      const padTop = 50;
+      const padBot = 52;
+      const availW = Math.max(180, w - padX * 2);
+      const availH = Math.max(160, h - padTop - padBot);
+      const cell = Math.floor(Math.min(availW / cols, availH / rows, 96));
+      const boardW = cell * cols;
+      const boardH = cell * rows;
+      const ox = Math.floor((w - boardW) / 2);
+      const oy = Math.floor(padTop + (availH - boardH) / 2);
+      return { cell, boardW, boardH, ox, oy };
+    }
+
+    function cellCenter(gx, gy, gz, m) {
+      return {
+        cx: m.ox + (gx + 0.5) * m.cell,
+        cy: m.oy + (gy + 0.5) * m.cell - gz * (m.cell * 0.45),
+      };
+    }
+
+    function renderIsometricMap(dt) {
+      if (!mapCanvas || !mapCtx || currentPhase !== 'arena') return;
+      const w = mapCanvas.clientWidth;
+      const h = mapCanvas.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      const lvl = LEVELS[currentLevelIdx];
+      const m = getBoardMetrics(w, h, lvl.cols, lvl.rows);
+      const { cell, boardW, boardH, ox, oy } = m;
+
+      // 1. Mowed Grand Prix Stadium Turf Background
+      const stripeW = 34;
+      for (let x = 0; x < w; x += stripeW) {
+        mapCtx.fillStyle = Math.floor(x / stripeW) % 2 === 0 ? '#15803d' : '#166534';
+        mapCtx.fillRect(x, 0, stripeW, h);
+      }
+      const vig = mapCtx.createRadialGradient(w / 2, h / 2, boardW * 0.3, w / 2, h / 2, w * 0.8);
+      vig.addColorStop(0, 'rgba(255,255,255,0.06)');
+      vig.addColorStop(1, 'rgba(2, 6, 23, 0.42)');
+      mapCtx.fillStyle = vig;
+      mapCtx.fillRect(0, 0, w, h);
+
+      // 2. Outer Pit-Wall Drop Shadow & Red/White F1 Kerb Perimeter
+      const kerb = Math.max(8, Math.round(cell * 0.14));
+      const apron = kerb + 6;
+      mapCtx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+      mapCtx.beginPath();
+      mapCtx.roundRect(ox - apron + 4, oy - apron + 8, boardW + apron * 2, boardH + apron * 2 + 6, 16);
+      mapCtx.fill();
+
+      mapCtx.fillStyle = '#0f172a';
+      mapCtx.beginPath();
+      mapCtx.roundRect(ox - apron, oy - apron, boardW + apron * 2, boardH + apron * 2 + 8, 14);
+      mapCtx.fill();
+
+      const seg = Math.max(18, Math.round(cell * 0.34));
+      const kx = ox - kerb;
+      const ky = oy - kerb;
+      const kw = boardW + kerb * 2;
+      const kh = boardH + kerb * 2;
+      mapCtx.save();
+      mapCtx.beginPath();
+      mapCtx.roundRect(kx, ky, kw, kh, 10);
+      mapCtx.clip();
+      for (let d = -kh; d < kw + kh; d += seg) {
+        mapCtx.fillStyle = Math.floor((d + kh) / seg) % 2 === 0 ? '#e11d48' : '#ffffff';
+        mapCtx.beginPath();
+        mapCtx.moveTo(kx + d, ky);
+        mapCtx.lineTo(kx + d + seg, ky);
+        mapCtx.lineTo(kx + d + seg - kh * 0.35, ky + kh);
+        mapCtx.lineTo(kx + d - kh * 0.35, ky + kh);
+        mapCtx.closePath();
+        mapCtx.fill();
+      }
+      mapCtx.restore();
+
+      mapCtx.fillStyle = '#0f172a';
+      mapCtx.fillRect(ox - 2, oy - 2, boardW + 4, boardH + 4);
+
+      // 3. Orthogonal F1 Tarmac Grid Tiles
+      for (let gx = 0; gx < lvl.cols; gx++) {
+        for (let gy = 0; gy < lvl.rows; gy++) {
+          const tx = ox + gx * cell;
+          const ty = oy + gy * cell;
+          const isStart = gx === lvl.start.x && gy === lvl.start.y;
+          const isGoal = gx === lvl.goal.x && gy === lvl.goal.y;
+
+          if (isStart) {
+            const sg = mapCtx.createLinearGradient(tx, ty, tx, ty + cell);
+            sg.addColorStop(0, '#16a34a');
+            sg.addColorStop(1, '#15803d');
+            mapCtx.fillStyle = sg;
+            mapCtx.fillRect(tx + 1, ty + 1, cell - 2, cell - 2);
+
+            mapCtx.strokeStyle = 'rgba(255,255,255,0.85)';
+            mapCtx.lineWidth = 2.2;
+            mapCtx.beginPath();
+            mapCtx.moveTo(tx + cell * 0.16, ty + cell * 0.25);
+            mapCtx.lineTo(tx + cell * 0.16, ty + cell * 0.16);
+            mapCtx.lineTo(tx + cell * 0.84, ty + cell * 0.16);
+            mapCtx.lineTo(tx + cell * 0.84, ty + cell * 0.25);
+            mapCtx.moveTo(tx + cell * 0.16, ty + cell * 0.75);
+            mapCtx.lineTo(tx + cell * 0.16, ty + cell * 0.84);
+            mapCtx.lineTo(tx + cell * 0.84, ty + cell * 0.84);
+            mapCtx.lineTo(tx + cell * 0.84, ty + cell * 0.75);
+            mapCtx.stroke();
+
+            mapCtx.fillStyle = 'rgba(255,255,255,0.92)';
+            mapCtx.font = `900 ${Math.max(10, Math.floor(cell * 0.17))}px "Barlow Condensed", sans-serif`;
+            mapCtx.textAlign = 'center';
+            mapCtx.textBaseline = 'middle';
+            mapCtx.fillText('START', tx + cell / 2, ty + cell * 0.87);
+          } else if (isGoal) {
+            const sq = cell / 4;
+            for (let r = 0; r < 4; r++) {
+              for (let c = 0; c < 4; c++) {
+                mapCtx.fillStyle = (r + c) % 2 === 0 ? '#f8fafc' : '#0f172a';
+                mapCtx.fillRect(tx + c * sq, ty + r * sq, sq, sq);
+              }
+            }
+            mapCtx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+            mapCtx.fillRect(tx, ty, cell, cell);
+          } else {
+            const alt = (gx + gy) % 2 === 0;
+            mapCtx.fillStyle = alt ? '#1e293b' : '#263347';
+            mapCtx.fillRect(tx + 1, ty + 1, cell - 2, cell - 2);
+            mapCtx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+            mapCtx.lineWidth = 1;
+            mapCtx.strokeRect(tx + 1.5, ty + 1.5, cell - 3, cell - 3);
+          }
+        }
+      }
+
+      // 4. Racing Line Guide
+      if (showPathGuide && lvl.guidePath.length > 1) {
+        mapCtx.save();
+        mapCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        mapCtx.lineWidth = Math.max(4, cell * 0.09);
+        mapCtx.lineCap = 'round';
+        mapCtx.lineJoin = 'round';
+        mapCtx.setLineDash([cell * 0.22, cell * 0.16]);
+        mapCtx.lineDashOffset = -animTime * 34;
+        mapCtx.beginPath();
+        lvl.guidePath.forEach((pt, idx) => {
+          const { cx, cy } = cellCenter(pt.x, pt.y, 0, m);
+          if (idx === 0) mapCtx.moveTo(cx, cy);
+          else mapCtx.lineTo(cx, cy);
+        });
+        mapCtx.stroke();
+        mapCtx.restore();
+      }
+
+      // 5. Render 2.5D Props Row-by-Row
+      for (let gy = 0; gy < lvl.rows; gy++) {
+        for (let gx = 0; gx < lvl.cols; gx++) {
+          const tx = ox + gx * cell;
+          const ty = oy + gy * cell;
+          const cx = tx + cell / 2;
+          const cy = ty + cell / 2;
+
+          if (lvl.crates.some((c) => c.x === gx && c.y === gy)) {
+            const bw = cell * 0.7;
+            const bh = cell * 0.54;
+            const bx = cx - bw / 2;
+            const by = cy - bh / 2 + cell * 0.04;
+            mapCtx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+            mapCtx.beginPath();
+            mapCtx.roundRect(bx + 3, by + 6, bw, bh, 8);
+            mapCtx.fill();
+            mapCtx.fillStyle = '#334155';
+            mapCtx.beginPath();
+            mapCtx.roundRect(bx, by + 6, bw, bh, 8);
+            mapCtx.fill();
+            mapCtx.fillStyle = '#94a3b8';
+            mapCtx.strokeStyle = '#e2e8f0';
+            mapCtx.lineWidth = 1.8;
+            mapCtx.beginPath();
+            mapCtx.roundRect(bx, by - 4, bw, bh, 8);
+            mapCtx.fill();
+            mapCtx.stroke();
+            mapCtx.strokeStyle = '#475569';
+            mapCtx.lineWidth = 2;
+            mapCtx.beginPath();
+            mapCtx.moveTo(bx + 6, by + 2);
+            mapCtx.lineTo(bx + bw - 6, by + bh - 10);
+            mapCtx.moveTo(bx + bw - 6, by + 2);
+            mapCtx.lineTo(bx + 6, by + bh - 10);
+            mapCtx.stroke();
+          }
+
+          if (lvl.barriers.some((b) => b.x === gx && b.y === gy)) {
+            const bw = cell * 0.78;
+            const bh = cell * 0.34;
+            const bx = cx - bw / 2;
+            const by = cy - bh / 2;
+            mapCtx.fillStyle = 'rgba(2, 6, 23, 0.48)';
+            mapCtx.fillRect(bx + 2, by + bh + 2, bw, 7);
+            mapCtx.fillStyle = '#1e293b';
+            mapCtx.fillRect(bx + 5, by + bh - 2, 6, 9);
+            mapCtx.fillRect(bx + bw - 11, by + bh - 2, 6, 9);
+            mapCtx.save();
+            mapCtx.beginPath();
+            mapCtx.roundRect(bx, by - 4, bw, bh, 5);
+            mapCtx.clip();
+            for (let sx = -bh; sx < bw + bh; sx += 12) {
+              mapCtx.fillStyle = Math.floor((sx + bh) / 12) % 2 === 0 ? '#e11d48' : '#ffffff';
+              mapCtx.beginPath();
+              mapCtx.moveTo(bx + sx, by - 4);
+              mapCtx.lineTo(bx + sx + 12, by - 4);
+              mapCtx.lineTo(bx + sx + 6, by + bh);
+              mapCtx.lineTo(bx + sx - 6, by + bh);
+              mapCtx.closePath();
+              mapCtx.fill();
+            }
+            mapCtx.restore();
+            mapCtx.strokeStyle = '#0f172a';
+            mapCtx.lineWidth = 1.5;
+            mapCtx.beginPath();
+            mapCtx.roundRect(bx, by - 4, bw, bh, 5);
+            mapCtx.stroke();
+          }
+
+          if (lvl.cones.some((c) => c.x === gx && c.y === gy)) {
+            const r = cell * 0.24;
+            const ch = cell * 0.46;
+            mapCtx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+            mapCtx.beginPath();
+            mapCtx.ellipse(cx, cy + r * 0.5, r * 1.1, r * 0.55, 0, 0, Math.PI * 2);
+            mapCtx.fill();
+            mapCtx.fillStyle = '#ea580c';
+            mapCtx.beginPath();
+            mapCtx.roundRect(cx - r, cy + r * 0.1, r * 2, r * 0.5, 4);
+            mapCtx.fill();
+            mapCtx.beginPath();
+            mapCtx.moveTo(cx - r * 0.72, cy + r * 0.2);
+            mapCtx.lineTo(cx - r * 0.18, cy - ch * 0.7);
+            mapCtx.lineTo(cx + r * 0.18, cy - ch * 0.7);
+            mapCtx.lineTo(cx + r * 0.72, cy + r * 0.2);
+            mapCtx.closePath();
+            mapCtx.fillStyle = '#f97316';
+            mapCtx.fill();
+            mapCtx.beginPath();
+            mapCtx.moveTo(cx - r * 0.48, cy - ch * 0.14);
+            mapCtx.lineTo(cx + r * 0.48, cy - ch * 0.14);
+            mapCtx.lineTo(cx + r * 0.36, cy - ch * 0.36);
+            mapCtx.lineTo(cx - r * 0.36, cy - ch * 0.36);
+            mapCtx.closePath();
+            mapCtx.fillStyle = '#ffffff';
+            mapCtx.fill();
+          }
+
+          if (lvl.ramps.some((r) => r.x === gx && r.y === gy)) {
+            const rw = cell * 0.72;
+            const rh = cell * 0.56;
+            const rx = cx - rw / 2;
+            const ry = cy - rh / 2;
+            const grad = mapCtx.createLinearGradient(rx, ry, rx + rw, ry);
+            grad.addColorStop(0, '#334155');
+            grad.addColorStop(0.55, '#f59e0b');
+            grad.addColorStop(1, '#fde047');
+            mapCtx.fillStyle = grad;
+            mapCtx.strokeStyle = '#fef08a';
+            mapCtx.lineWidth = 2;
+            mapCtx.beginPath();
+            mapCtx.roundRect(rx, ry, rw, rh, 7);
+            mapCtx.fill();
+            mapCtx.stroke();
+
+            const pulse = 0.55 + Math.sin(animTime * 6) * 0.45;
+            mapCtx.strokeStyle = `rgba(15, 23, 42, ${pulse})`;
+            mapCtx.lineWidth = 2.8;
+            mapCtx.lineCap = 'round';
+            mapCtx.lineJoin = 'round';
+            [-rw * 0.16, rw * 0.1].forEach((off) => {
+              mapCtx.beginPath();
+              mapCtx.moveTo(cx + off - 5, cy - 7);
+              mapCtx.lineTo(cx + off + 4, cy);
+              mapCtx.lineTo(cx + off - 5, cy + 7);
+              mapCtx.stroke();
+            });
+          }
+
+          const starIdx = lvl.stars.findIndex((st) => st.x === gx && st.y === gy);
+          if (starIdx >= 0 && !botVis.collectedStars.has(starIdx)) {
+            const bob = Math.sin(animTime * 4.5 + gx) * 3.5;
+            const r = cell * 0.24;
+            mapCtx.save();
+            mapCtx.fillStyle = 'rgba(2, 6, 23, 0.4)';
+            mapCtx.beginPath();
+            mapCtx.ellipse(cx, cy + r * 0.75, r * 0.7, r * 0.32, 0, 0, Math.PI * 2);
+            mapCtx.fill();
+            mapCtx.shadowColor = '#facc15';
+            mapCtx.shadowBlur = 14;
+            mapCtx.fillStyle = '#facc15';
+            mapCtx.strokeStyle = '#fef08a';
+            mapCtx.lineWidth = 2;
+            mapCtx.beginPath();
+            mapCtx.arc(cx, cy - 3 + bob, r, 0, Math.PI * 2);
+            mapCtx.fill();
+            mapCtx.stroke();
+            mapCtx.fillStyle = '#fffbeb';
+            mapCtx.beginPath();
+            for (let i = 0; i < 10; i++) {
+              const ang = (i * Math.PI) / 5 - Math.PI / 2;
+              const rad = i % 2 === 0 ? r * 0.62 : r * 0.28;
+              const px = cx + Math.cos(ang) * rad;
+              const py = cy - 3 + bob + Math.sin(ang) * rad;
+              if (i === 0) mapCtx.moveTo(px, py);
+              else mapCtx.lineTo(px, py);
+            }
+            mapCtx.closePath();
+            mapCtx.fill();
+            mapCtx.restore();
+          }
+
+          if (gx === lvl.goal.x && gy === lvl.goal.y) {
+            mapCtx.save();
+            const gw = cell * 0.82;
+            const gh = cell * 0.34;
+            mapCtx.fillStyle = '#0f172a';
+            mapCtx.strokeStyle = '#facc15';
+            mapCtx.lineWidth = 2;
+            mapCtx.beginPath();
+            mapCtx.roundRect(cx - gw / 2, ty - gh * 0.55, gw, gh, 5);
+            mapCtx.fill();
+            mapCtx.stroke();
+            mapCtx.fillStyle = '#facc15';
+            mapCtx.font = `900 ${Math.max(10, Math.floor(cell * 0.2))}px "Barlow Condensed", sans-serif`;
+            mapCtx.textAlign = 'center';
+            mapCtx.textBaseline = 'middle';
+            mapCtx.fillText('🏁 GOAL', cx, ty - gh * 0.55 + gh / 2 + 0.5);
+            mapCtx.restore();
+          }
+        }
+      }
+
+      // 6. Articulated 2.5D F1 Pit-Crew Robot
+      const groundPos = cellCenter(botVis.x, botVis.y, 0, m);
+      const airPos = cellCenter(botVis.x, botVis.y, botVis.z, m);
+      const rx = airPos.cx + botVis.shake;
+      const ry = airPos.cy;
+      const s = cell / 74;
+
+      mapCtx.save();
+      const shadowScale = Math.max(0.45, 1 - botVis.z * 0.3);
+      mapCtx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+      mapCtx.beginPath();
+      mapCtx.ellipse(groundPos.cx, groundPos.cy + 8 * s, 22 * s * shadowScale, 12 * s * shadowScale, 0, 0, Math.PI * 2);
+      mapCtx.fill();
+
+      const dv = DIRS[botVis.dir];
+      const ahead = cellCenter(botVis.x + dv.dx * 0.52, botVis.y + dv.dy * 0.52, 0, m);
+      mapCtx.strokeStyle = '#22c55e';
+      mapCtx.lineWidth = 3;
+      mapCtx.lineCap = 'round';
+      mapCtx.beginPath();
+      mapCtx.moveTo(groundPos.cx, groundPos.cy);
+      mapCtx.lineTo(ahead.cx, ahead.cy);
+      mapCtx.stroke();
+      mapCtx.fillStyle = '#22c55e';
+      mapCtx.beginPath();
+      mapCtx.arc(ahead.cx, ahead.cy, 4.2, 0, Math.PI * 2);
+      mapCtx.fill();
+
+      if (botVis.z > 0.05) {
+        mapCtx.fillStyle = '#facc15';
+        mapCtx.shadowColor = '#f59e0b';
+        mapCtx.shadowBlur = 14;
+        mapCtx.beginPath();
+        mapCtx.moveTo(rx - 8 * s, ry + 4 * s);
+        mapCtx.lineTo(rx, ry + (22 + Math.random() * 8) * s);
+        mapCtx.lineTo(rx + 8 * s, ry + 4 * s);
+        mapCtx.closePath();
+        mapCtx.fill();
+        mapCtx.shadowBlur = 0;
+      }
+
+      const idleBob = isSimulating ? 0 : Math.sin(animTime * 4.5) * 2;
+      mapCtx.translate(rx, ry + idleBob);
+
+      mapCtx.fillStyle = '#0f172a';
+      mapCtx.strokeStyle = '#e11d48';
+      mapCtx.lineWidth = 2;
+      mapCtx.beginPath();
+      mapCtx.roundRect(-22 * s, -6 * s, 9 * s, 16 * s, 4 * s);
+      mapCtx.roundRect(13 * s, -6 * s, 9 * s, 16 * s, 4 * s);
+      mapCtx.fill();
+      mapCtx.stroke();
+
+      mapCtx.fillStyle = '#ffffff';
+      mapCtx.strokeStyle = '#94a3b8';
+      mapCtx.lineWidth = 1.8;
+      mapCtx.beginPath();
+      mapCtx.roundRect(-15 * s, -18 * s, 30 * s, 22 * s, 7 * s);
+      mapCtx.fill();
+      mapCtx.stroke();
+
+      mapCtx.fillStyle = '#0f172a';
+      mapCtx.fillRect(-8 * s, -14 * s, 16 * s, 12 * s);
+      mapCtx.fillStyle = botVis.powered ? '#facc15' : '#64748b';
+      mapCtx.beginPath();
+      mapCtx.moveTo(2 * s, -13 * s);
+      mapCtx.lineTo(-4 * s, -7 * s);
+      mapCtx.lineTo(0, -7 * s);
+      mapCtx.lineTo(-2 * s, -3 * s);
+      mapCtx.lineTo(4 * s, -9 * s);
+      mapCtx.lineTo(0, -9 * s);
+      mapCtx.closePath();
+      mapCtx.fill();
+
+      mapCtx.fillStyle = '#e11d48';
+      mapCtx.beginPath();
+      mapCtx.arc(-17 * s, -12 * s, 4.5 * s, 0, Math.PI * 2);
+      mapCtx.arc(17 * s, -12 * s, 4.5 * s, 0, Math.PI * 2);
+      mapCtx.fill();
+
+      mapCtx.fillStyle = '#e11d48';
+      mapCtx.fillRect(-22 * s, -36 * s, 5 * s, 10 * s);
+      mapCtx.fillRect(17 * s, -36 * s, 5 * s, 10 * s);
+      mapCtx.fillStyle = '#ffffff';
+      mapCtx.strokeStyle = '#cbd5e1';
+      mapCtx.lineWidth = 1.8;
+      mapCtx.beginPath();
+      mapCtx.roundRect(-18 * s, -44 * s, 36 * s, 25 * s, 11 * s);
+      mapCtx.fill();
+      mapCtx.stroke();
+      mapCtx.fillStyle = '#e11d48';
+      mapCtx.fillRect(-6 * s, -45 * s, 12 * s, 4 * s);
+
+      const visorOffsetX = botVis.dir === 0 ? 4 * s : botVis.dir === 2 ? -4 * s : 0;
+      const visorOffsetY = botVis.dir === 1 ? 2 * s : botVis.dir === 3 ? -2 * s : 0;
+      mapCtx.fillStyle = '#0f172a';
+      mapCtx.strokeStyle = '#38bdf8';
+      mapCtx.lineWidth = 1.5;
+      mapCtx.beginPath();
+      mapCtx.roundRect(-13 * s + visorOffsetX * 0.4, -38 * s + visorOffsetY * 0.4, 26 * s, 14 * s, 6 * s);
+      mapCtx.fill();
+      mapCtx.stroke();
+
+      mapCtx.strokeStyle = botVis.powered ? '#22d3ee' : '#e11d48';
+      mapCtx.lineWidth = 2.4;
+      mapCtx.lineCap = 'round';
+      mapCtx.beginPath();
+      mapCtx.arc(-5 * s + visorOffsetX * 0.8, -30 * s + visorOffsetY * 0.8, 3 * s, Math.PI * 1.15, Math.PI * 1.85);
+      mapCtx.stroke();
+      mapCtx.beginPath();
+      mapCtx.arc(5 * s + visorOffsetX * 0.8, -30 * s + visorOffsetY * 0.8, 3 * s, Math.PI * 1.15, Math.PI * 1.85);
+      mapCtx.stroke();
+      mapCtx.restore();
+
+      // 7. Particles
+      for (let i = mapParticles.length - 1; i >= 0; i--) {
+        const pt = mapParticles[i];
+        pt.life -= dt * 1.7;
+        if (pt.life <= 0) {
+          mapParticles.splice(i, 1);
+          continue;
+        }
+        pt.gx += pt.vx * dt;
+        pt.gy += pt.vy * dt;
+        pt.gz += pt.vz * dt;
+        pt.vz -= 5.5 * dt;
+        const p = cellCenter(pt.gx, pt.gy, Math.max(0, pt.gz), m);
+        mapCtx.save();
+        mapCtx.globalAlpha = Math.max(0, pt.life);
+        mapCtx.fillStyle = pt.color;
+        mapCtx.shadowColor = pt.color;
+        mapCtx.shadowBlur = 8;
+        mapCtx.beginPath();
+        mapCtx.arc(p.cx, p.cy, pt.size, 0, Math.PI * 2);
+        mapCtx.fill();
+        mapCtx.restore();
+      }
+    }
+
+    // ========================================================================
+    // 11. RESULT MODAL & GLOBAL CONTROLS
+    // ========================================================================
+    function openResultModal({ emoji, kicker, title, desc, cmds, stars, score, btnLabel, action }) {
+      modalNextAction = action;
+      document.getElementById('modal-emoji').textContent = emoji;
+      document.getElementById('modal-kicker').textContent = kicker;
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-desc').textContent = desc;
+      document.getElementById('stat-cmds').textContent = cmds;
+      document.getElementById('stat-stars').textContent = stars;
+      document.getElementById('stat-score').textContent = score;
+      document.getElementById('modal-primary-btn').textContent = btnLabel;
+      const modal = document.getElementById('result-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResultModal() {
+      const modal = document.getElementById('result-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleModalPrimary() {
+      closeResultModal();
+      if (modalNextAction === 'next' && currentLevelIdx < LEVELS.length - 1) {
+        loadLevel(currentLevelIdx + 1);
+      } else {
+        resetFullGame();
+      }
+    }
+
+    function toggleMute() {
+      sfx.muted = !sfx.muted;
+      document.getElementById('mute-btn').textContent = sfx.muted ? '🔇' : '🔊';
+    }
+
+    function resetFullGame() {
+      closeResultModal();
+      simCancelToken++;
+      isSimulating = false;
+      gameOver = false;
+      timeLeftSec = 300;
+      totalScore = 0;
+      completedLevels.clear();
+      currentLevelIdx = 0;
+      activeFlowStep = 0;
+      currentPhase = 'assembly';
+
+      document.getElementById('phase-arena').classList.add('hidden');
+      document.getElementById('phase-assembly').classList.remove('hidden');
+
+      updateScoreUI();
+      initAssemblyStation();
+      startTimer();
+      showToast('Station reset! Assemble the scattered robot parts to begin.', 'info');
+    }
+
+    // ========================================================================
+    // 12. MAIN ANIMATION LOOP & INITIALIZATION ON WINDOW LOAD
+    // ========================================================================
+    let lastFrameTime = 0;
+    function gameLoop(now) {
+      requestAnimationFrame(gameLoop);
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000 || 0.016);
+      lastFrameTime = now;
+      animTime += dt;
+      renderIsometricMap(dt);
+    }
+
+    window.onload = function () {
+      mapCanvas = document.getElementById('map-canvas');
+      mapCtx = mapCanvas.getContext('2d');
+
+      window.addEventListener('resize', resizeMapCanvas);
+      initAssemblyStation();
+      syncLeaderboardScore();
+      startTimer();
+      lastFrameTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>

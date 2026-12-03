@@ -239,6 +239,72 @@ export const ProjectorPage: React.FC = () => {
     return () => unsubscribeChannel(channel);
   }, [batch?.id]);
 
+  // Same-browser instant sync from Player / Mini-Game tabs via BroadcastChannel
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const bc = new BroadcastChannel('code_heist_projector_sync');
+    bc.onmessage = (event) => {
+      const payload = event.data as {
+        type?: string;
+        teamId?: string;
+        teamName?: string;
+        seatNo?: number;
+        score?: number;
+        pointsDelta?: number;
+        gameName?: string;
+        rank?: number;
+      } | null;
+      if (!payload || payload.type !== 'STAGE_CLEAR') return;
+
+      if (payload.teamId && typeof payload.score === 'number') {
+        const nextScore = payload.score;
+        setTeams((prev) =>
+          prev.some((t) => t.id === payload.teamId)
+            ? prev.map((t) =>
+                t.id === payload.teamId ? { ...t, score: Math.max(t.score, nextScore) } : t
+              )
+            : prev
+        );
+      }
+
+      const teamLabel = payload.teamName || (payload.seatNo ? `Seat ${payload.seatNo}` : 'PILOT');
+      const gameLabel = payload.gameName || 'STAGE';
+      const ptsStr = typeof payload.pointsDelta === 'number' && payload.pointsDelta > 0
+        ? `+${payload.pointsDelta} PTS`
+        : 'CLEARED';
+      const rankStr = typeof payload.rank === 'number' && payload.rank > 0 ? ` • P${payload.rank}` : '';
+
+      const syntheticEvent: RaceEvent = {
+        id: Date.now(),
+        batch_id: batch?.id ?? 'local',
+        event_type: 'ANNOUNCEMENT',
+        actor_team_id: payload.teamId ?? null,
+        target_team_id: null,
+        message: `${teamLabel} cleared ${gameLabel} (${ptsStr}${rankStr})`,
+        meta: {
+          stage_clear: true,
+          points: payload.pointsDelta ?? 0,
+          score: payload.score ?? undefined,
+        },
+        created_at: new Date().toISOString(),
+      };
+
+      if (engineRef.current) {
+        engineRef.current.triggerLiveEventEffect(syntheticEvent);
+      } else {
+        showBanner({
+          kicker: 'STAGE CLEARED!',
+          title: syntheticEvent.message.toUpperCase(),
+          sub: `${ptsStr}${rankStr}`,
+          icon: '🏁',
+          gradientClass: 'from-amber-500 via-rose-500 to-indigo-600',
+        });
+        pushFeed('🏁', syntheticEvent.message);
+      }
+    };
+    return () => bc.close();
+  }, [batch?.id, showBanner, pushFeed]);
+
   // Sync live teams & batch status into Three.js engine
   useEffect(() => {
     const engine = engineRef.current;

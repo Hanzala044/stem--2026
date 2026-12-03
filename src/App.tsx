@@ -3,6 +3,8 @@ import { PlayerPage } from './pages/PlayerPage';
 import { ProjectorPage } from './pages/ProjectorPage';
 import { AdminPage } from './pages/AdminPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { RoboIgnitePage } from './pages/RoboIgnitePage';
+import { GravityRushPage } from './pages/GravityRushPage';
 
 export default function App() {
   return (
@@ -11,6 +13,8 @@ export default function App() {
         <Route path="/" element={<Navigate to="/play" replace />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/play" element={<PlayerPage />} />
+        <Route path="/robo-ignite" element={<RoboIgnitePage />} />
+        <Route path="/gravity-rush" element={<GravityRushPage />} />
         <Route path="/projector" element={<ProjectorPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<Navigate to="/play" replace />} />

@@ -9,6 +9,8 @@ export type BatchStatus =
 export type TeamStatus = 'REGISTERED' | 'SEATED' | 'RACING' | 'FINISHED';
 
 export type PuzzleType =
+  | 'robo_ignite'
+  | 'gravity_rush'
   | 'number_sequence'
   | 'binary_injector'
   | 'logic_gate'

@@ -705,6 +705,41 @@ BEGIN
         v_feedback := COALESCE(v_bot_res->>'reason', 'Bot failed mission — Engine Breakdown!');
       END IF;
 
+    WHEN 'robo_ignite' THEN
+      IF NOT COALESCE((p_answer->>'assembled')::BOOLEAN, FALSE) THEN
+        v_trigger_breakdown := TRUE;
+        v_feedback := 'Assemble all 7 robot parts and run Power Check first!';
+      ELSE
+        v_bot_res := public.internal_simulate_robo_ignite(v_qb.public_payload, p_answer->'blocks');
+        v_extra := v_bot_res;
+        IF COALESCE((v_bot_res->>'success')::BOOLEAN, FALSE) THEN
+          v_is_correct := TRUE;
+          v_earned_base := LEAST(
+            v_qb.max_points,
+            35 + COALESCE((v_bot_res->>'stars_collected')::INT, 0) * 10
+          );
+          v_feedback := 'ROBO-IGNITE Circuit Cleared! (' || COALESCE((v_bot_res->>'stars_collected')::INT, 0) || ' Stars)';
+        ELSE
+          v_trigger_breakdown := TRUE;
+          v_feedback := COALESCE(v_bot_res->>'reason', 'Robo-Ignite simulation failed — Engine Breakdown!');
+        END IF;
+      END IF;
+
+    WHEN 'gravity_rush' THEN
+      v_bot_res := public.internal_simulate_gravity_rush(v_qb.public_payload, p_answer->'landings');
+      v_extra := v_bot_res;
+      IF COALESCE((v_bot_res->>'success')::BOOLEAN, FALSE) THEN
+        v_is_correct := TRUE;
+        v_earned_base := LEAST(
+          v_qb.max_points,
+          GREATEST(20, COALESCE((v_bot_res->>'total_points')::INT, v_qb.max_points))
+        );
+        v_feedback := 'GRAVITY RUSH Missions Cleared! (' || COALESCE((v_bot_res->>'missions_cleared')::INT, 1) || ' Landings)';
+      ELSE
+        v_trigger_breakdown := TRUE;
+        v_feedback := COALESCE(v_bot_res->>'reason', 'Orbital landing failed — Engine Breakdown!');
+      END IF;
+
     WHEN 'laser_maze' THEN
       v_moves := p_answer->'moves';
       v_m_width := (v_qb.public_payload->>'width')::INT;
@@ -981,6 +1016,24 @@ BEGIN
     SET current_stage = v_next_stage
     WHERE id = v_team.id
     RETURNING * INTO v_team;
+
+    IF v_is_correct THEN
+      INSERT INTO public.race_events (batch_id, event_type, actor_team_id, message, meta)
+      VALUES (
+        v_team.batch_id,
+        'ANNOUNCEMENT',
+        v_team.id,
+        v_team.team_name || ' cleared ' || UPPER(REPLACE(v_qb.puzzle_type, '_', ' ')) || ' (+' || v_points_delta || ' PTS)',
+        jsonb_build_object(
+          'stage_clear', TRUE,
+          'puzzle_type', v_qb.puzzle_type,
+          'seat_no', v_team.seat_no,
+          'points', v_points_delta,
+          'score', v_team.score,
+          'next_stage', v_next_stage
+        )
+      );
+    END IF;
   ELSE
     -- Current Vault complete!
     v_vault_completed := TRUE;

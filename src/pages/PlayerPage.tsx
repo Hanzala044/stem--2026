@@ -21,6 +21,8 @@ import { StageNetworkRoute } from '../components/games/StageNetworkRoute';
 import { StagePitCrewBot } from '../components/games/StagePitCrewBot';
 import { StageLaserMaze } from '../components/games/StageLaserMaze';
 import { StageCastleLocks } from '../components/games/StageCastleLocks';
+import { StageRoboIgnite } from '../components/games/StageRoboIgnite';
+import { StageGravityRush } from '../components/games/StageGravityRush';
 import { F1CarSvg } from '../components/shared/F1CarSvg';
 import {
   isSupabaseConfigured,
@@ -84,6 +86,18 @@ export const PlayerPage: React.FC = () => {
   const [glitchBusy, setGlitchBusy] = useState(false);
   const [glitchError, setGlitchError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  const [stageTransition, setStageTransition] = useState<{
+    completedGame: string;
+    pointsDelta: number;
+    totalScore: number;
+    rank: number;
+    totalTeams: number;
+    feedback: string;
+    nextGameLabel: string;
+    vaultCompleted: boolean;
+    firstUnlock: boolean;
+    streakCard: boolean;
+  } | null>(null);
   const prevGlitchCardsRef = useRef<number>(0);
 
   const hydrateState = useCallback(async (token: string, silent = false) => {
@@ -271,6 +285,73 @@ export const PlayerPage: React.FC = () => {
         } else {
           soundEngine.playCorrect();
         }
+        const completedLabelMap: Record<string, string> = {
+          robo_ignite: 'ROBO-IGNITE: POWER-UP',
+          gravity_rush: 'GRAVITY RUSH: PLANETARY LANDER',
+          number_sequence: 'TELEMETRY SEQUENCE',
+          binary_injector: 'BINARY FUEL INJECTOR',
+          logic_gate: 'LOGIC GATE CIRCUIT',
+          symbol_matrix: 'SYMBOL MATRIX',
+          network_route: 'NETWORK ROUTE',
+          network_route_pro: 'PRO NETWORK ROUTE',
+          pit_crew_bot: 'PIT CREW BOT',
+          laser_maze: 'LASER CHICANE MAZE',
+        };
+        const currentIdx = puzzles.findIndex((p) => p.question_id === activePuzzle.question_id);
+        const nextPuzzle =
+          puzzles.find((p, idx) => idx > currentIdx && p.status === 'OPEN') ?? null;
+        const nextGameLabel = nextPuzzle
+          ? completedLabelMap[nextPuzzle.puzzle_type] ?? nextPuzzle.puzzle_type.toUpperCase()
+          : res.vault_completed
+            ? 'NEXT VAULT CHALLENGE'
+            : 'NEXT STAGE';
+
+        const updatedScore = res.team?.score ?? (team?.score ?? 0) + (res.points_delta ?? 0);
+        const allStandings = [
+          ...rivals.filter((r) => r.id !== team?.id).map((r) => ({ id: r.id, score: r.score })),
+          { id: team?.id ?? 'self', score: updatedScore },
+        ].sort((a, b) => b.score - a.score);
+        const computedRank = Math.max(
+          1,
+          allStandings.findIndex((s) => s.id === (team?.id ?? 'self')) + 1
+        );
+
+        // Notify Projector scene immediately via BroadcastChannel (plus Supabase Realtime)
+        try {
+          if (typeof BroadcastChannel !== 'undefined' && team) {
+            const bc = new BroadcastChannel('code_heist_projector_sync');
+            bc.postMessage({
+              type: 'STAGE_CLEAR',
+              teamId: team.id,
+              teamName: team.team_name,
+              seatNo: team.seat_no,
+              score: updatedScore,
+              pointsDelta: res.points_delta ?? 0,
+              gameName: completedLabelMap[activePuzzle.puzzle_type] ?? 'STAGE',
+              rank: computedRank,
+            });
+            bc.close();
+          }
+        } catch {
+          // ignore broadcast errors
+        }
+
+        if (!(res.finish_bonus && res.finish_bonus > 0)) {
+          setStageTransition({
+            completedGame:
+              completedLabelMap[activePuzzle.puzzle_type] ?? 'STAGE COMPLETE',
+            pointsDelta: res.points_delta ?? 0,
+            totalScore: updatedScore,
+            rank: computedRank,
+            totalTeams: allStandings.length,
+            feedback: res.feedback ?? 'Stage Cleared!',
+            nextGameLabel,
+            vaultCompleted: Boolean(res.vault_completed),
+            firstUnlock: Boolean(res.first_unlock),
+            streakCard: Boolean(res.streak_card),
+          });
+        }
+
         setResultBanner({
           type: 'ok',
           text: `${res.feedback ?? 'Correct!'} (+${res.points_delta ?? 0} pts)${
@@ -469,6 +550,175 @@ export const PlayerPage: React.FC = () => {
         onDeploy={handleDeployGlitch}
       />
 
+      {/* STAGE COMPLETE — SCORE, TRACK POSITION & CONTINUE GATE */}
+      {stageTransition && (
+        <div className="fixed inset-0 z-50 gp-sky-backdrop flex flex-col">
+          <div className="f1-kerb-stripe h-3 w-full shrink-0" aria-hidden="true" />
+          <div className="flex-1 flex items-center justify-center p-4 sm:p-6">
+            <div className="max-w-xl w-full rounded-3xl border-2 border-slate-900/20 bg-white p-6 sm:p-8 shadow-2xl text-center">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-400 text-emerald-800 text-xs font-extrabold uppercase tracking-wider">
+                🏁 {stageTransition.completedGame} COMPLETE
+              </div>
+
+              <h2
+                className="mt-3 font-display text-4xl sm:text-5xl font-black italic text-slate-900 tracking-tight"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                P{stageTransition.rank} ON THE TRACK!
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 font-medium">
+                {stageTransition.feedback}
+              </p>
+
+              {/* Score & Track Position Telemetry Cards */}
+              <div className="mt-6 grid grid-cols-3 gap-3">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
+                  <div className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
+                    POINTS EARNED
+                  </div>
+                  <div className="mt-1 font-mono text-2xl sm:text-3xl font-black text-emerald-700">
+                    +{stageTransition.pointsDelta}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                    TOTAL SCORE
+                  </div>
+                  <div className="mt-1 font-mono text-2xl sm:text-3xl font-black text-slate-900">
+                    {stageTransition.totalScore}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
+                  <div className="text-[10px] font-bold tracking-wider text-rose-700 uppercase">
+                    TRACK POSITION
+                  </div>
+                  <div className="mt-1 font-mono text-2xl sm:text-3xl font-black text-rose-600">
+                    #{stageTransition.rank}
+                    <span className="text-sm text-slate-500">/{stageTransition.totalTeams}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Track Progress Visualization */}
+              <div className="mt-5 rounded-2xl bg-slate-950 p-4 text-left border border-slate-800">
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-2">
+                  <span>START GRID</span>
+                  <span className="text-emerald-400 font-bold">
+                    {formatSeatCode(team.seat_no)} · {team.team_name} (P{stageTransition.rank})
+                  </span>
+                  <span>CASTLE FINISH</span>
+                </div>
+                <div className="relative h-4 w-full rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-700"
+                    style={{
+                      width: `${Math.min(100, Math.max(8, (stageTransition.totalScore / 1000) * 100))}%`,
+                    }}
+                  />
+                </div>
+                <div className="mt-2.5 flex items-center justify-center">
+                  <F1CarSvg liveryIndex={team.livery_index} width={150} />
+                </div>
+              </div>
+
+              {(stageTransition.firstUnlock || stageTransition.streakCard) && (
+                <div className="mt-4 rounded-xl bg-amber-50 border border-amber-300 px-4 py-2 text-xs font-extrabold text-amber-900">
+                  {stageTransition.firstUnlock && '🔓 FIRST UNLOCK BONUS: +Glitch Card +Vault Shield! '}
+                  {stageTransition.streakCard && '⭐ 4× HOT STREAK: ? Item Box Earned!'}
+                </div>
+              )}
+
+              <div className="mt-6">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-slate-500 mb-2">
+                  UP NEXT: <span className="text-rose-600">{stageTransition.nextGameLabel}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSeatJoined();
+                    setStageTransition(null);
+                    setResultBanner(null);
+                    if (sessionToken) void hydrateState(sessionToken, true);
+                  }}
+                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white font-display text-2xl font-black italic tracking-wide shadow-[0_5px_0_#9f1239] active:translate-y-0.5 transition cursor-pointer"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  CONTINUE TO NEXT GAME ▶
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="f1-kerb-stripe h-3 w-full shrink-0" aria-hidden="true" />
+        </div>
+      )}
+
+      {/* Floating Telemetry Banner for Full-Screen Mini-Games */}
+      {(activePuzzle?.puzzle_type === 'robo_ignite' ||
+        activePuzzle?.puzzle_type === 'gravity_rush') &&
+        !stageTransition &&
+        resultBanner && (
+          <div
+            className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border-2 px-4 py-2.5 text-sm font-bold shadow-2xl ${
+              resultBanner.type === 'ok'
+                ? 'border-emerald-500 bg-emerald-950/95 text-emerald-200'
+                : resultBanner.type === 'warn'
+                  ? 'border-amber-400 bg-amber-950/95 text-amber-200'
+                  : 'border-rose-500 bg-rose-950/95 text-rose-200'
+            }`}
+          >
+            <span>{resultBanner.text}</span>
+            <button
+              type="button"
+              onClick={() => setResultBanner(null)}
+              className="rounded px-1.5 py-0.5 text-xs bg-white/10 hover:bg-white/20 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+      {/* FULL-SCREEN MINI-GAME VIEWPORTS (ROBO-IGNITE & GRAVITY RUSH) */}
+      {activePuzzle?.puzzle_type === 'robo_ignite' ? (
+        <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
+          {isGlitched && (
+            <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />
+          )}
+          <StageRoboIgnite
+            puzzle={activePuzzle}
+            team={team}
+            rivals={rivals}
+            clockFormatted={clock.formatted}
+            starLapRemainingSec={starLapRemainingSec}
+            latestTicker={latestTicker}
+            muted={muted}
+            onToggleMute={toggleMute}
+            hasShield={hasShield}
+            onOpenGlitchModal={() => setGlitchModalOpen(true)}
+            submitting={submitting}
+            onSubmit={handleSubmitAnswer}
+          />
+        </div>
+      ) : activePuzzle?.puzzle_type === 'gravity_rush' ? (
+        <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
+          {isGlitched && (
+            <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />
+          )}
+          <StageGravityRush
+            puzzle={activePuzzle}
+            team={team}
+            rivals={rivals}
+            clockFormatted={clock.formatted}
+            starLapRemainingSec={starLapRemainingSec}
+            muted={muted}
+            onToggleMute={toggleMute}
+            hasShield={hasShield}
+            onOpenGlitchModal={() => setGlitchModalOpen(true)}
+            submitting={submitting}
+            onSubmit={handleSubmitAnswer}
+          />
+        </div>
+      ) : (
+      <>
       {/* Top Racing Kerb */}
       <div className="f1-kerb-stripe h-2 w-full shrink-0" aria-hidden="true" />
 
@@ -625,7 +875,7 @@ export const PlayerPage: React.FC = () => {
           </div>
         )}
 
-        {/* High-Contrast White Puzzle Card (Flips 180° during Code Glitch sabotage!) */}
+        {/* High-Contrast White Puzzle Card */}
         <section
           className={`relative rounded-2xl border-2 border-slate-900/15 bg-white p-6 shadow-lg sm:p-8 ${
             isGlitched ? 'code-glitch-active border-violet-500' : ''
@@ -675,6 +925,8 @@ export const PlayerPage: React.FC = () => {
           )}
         </section>
       </main>
+      </>
+      )}
     </div>
   );
 };

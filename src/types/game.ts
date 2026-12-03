@@ -13,6 +13,7 @@ export type PuzzleType =
   | 'gravity_rush'
   | 'mars_rover_crew'
   | 'lapdoku'
+  | 'triple_threat'
   | 'number_sequence'
   | 'binary_injector'
   | 'logic_gate'

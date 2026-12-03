@@ -15,10 +15,10 @@ import { formatSeatCode, getLivery } from '../../lib/liveries';
 import './VaultOneKey.css';
 
 export const VAULT_ONE_GAMES = 5;
-const PRACTICE_GAME_IDS = ['robo_circuit_1', 'gravity_rush', 'mars_rover_crew', 'lapdoku'];
+const PRACTICE_GAME_IDS = ['robo_circuit_1', 'gravity_rush', 'mars_rover_crew', 'lapdoku', 'triple_threat'];
 
 export function practiceKeyFragments(results: Record<string, number>) {
-  return PRACTICE_GAME_IDS.map((game, i) => results[game] === undefined ? null : 'DRIV'[i]);
+  return PRACTICE_GAME_IDS.map((game, i) => results[game] === undefined ? null : 'DRIVE'[i]);
 }
 
 export interface ScoreboardStanding {

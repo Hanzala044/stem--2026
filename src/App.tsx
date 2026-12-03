@@ -7,6 +7,7 @@ import { RoboIgnitePage } from './pages/RoboIgnitePage';
 import { GravityRushPage } from './pages/GravityRushPage';
 import { MarsRoverPage } from './pages/MarsRoverPage';
 import { LapDokuPage } from './pages/LapDokuPage';
+import { TripleThreatPage } from './pages/TripleThreatPage';
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="/gravity-rush" element={<GravityRushPage />} />
         <Route path="/mars-rover-crew" element={<MarsRoverPage />} />
         <Route path="/lapdoku" element={<LapDokuPage />} />
+        <Route path="/triple-threat" element={<TripleThreatPage />} />
         <Route path="/projector" element={<ProjectorPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<Navigate to="/play" replace />} />

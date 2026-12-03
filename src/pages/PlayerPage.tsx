@@ -26,6 +26,7 @@ import { StageCastleLocks } from '../components/games/StageCastleLocks';
 import { StageRoboIgnite } from '../components/games/StageRoboIgnite';
 import { StageGravityRush } from '../components/games/StageGravityRush';
 import { StageMarsRover } from '../components/games/StageMarsRover';
+import { StageTripleThreat } from '../components/games/StageTripleThreat';
 import { F1CarSvg } from '../components/shared/F1CarSvg';
 import {
   isSupabaseConfigured,
@@ -62,6 +63,7 @@ const GAME_NAMES: Record<string, string> = {
   gravity_rush: 'Gravity Rush',
   mars_rover_crew: 'Mars Rover Crew',
   lapdoku: 'LapDoku',
+  triple_threat: 'Triple Threat',
   vault_1_key: 'Vault 1 opened',
   number_sequence: 'Telemetry Sequence',
   binary_injector: 'Binary Fuel Injector',
@@ -92,7 +94,12 @@ function getKeyFragments(puzzles: PlayerPuzzle[]) {
   );
 }
 
-const VAULT_ONE_NEW_GAMES: Partial<Record<number, string>> = { 1: 'gravity_rush', 2: 'mars_rover_crew', 3: 'lapdoku' };
+const VAULT_ONE_NEW_GAMES: Partial<Record<number, string>> = {
+  1: 'gravity_rush',
+  2: 'mars_rover_crew',
+  3: 'lapdoku',
+  4: 'triple_threat',
+};
 
 function retiredGame(puzzle: PlayerPuzzle | null) {
   if (puzzle?.vault !== 1) return null;
@@ -355,7 +362,7 @@ export const PlayerPage: React.FC = () => {
       }
 
       const miniGameFinishCue = activePuzzle.puzzle_type === 'robo_ignite' ? 'robot-finish'
-        : ['gravity_rush', 'mars_rover_crew'].includes(activePuzzle.puzzle_type) ? 'lander-finish' : null;
+        : ['gravity_rush', 'mars_rover_crew', 'triple_threat'].includes(activePuzzle.puzzle_type) ? 'lander-finish' : null;
 
       if (res.is_correct) {
         if (res.finish_bonus && res.finish_bonus > 0) {
@@ -696,7 +703,7 @@ export const PlayerPage: React.FC = () => {
       />
 
       {/* Floating Telemetry Banner for Full-Screen Mini-Games */}
-      {(['robo_ignite', 'gravity_rush', 'mars_rover_crew'].includes(activePuzzle?.puzzle_type ?? '')) &&
+      {(['robo_ignite', 'gravity_rush', 'mars_rover_crew', 'triple_threat'].includes(activePuzzle?.puzzle_type ?? '')) &&
         resultBanner && (
           <div
             className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border-2 px-4 py-2.5 text-sm font-bold shadow-2xl ${
@@ -785,6 +792,26 @@ export const PlayerPage: React.FC = () => {
             locked={batch.status !== 'RUNNING' || freezeRemainingSec > 0 || (glitchModalOpen && team.pending_glitch_cards > 0)}
             muted={muted}
             onToggleMute={toggleMute}
+            onOpenGlitchModal={() => setGlitchModalOpen(true)}
+            submitting={submitting}
+            onSubmit={handleSubmitAnswer}
+          />
+        </div>
+      ) : activePuzzle?.puzzle_type === 'triple_threat' ? (
+        <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
+          {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
+          <StageTripleThreat
+            key={activePuzzle.question_id}
+            puzzle={activePuzzle}
+            team={team}
+            rivals={rivals}
+            clockFormatted={clock.formatted}
+            vaultFragmentCount={keyFragments.filter(Boolean).length}
+            starLapRemainingSec={starLapRemainingSec}
+            locked={batch.status !== 'RUNNING' || freezeRemainingSec > 0 || (glitchModalOpen && team.pending_glitch_cards > 0)}
+            muted={muted}
+            onToggleMute={toggleMute}
+            hasShield={hasShield}
             onOpenGlitchModal={() => setGlitchModalOpen(true)}
             submitting={submitting}
             onSubmit={handleSubmitAnswer}

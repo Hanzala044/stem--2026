@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Clock,
   Flame,
-  HelpCircle,
+  Info,
   Maximize2,
   Minimize2,
   Play,
@@ -61,9 +65,11 @@ interface LandingRecord {
   power: number;
   retries: number;
   quiz_bonus: boolean;
-  elapsed_sec: number;
   deviation_m: number;
   mission_score: number;
+  accuracy_pts: number;
+  attempt_penalty: number;
+  quiz_pts: number;
 }
 
 export interface StageGravityRushProps {
@@ -71,6 +77,7 @@ export interface StageGravityRushProps {
   team: TeamPublic;
   rivals: RivalSummary[];
   clockFormatted: string;
+  vaultFragmentCount?: number;
   starLapRemainingSec?: number;
   muted?: boolean;
   onToggleMute?: () => void;
@@ -85,6 +92,8 @@ const LAUNCH_X = 145;
 const LANDER_FOOT_OFFSET = 26;
 const MIN_V0 = 18;
 const MAX_V0 = 168;
+const GRAVITY_STAGE_DURATION_SEC = 300;
+const PLANET_ORDER: PlanetId[] = ['moon', 'earth', 'mars', 'jupiter'];
 
 const PLANET_CATALOG: Record<PlanetId, PlanetConfig> = {
   moon: {
@@ -148,7 +157,7 @@ const PLANET_CATALOG: Record<PlanetId, PlanetConfig> = {
     defaultPower: 60,
     obstacles: [],
     description:
-      'Crushing 24.79 m/s² pull above turbulent ammonia storm bands. Requires near-maximum engine burn to reach the platform.',
+      'Crushing 24.79 m/s² pull above turbulent ammonia storm bands. Requires near-maximum engine burn to reach the floating platform.',
   },
 };
 
@@ -261,6 +270,7 @@ function powerToVelocity(powerPercent: number): number {
 
 function parseMissions(payload: Record<string, unknown>): {
   missions: PlanetConfig[];
+  worlds: PlanetConfig[];
   quizBank: DiagnosticQuestion[];
 } {
   const rawMissions = payload.missions as Array<Record<string, unknown>> | undefined;
@@ -268,7 +278,7 @@ function parseMissions(payload: Record<string, unknown>): {
 
   if (Array.isArray(rawMissions) && rawMissions.length > 0) {
     missions = rawMissions.map((m) => {
-      const pid = (String(m.planet_id ?? 'earth') as PlanetId);
+      const pid = String(m.planet_id ?? 'earth') as PlanetId;
       const base = PLANET_CATALOG[pid] ?? PLANET_CATALOG.earth;
       return {
         ...base,
@@ -283,13 +293,20 @@ function parseMissions(payload: Record<string, unknown>): {
     missions = [PLANET_CATALOG.earth, PLANET_CATALOG.mars];
   }
 
+  // Expose all 4 worlds in the Navigation Computer, preserving mission pad & obstacle overrides
+  const missionByPlanet = new Map<PlanetId, PlanetConfig>();
+  missions.forEach((m) => {
+    if (!missionByPlanet.has(m.id)) missionByPlanet.set(m.id, m);
+  });
+  const worlds = PLANET_ORDER.map((pid) => missionByPlanet.get(pid) ?? PLANET_CATALOG[pid]);
+
   const rawQuestions = payload.diagnostic_questions as DiagnosticQuestion[] | undefined;
   const quizBank =
     Array.isArray(rawQuestions) && rawQuestions.length > 0
       ? rawQuestions
       : PRODUCTION_QUIZ_BANK;
 
-  return { missions, quizBank };
+  return { missions, worlds, quizBank };
 }
 
 // ============================================================================
@@ -300,6 +317,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   team,
   rivals,
   clockFormatted,
+  vaultFragmentCount,
   starLapRemainingSec = 0,
   muted = false,
   onToggleMute,
@@ -309,20 +327,31 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   onSubmit,
 }) => {
   const payloadKey = JSON.stringify(puzzle.public_payload ?? {});
-  const { missions, quizBank } = useMemo(
+  const { missions, worlds, quizBank } = useMemo(
     () => parseMissions(puzzle.public_payload),
     [puzzle.question_id, payloadKey]
   );
 
-  const [missionIdx, setMissionIdx] = useState(0);
-  const currentPlanet = missions[missionIdx] ?? missions[0];
+  const initialPlanet = missions[0] ?? worlds[1];
+  const [selectedPlanetId, setSelectedPlanetId] = useState<PlanetId>(initialPlanet.id);
+  const currentPlanet = useMemo(
+    () => worlds.find((w) => w.id === selectedPlanetId) ?? initialPlanet,
+    [worlds, selectedPlanetId, initialPlanet]
+  );
 
-  const [screen, setScreen] = useState<'setup' | 'flying' | 'quiz' | 'touchdown'>('setup');
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [telemetryRejected, setTelemetryRejected] = useState(false);
+  const submitInFlight = useRef(false);
+
+  const [screen, setScreen] = useState<'title' | 'setup' | 'flying' | 'quiz' | 'touchdown'>('title');
+  const [showPlanetModal, setShowPlanetModal] = useState(false);
+  const [stageSecondsLeft, setStageSecondsLeft] = useState(GRAVITY_STAGE_DURATION_SEC);
+  const [stageTimerActive, setStageTimerActive] = useState(false);
   const [angle, setAngle] = useState<number>(currentPlanet.defaultAngle);
   const [power, setPower] = useState<number>(currentPlanet.defaultPower);
-  const [attemptsThisMission, setAttemptsThisMission] = useState<number>(0);
-  const [quizBonusEarned, setQuizBonusEarned] = useState<boolean>(false);
-  const [completedLandings, setCompletedLandings] = useState<LandingRecord[]>([]);
+  const [attemptsByPlanet, setAttemptsByPlanet] = useState<Partial<Record<PlanetId, number>>>({});
+  const [quizBonusByPlanet, setQuizBonusByPlanet] = useState<Partial<Record<PlanetId, boolean>>>({});
+  const [landingsByPlanet, setLandingsByPlanet] = useState<Partial<Record<PlanetId, LandingRecord>>>({});
   const [lastLanding, setLastLanding] = useState<LandingRecord | null>(null);
   const [liveHud, setLiveHud] = useState({ alt: '0.0 m', dist: '0.0 m', speed: '0.0 m/s', met: '0.0 s' });
 
@@ -338,6 +367,9 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   const [quizSecondsLeft, setQuizSecondsLeft] = useState(15);
   const usedQuizIndicesRef = useRef<number[]>([]);
 
+  const attemptsThisPlanet = attemptsByPlanet[currentPlanet.id] ?? 0;
+  const quizBonusEarned = Boolean(quizBonusByPlanet[currentPlanet.id]);
+
   // Physics & Canvas Refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const screenRef = useRef(screen);
@@ -348,11 +380,10 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   powerRef.current = power;
   const planetRef = useRef(currentPlanet);
   planetRef.current = currentPlanet;
-  const attemptsRef = useRef(attemptsThisMission);
-  attemptsRef.current = attemptsThisMission;
+  const attemptsRef = useRef(attemptsThisPlanet);
+  attemptsRef.current = attemptsThisPlanet;
   const quizBonusRef = useRef(quizBonusEarned);
   quizBonusRef.current = quizBonusEarned;
-  const missionStartRef = useRef<number>(Date.now());
   const isDraggingAimRef = useRef(false);
 
   const simRef = useRef({
@@ -384,19 +415,30 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       size: number;
       color: string;
     }>,
-    stars: Array.from({ length: 130 }, (_, i) => ({
+    stars: Array.from({ length: 140 }, (_, i) => ({
       x: (i * 223) % BASE_W,
       y: (i * 97) % 520,
       r: i % 4 === 0 ? 1.6 : 0.9,
       phase: i * 0.65,
     })),
-    ambientMotes: Array.from({ length: 36 }, (_, i) => ({
+    ambientMotes: Array.from({ length: 38 }, (_, i) => ({
       x: (i * 173) % BASE_W,
       y: 120 + ((i * 71) % 420),
       size: 1.2 + (i % 3) * 0.8,
       speed: 12 + (i % 5) * 7,
     })),
   });
+
+  // Mission completion status
+  const requiredClearedCount = useMemo(
+    () => missions.filter((m) => Boolean(landingsByPlanet[m.id])).length,
+    [missions, landingsByPlanet]
+  );
+  const allMissionsCleared = requiredClearedCount >= missions.length;
+  const nextPendingMission = useMemo(
+    () => missions.find((m) => !landingsByPlanet[m.id]) ?? null,
+    [missions, landingsByPlanet]
+  );
 
   // Live Leaderboard sorted list
   const leaderboard = useMemo(() => {
@@ -446,19 +488,17 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
     return idx >= 0 ? idx + 1 : 1;
   }, [leaderboard]);
 
-  // Reset probe cleanly whenever puzzle or mission index changes
-  const resetProbeToPad = useCallback((planet: PlanetConfig, resetAnglePower = false) => {
+  // Reset probe cleanly
+  const resetProbeToPad = useCallback((planet: PlanetConfig, resetAnglePower = false, targetScreen: 'title' | 'setup' = 'setup') => {
     const s = simRef.current;
     if (resetAnglePower) {
       setAngle(planet.defaultAngle);
       setPower(planet.defaultPower);
       angleRef.current = planet.defaultAngle;
       powerRef.current = planet.defaultPower;
-      setAttemptsThisMission(0);
-      setQuizBonusEarned(false);
-      missionStartRef.current = Date.now();
     }
-    setScreen('setup');
+    screenRef.current = targetScreen;
+    setScreen(targetScreen);
     s.probe.x = LAUNCH_X;
     s.probe.y = s.groundY - LANDER_FOOT_OFFSET;
     s.probe.vx = 0;
@@ -472,13 +512,37 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
     s.camZoom = 1;
   }, []);
 
+  const selectPlanet = useCallback(
+    (planetId: PlanetId, closeModal = false) => {
+      const target = worlds.find((w) => w.id === planetId) ?? worlds[0];
+      setSelectedPlanetId(target.id);
+      planetRef.current = target;
+      setLastLanding(null);
+      resetProbeToPad(target, true, 'setup');
+      if (closeModal) setShowPlanetModal(false);
+    },
+    [worlds, resetProbeToPad]
+  );
+
   useEffect(() => {
-    setMissionIdx(0);
-    setCompletedLandings([]);
+    const first = missions[0] ?? worlds[1];
+    setSelectedPlanetId(first.id);
+    setAttemptsByPlanet({});
+    setQuizBonusByPlanet({});
+    setLandingsByPlanet({});
     setLastLanding(null);
+    setShowPlanetModal(false);
+    setStageSecondsLeft(GRAVITY_STAGE_DURATION_SEC);
+    setStageTimerActive(false);
     usedQuizIndicesRef.current = [];
-    resetProbeToPad(missions[0], true);
-  }, [puzzle.question_id, missions, resetProbeToPad]);
+    resetProbeToPad(first, true, 'title');
+  }, [puzzle.question_id, missions, worlds, resetProbeToPad]);
+
+  useEffect(() => {
+    if (!stageTimerActive || stageSecondsLeft <= 0 || allMissionsCleared) return;
+    const id = window.setTimeout(() => setStageSecondsLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(id);
+  }, [stageTimerActive, stageSecondsLeft, allMissionsCleared]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -486,13 +550,13 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      void document.documentElement.requestFullscreen?.().catch(() => {});
     } else {
       document.exitFullscreen().catch(() => {});
     }
-  };
+  }, []);
 
   const spawnParticles = (
     x: number,
@@ -524,12 +588,15 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   };
 
   const launchProbe = useCallback(() => {
-    if (screenRef.current !== 'setup' || submitting) return;
-    soundEngine.playNitro();
+    if (screenRef.current !== 'setup' || submitting || showPlanetModal || (stageTimerActive && stageSecondsLeft <= 0)) {
+      return;
+    }
+    soundEngine.playGameCue('lander-launch');
     const v0 = powerToVelocity(powerRef.current);
     const rad = (angleRef.current * Math.PI) / 180;
     const s = simRef.current;
 
+    screenRef.current = 'flying';
     setScreen('flying');
     s.probe.x = LAUNCH_X;
     s.probe.y = s.groundY - LANDER_FOOT_OFFSET;
@@ -538,10 +605,11 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
     s.probe.t = 0;
     s.probe.trail = [{ x: s.probe.x, y: s.probe.y }];
     spawnParticles(LAUNCH_X, s.groundY - 4, 24, '#e2e8f0', 0.9, true);
-  }, [submitting]);
+  }, [submitting, showPlanetModal, stageTimerActive, stageSecondsLeft]);
 
   const openQuickQuiz = useCallback(() => {
     const p = planetRef.current;
+    screenRef.current = 'quiz';
     setScreen('quiz');
     setQuizSelectedIdx(null);
     setQuizTimedOut(false);
@@ -564,99 +632,117 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
     setQuizSecondsLeft(15);
   }, [quizBank]);
 
-  // Quiz countdown timer
   useEffect(() => {
     if (screen !== 'quiz' || quizSelectedIdx !== null || quizTimedOut) return;
-    const id = window.setInterval(() => {
-      setQuizSecondsLeft((sec) => {
-        if (sec <= 1) {
-          window.clearInterval(id);
-          setQuizTimedOut(true);
-          soundEngine.playBreakdown();
-          return 0;
-        }
-        return sec - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [screen, quizSelectedIdx, quizTimedOut]);
+    if (quizSecondsLeft === 0) {
+      setQuizTimedOut(true);
+      soundEngine.playGameCue('reject');
+      return;
+    }
+    const id = window.setTimeout(() => setQuizSecondsLeft((seconds) => seconds - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [screen, quizSelectedIdx, quizTimedOut, quizSecondsLeft]);
 
   const handleQuizOption = (idx: number) => {
     if (!activeQuiz || quizSelectedIdx !== null || quizTimedOut) return;
     setQuizSelectedIdx(idx);
     if (idx === activeQuiz.correct) {
-      soundEngine.playCorrect();
-      setQuizBonusEarned(true);
+      soundEngine.playGameCue('lander-diagnostic');
+      const pid = planetRef.current.id;
+      setQuizBonusByPlanet((prev) => ({ ...prev, [pid]: true }));
     } else {
-      soundEngine.playBreakdown();
+      soundEngine.playGameCue('reject');
     }
   };
 
   const handleMiss = useCallback(() => {
     const s = simRef.current;
-    soundEngine.playBreakdown();
+    const pid = planetRef.current.id;
+    soundEngine.playGameCue('lander-miss');
     s.shakeTime = 0.35;
     s.shakeIntensity = 8;
-    spawnParticles(s.probe.x, Math.min(s.probe.y + 10, s.groundY - 4), 36, '#f97316', 1.35);
-    spawnParticles(s.probe.x, Math.min(s.probe.y + 10, s.groundY - 4), 20, '#94a3b8', 0.95);
-    setAttemptsThisMission((a) => a + 1);
-    window.setTimeout(() => {
-      openQuickQuiz();
-    }, 520);
+    spawnParticles(s.probe.x, Math.min(s.probe.y + 10, s.groundY - 4), 38, '#f97316', 1.35);
+    spawnParticles(s.probe.x, Math.min(s.probe.y + 10, s.groundY - 4), 22, '#94a3b8', 0.95);
+    setAttemptsByPlanet((prev) => ({ ...prev, [pid]: (prev[pid] ?? 0) + 1 }));
+    openQuickQuiz();
   }, [openQuickQuiz]);
 
-  const handleLandingSuccess = useCallback(
-    (distFromCenter: number, padRadius: number) => {
-      const p = planetRef.current;
-      const s = simRef.current;
-      soundEngine.playVaultUnlock();
-      spawnParticles(s.probe.x, s.groundY - 4, 28, '#e2e8f0', 1.1, true);
-      spawnParticles(s.probe.x, s.groundY - 12, 18, '#38bdf8', 0.85, false);
+  const handleLandingSuccess = useCallback((distFromCenter: number, padRadius: number) => {
+    const p = planetRef.current;
+    const s = simRef.current;
+    soundEngine.playGameCue('lander-touchdown');
+    spawnParticles(s.probe.x, s.groundY - 4, 28, '#e2e8f0', 1.1, true);
+    spawnParticles(s.probe.x, s.groundY - 12, 18, '#38bdf8', 0.85, false);
 
-      const accuracyRatio = Math.max(0, 1 - distFromCenter / padRadius);
-      const accuracyPts = Math.round(25 + accuracyRatio * 25);
-      const attemptPenalty = attemptsRef.current * 10;
-      const elapsedSec = Math.round((Date.now() - missionStartRef.current) / 1000);
-      const timePts = Math.max(5, Math.min(30, Math.round(30 - Math.max(0, elapsedSec - 6) * 0.6)));
-      const quizPts = quizBonusRef.current ? 20 : 0;
-      const missionScore = Math.max(15, Math.min(100, accuracyPts - attemptPenalty + timePts + quizPts));
+    const accuracyRatio = Math.max(0, 1 - distFromCenter / padRadius);
+    const accuracyPts = Math.round(22 + accuracyRatio * 18);
+    const attemptPenalty = Math.min(12, attemptsRef.current * 4);
+    const quizPts = quizBonusRef.current ? 10 : 0;
+    const missionScore = Math.max(15, Math.min(50, accuracyPts + quizPts - attemptPenalty));
 
-      const record: LandingRecord = {
-        planet_id: p.id,
-        angle: angleRef.current,
-        power: powerRef.current,
-        retries: attemptsRef.current,
-        quiz_bonus: quizBonusRef.current,
-        elapsed_sec: elapsedSec,
-        deviation_m: Number(distFromCenter.toFixed(1)),
-        mission_score: missionScore,
-      };
+    const record: LandingRecord = {
+      planet_id: p.id,
+      angle: angleRef.current,
+      power: powerRef.current,
+      retries: attemptsRef.current,
+      quiz_bonus: quizBonusRef.current,
+      deviation_m: Number(distFromCenter.toFixed(1)),
+      mission_score: missionScore,
+      accuracy_pts: accuracyPts,
+      attempt_penalty: attemptPenalty,
+      quiz_pts: quizPts,
+    };
 
-      setLastLanding(record);
-      setCompletedLandings((prev) => [...prev, record]);
-      setScreen('touchdown');
-    },
-    []
-  );
+    setLastLanding(record);
+    setLandingsByPlanet((prev) => {
+      const existing = prev[p.id];
+      if (!existing || record.mission_score >= existing.mission_score) {
+        return { ...prev, [p.id]: record };
+      }
+      return prev;
+    });
+    screenRef.current = 'touchdown';
+    setScreen('touchdown');
+  }, []);
 
   const handleAdvanceOrSubmit = async () => {
-    if (missionIdx < missions.length - 1) {
-      soundEngine.playSeatJoined();
-      const nextIdx = missionIdx + 1;
-      setMissionIdx(nextIdx);
-      setLastLanding(null);
-      resetProbeToPad(missions[nextIdx], true);
-    } else {
-      // All planetary missions complete -> authoritative submission to Supabase!
-      await onSubmit({
-        landings: completedLandings.map((l) => ({
-          planet_id: l.planet_id,
-          angle: l.angle,
-          power: l.power,
-          retries: l.retries,
-          quiz_bonus: l.quiz_bonus,
+    if (submitting || submitInFlight.current) return;
+
+    if (!allMissionsCleared) {
+      soundEngine.playGameCue('control');
+      const nextTarget =
+        nextPendingMission ??
+        worlds[(worlds.findIndex((w) => w.id === currentPlanet.id) + 1) % worlds.length];
+      selectPlanet(nextTarget.id, true);
+      return;
+    }
+
+    const orderedLandings = missions
+      .map((m) => landingsByPlanet[m.id])
+      .filter((r): r is LandingRecord => Boolean(r));
+
+    if (orderedLandings.length < missions.length) return;
+
+    submitInFlight.current = true;
+    setSubmitError(null);
+    try {
+      const result = await onSubmit({
+        landings: orderedLandings.map(({ planet_id, angle: a, power: pw, retries, quiz_bonus }) => ({
+          planet_id,
+          angle: a,
+          power: pw,
+          retries,
+          quiz_bonus,
         })),
+        mission_points: orderedLandings.reduce((total, landing) => total + landing.mission_score, 0),
       });
+      if (!result?.ok || !result.is_correct) {
+        soundEngine.playGameCue('reject');
+        setSubmitError(result?.feedback ?? result?.error ?? 'Could not save the score. Try submitting again.');
+        setTelemetryRejected(Boolean(result?.ok && !result.is_correct));
+      }
+    } finally {
+      submitInFlight.current = false;
     }
   };
 
@@ -675,10 +761,48 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
     simRef.current.rcsPuffTimer = 0.14;
   }, []);
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts (including 1-4 planet switching & ESC)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (screenRef.current === 'quiz' || screenRef.current === 'touchdown' || showHelp) return;
+      if (e.code === 'Escape') {
+        if (showPlanetModal) {
+          setShowPlanetModal(false);
+          if (screenRef.current === 'title') {
+            screenRef.current = 'setup';
+            setScreen('setup');
+          }
+          return;
+        }
+        if (showHelp) {
+          setShowHelp(false);
+          return;
+        }
+        if (showLeaderboard) {
+          setShowLeaderboard(false);
+          return;
+        }
+      }
+
+      if (screenRef.current === 'quiz' || screenRef.current === 'title' || screenRef.current === 'touchdown' || showHelp) {
+        return;
+      }
+
+      if (e.target instanceof HTMLElement && e.target.closest('button, input, select, textarea, a')) {
+        return;
+      }
+
+      if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+        const idx = Number(e.code.replace('Digit', '')) - 1;
+        const pid = PLANET_ORDER[idx];
+        if (pid && screenRef.current !== 'flying') {
+          soundEngine.playGameCue('control');
+          selectPlanet(pid, true);
+        }
+        return;
+      }
+
+      if (showPlanetModal) return;
+
       if (e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
         if (screenRef.current === 'setup') adjustAngle(angleRef.current + 1);
@@ -697,17 +821,17 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
           launchProbe();
         }
       } else if (e.code === 'KeyR') {
-        resetProbeToPad(planetRef.current, false);
+        resetProbeToPad(planetRef.current, false, 'setup');
       } else if (e.code === 'KeyF') {
         toggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [adjustAngle, adjustPower, launchProbe, resetProbeToPad, showHelp]);
+  }, [adjustAngle, adjustPower, launchProbe, resetProbeToPad, selectPlanet, showHelp, showLeaderboard, showPlanetModal, toggleFullscreen]);
 
   // ============================================================================
-  // 60 FPS CANVAS RENDERING & BALLISTIC PHYSICS LOOP
+  // 60 FPS CANVAS RENDERING & BALLISTIC PHYSICS LOOP (MATCHING REFERENCE)
   // ============================================================================
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -765,11 +889,13 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       // Update Flight Physics
       if (screenRef.current === 'flying') {
         const simDt = dt * 2.25;
-        s.probe.t += simDt;
         const v0 = powerToVelocity(powerRef.current);
         const rad = (angleRef.current * Math.PI) / 180;
         const vx = v0 * Math.cos(rad);
         const vy0 = -v0 * Math.sin(rad);
+        const touchdownTime = (-2 * vy0) / p.gravity;
+        const previousX = s.probe.x;
+        s.probe.t = Math.min(touchdownTime, s.probe.t + simDt);
 
         s.probe.x = LAUNCH_X + vx * s.probe.t;
         s.probe.y = s.groundY - LANDER_FOOT_OFFSET + vy0 * s.probe.t + 0.5 * p.gravity * s.probe.t * s.probe.t;
@@ -813,21 +939,21 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
           });
         }
 
-        // Obstacle Collision (Mars Mesas)
-        let hitObstacle = false;
-        for (const obs of p.obstacles) {
-          const obsLeft = obs.x - obs.width * 0.44;
-          const obsRight = obs.x + obs.width * 0.44;
-          const obsTop = s.groundY - obs.height;
-          if (s.probe.x + 14 > obsLeft && s.probe.x - 14 < obsRight && s.probe.y + 18 > obsTop) {
-            hitObstacle = true;
-            break;
-          }
-        }
+        const hitObstacle = p.obstacles.some((obstacle) => {
+          const halfWidth = obstacle.width * 0.44 + 14;
+          const entryX = Math.max(previousX, obstacle.x - halfWidth);
+          const exitX = Math.min(s.probe.x, obstacle.x + halfWidth);
+          if (entryX >= exitX) return false;
+          return [entryX, exitX].some((x) => {
+            const t = (x - LAUNCH_X) / vx;
+            const altitude = -vy0 * t - 0.5 * p.gravity * t * t;
+            return altitude < obstacle.height - (LANDER_FOOT_OFFSET - 18);
+          });
+        });
 
         if (hitObstacle || s.probe.x > BASE_W + 50 || s.probe.x < -50) {
           handleMiss();
-        } else if (s.probe.y >= s.groundY - LANDER_FOOT_OFFSET) {
+        } else if (s.probe.t >= touchdownTime) {
           s.probe.y = s.groundY - LANDER_FOOT_OFFSET;
           s.probe.rotation = 0;
           s.probe.legCompression = 5.5;
@@ -864,7 +990,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       ctx.translate(shakeX, s.camY * scale + shakeY);
       ctx.scale(scale * s.camZoom, scale * s.camZoom);
 
-      // Planetary Environment
+      // 1. Full-Bleed Planetary Sky, Horizon & Crust
       if (p.id === 'moon') {
         const sky = ctx.createLinearGradient(0, -400, 0, GY);
         sky.addColorStop(0, '#020408');
@@ -881,14 +1007,14 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
           ctx.fill();
         });
 
-        // Earthrise
+        // Earthrise with Rayleigh atmospheric limb, continents, clouds, and terminator shadow
         const ex = 930;
         const ey = 145;
         const er = 58;
-        const halo = ctx.createRadialGradient(ex, ey, er * 0.92, ex, ey, er * 1.45);
-        halo.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
-        halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        ctx.fillStyle = halo;
+        const atmoHalo = ctx.createRadialGradient(ex, ey, er * 0.92, ex, ey, er * 1.45);
+        atmoHalo.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+        atmoHalo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = atmoHalo;
         ctx.beginPath();
         ctx.arc(ex, ey, er * 1.45, 0, Math.PI * 2);
         ctx.fill();
@@ -897,19 +1023,35 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         ctx.beginPath();
         ctx.arc(ex, ey, er, 0, Math.PI * 2);
         ctx.clip();
+
         const oceanGrad = ctx.createRadialGradient(ex - 20, ey - 20, 6, ex, ey, er * 1.1);
         oceanGrad.addColorStop(0, '#38bdf8');
         oceanGrad.addColorStop(0.55, '#0369a1');
         oceanGrad.addColorStop(1, '#082f49');
         ctx.fillStyle = oceanGrad;
         ctx.fillRect(ex - er, ey - er, er * 2, er * 2);
+
         ctx.fillStyle = 'rgba(34, 197, 94, 0.5)';
         ctx.beginPath();
         ctx.ellipse(ex - 14, ey - 10, 22, 12, 0.35, 0, Math.PI * 2);
         ctx.ellipse(ex + 16, ey + 14, 18, 10, -0.25, 0, Math.PI * 2);
         ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(ex - 10, ey - 5, 34, 0.2, 1.8);
+        ctx.stroke();
+
+        const shadowGrad = ctx.createLinearGradient(ex - er, ey - er, ex + er, ey + er);
+        shadowGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        shadowGrad.addColorStop(0.62, 'rgba(2, 6, 23, 0.2)');
+        shadowGrad.addColorStop(1, 'rgba(2, 6, 23, 0.92)');
+        ctx.fillStyle = shadowGrad;
+        ctx.fillRect(ex - er, ey - er, er * 2, er * 2);
         ctx.restore();
 
+        // Distant sunlit lunar massif ridge
         ctx.fillStyle = '#1e2636';
         ctx.beginPath();
         ctx.moveTo(0, GY);
@@ -924,6 +1066,9 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         ctx.lineTo(W, GY);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
 
         const reg = ctx.createLinearGradient(0, GY, 0, H);
         reg.addColorStop(0, '#64748b');
@@ -998,6 +1143,13 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         ctx.closePath();
         ctx.fill();
 
+        // Horizon mist band
+        const mist = ctx.createLinearGradient(0, GY - 45, 0, GY);
+        mist.addColorStop(0, 'rgba(186, 230, 253, 0)');
+        mist.addColorStop(1, 'rgba(186, 230, 253, 0.35)');
+        ctx.fillStyle = mist;
+        ctx.fillRect(0, GY - 45, W, 45);
+
         const eg = ctx.createLinearGradient(0, GY, 0, H);
         eg.addColorStop(0, '#166534');
         eg.addColorStop(0.15, '#14532d');
@@ -1066,6 +1218,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
           { y: 115, h: 62, c: 'rgba(180, 83, 9, 0.28)' },
           { y: 205, h: 52, c: 'rgba(251, 191, 36, 0.16)' },
           { y: 285, h: 68, c: 'rgba(124, 45, 18, 0.32)' },
+          { y: 380, h: 58, c: 'rgba(253, 230, 138, 0.14)' },
         ].forEach((b, idx) => {
           const shift = Math.sin(timeSec * 0.55 + idx * 1.4) * 18;
           ctx.fillStyle = b.c;
@@ -1089,10 +1242,19 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         ctx.fillRect(0, GY, W, H - GY);
       }
 
-      // Surface Horizon Rim & Mesas
+      // Surface Horizon Rim & Depressions
       ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.fillRect(0, GY, W, 2);
 
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      [245, 390, 560, 735, 1140].forEach((cx, i) => {
+        const rx = 24 + (i % 3) * 11;
+        ctx.beginPath();
+        ctx.ellipse(cx, GY + 24 + (i % 2) * 16, rx, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Mars Jagged Sedimentary Rock Mesas
       p.obstacles.forEach((obs) => {
         const left = obs.x - obs.width * 0.5;
         const right = obs.x + obs.width * 0.5;
@@ -1111,9 +1273,17 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         ctx.lineTo(right + 14, GY);
         ctx.closePath();
         ctx.fill();
+
+        ctx.strokeStyle = 'rgba(253, 186, 116, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(left - 12, GY);
+        ctx.lineTo(left + 6, top + 28);
+        ctx.lineTo(obs.x - 10, top);
+        ctx.stroke();
       });
 
-      // Launch Pad & Recovery Pad
+      // 2. Launch Pad & Precision Recovery Platform
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(LAUNCH_X - 48, GY - 5, 96, 9);
       ctx.fillStyle = '#475569';
@@ -1145,37 +1315,43 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       ctx.lineTo(p.padX + p.padRadius - 10, GY - 6);
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.9)';
-      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(p.padX, GY - 6, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.font = '600 10px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(`RECOVERY PAD • ${Math.round(p.padX - LAUNCH_X)}M`, p.padX, GY + 22);
 
-      // Ballistic Aim Reticle (Setup)
-      if (screenRef.current === 'setup') {
+      // 3. Ballistic Aim Reticle (Setup / Title)
+      if (screenRef.current === 'setup' || screenRef.current === 'title') {
         const v0 = powerToVelocity(powerRef.current);
         const rad = (angleRef.current * Math.PI) / 180;
         const vx = v0 * Math.cos(rad);
         const vy0 = -v0 * Math.sin(rad);
         const totalFlightT = (2 * v0 * Math.sin(rad)) / p.gravity;
-        const previewT = Math.min(totalFlightT * 0.3, 3.2);
+        const previewT = Math.min(totalFlightT * 0.42, 4.6);
 
         ctx.save();
-        for (let i = 1; i <= 12; i++) {
-          const frac = i / 12;
+        const nodes = 16;
+        for (let i = 1; i <= nodes; i++) {
+          const frac = i / nodes;
           const t = frac * previewT;
           const px = LAUNCH_X + vx * t;
           const py = GY - LANDER_FOOT_OFFSET + vy0 * t + 0.5 * p.gravity * t * t;
           if (py >= GY) break;
           ctx.fillStyle = `rgba(248, 250, 252, ${(1 - frac * 0.78) * 0.85})`;
           ctx.beginPath();
-          ctx.arc(px, py, 2.5 * (1 - frac * 0.3), 0, Math.PI * 2);
+          ctx.arc(px, py, 2.6 * (1 - frac * 0.3), 0, Math.PI * 2);
           ctx.fill();
         }
         const originY = GY - LANDER_FOOT_OFFSET;
         const vecLen = 48 + (powerRef.current / 100) * 56;
         const endX = LAUNCH_X + Math.cos(rad) * vecLen;
         const endY = originY - Math.sin(rad) * vecLen;
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 4]);
         ctx.lineDashOffset = -timeSec * 20;
@@ -1191,7 +1367,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         ctx.restore();
       }
 
-      // Flight Trail
+      // 4. Flight Trail
       if (s.probe.trail.length > 1) {
         ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
         s.probe.trail.forEach((pt, idx) => {
@@ -1203,7 +1379,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         });
       }
 
-      // Particles
+      // 5. Exhaust & Surface Dust Particles
       s.particles.forEach((pt) => {
         ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
         ctx.fillStyle = pt.color;
@@ -1213,7 +1389,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       });
       ctx.globalAlpha = 1;
 
-      // Articulated Descent Lander Spacecraft
+      // 6. Articulated Deep-Space Descent Lander Spacecraft
       const isThrusting = screenRef.current === 'flying' && s.probe.vy < 22;
       ctx.save();
       ctx.translate(s.probe.x, s.probe.y);
@@ -1239,15 +1415,27 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
 
       if (isThrusting) {
         const plumeLen = (24 + (powerRef.current / 100) * 16) * (0.88 + Math.random() * 0.26);
-        const op = ctx.createLinearGradient(0, 12, 0, 12 + plumeLen);
-        op.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-        op.addColorStop(0.45, 'rgba(249, 115, 22, 0.78)');
-        op.addColorStop(1, 'rgba(220, 38, 38, 0)');
-        ctx.fillStyle = op;
+        const outerPlume = ctx.createLinearGradient(0, 12, 0, 12 + plumeLen);
+        outerPlume.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+        outerPlume.addColorStop(0.45, 'rgba(249, 115, 22, 0.78)');
+        outerPlume.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = outerPlume;
         ctx.beginPath();
         ctx.moveTo(-7, 12);
         ctx.quadraticCurveTo(-11, 12 + plumeLen * 0.5, 0, 12 + plumeLen);
         ctx.quadraticCurveTo(11, 12 + plumeLen * 0.5, 7, 12);
+        ctx.closePath();
+        ctx.fill();
+
+        const innerPlume = ctx.createLinearGradient(0, 12, 0, 12 + plumeLen * 0.55);
+        innerPlume.addColorStop(0, '#ffffff');
+        innerPlume.addColorStop(0.6, '#7dd3fc');
+        innerPlume.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = innerPlume;
+        ctx.beginPath();
+        ctx.moveTo(-4, 12);
+        ctx.lineTo(0, 12 + plumeLen * 0.55);
+        ctx.lineTo(4, 12);
         ctx.closePath();
         ctx.fill();
       }
@@ -1275,15 +1463,35 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       ctx.stroke();
 
       ctx.fillStyle = '#94a3b8';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
       [-spanX, 0, spanX].forEach((px, idx) => {
+        const py = idx === 1 ? footY + 1 : footY;
         ctx.beginPath();
-        ctx.ellipse(px, idx === 1 ? footY + 1 : footY, 5.5, 2, 0, 0, Math.PI * 2);
+        ctx.ellipse(px, py, 5.5, 2, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       });
 
+      // Gimbaled Carbon-Carbon Engine Bell
+      const bellGrad = ctx.createLinearGradient(-7, 7, 7, 13);
+      bellGrad.addColorStop(0, '#1e293b');
+      bellGrad.addColorStop(0.5, '#475569');
+      bellGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bellGrad;
+      ctx.beginPath();
+      ctx.moveTo(-5, 7);
+      ctx.lineTo(5, 7);
+      ctx.lineTo(8, 13);
+      ctx.lineTo(-8, 13);
+      ctx.closePath();
+      ctx.fill();
+
+      // Gold Kapton MLI Descent Stage
       const kaptonGrad = ctx.createLinearGradient(-18, -3, 18, 8);
       kaptonGrad.addColorStop(0, '#fef08a');
-      kaptonGrad.addColorStop(0.35, '#f59e0b');
+      kaptonGrad.addColorStop(0.32, '#f59e0b');
+      kaptonGrad.addColorStop(0.75, '#b45309');
       kaptonGrad.addColorStop(1, '#78350f');
       ctx.fillStyle = kaptonGrad;
       ctx.beginPath();
@@ -1295,7 +1503,20 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       ctx.lineTo(-18, 4);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
 
+      ctx.strokeStyle = 'rgba(254, 249, 195, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-6, -3);
+      ctx.lineTo(-7, 8);
+      ctx.moveTo(6, -3);
+      ctx.lineTo(7, 8);
+      ctx.stroke();
+
+      // Composite White Avionics & Sensor Ascent Cabin
       const cabinGrad = ctx.createLinearGradient(-13, -18, 13, -3);
       cabinGrad.addColorStop(0, '#ffffff');
       cabinGrad.addColorStop(0.6, '#cbd5e1');
@@ -1310,6 +1531,9 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       ctx.lineTo(-14, -9);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
 
       ctx.fillStyle = '#090d16';
       ctx.beginPath();
@@ -1317,6 +1541,11 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       ctx.fill();
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(-6, -12.5, 5, 2);
+
+      // Side RCS Thruster Quads
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-16, -11, 3, 5);
+      ctx.fillRect(13, -11, 3, 5);
 
       if (s.rcsPuffTimer > 0) {
         ctx.fillStyle = 'rgba(241, 245, 249, 0.7)';
@@ -1326,10 +1555,26 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         ctx.fill();
       }
 
+      // Dorsal High-Gain Parabolic Dish & Telemetry Strobe
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-4, -18);
+      ctx.lineTo(-4, -24);
+      ctx.arc(-4, -26, 5.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(5, -18);
+      ctx.lineTo(5, -27);
+      ctx.stroke();
+
       const strobeOn = Math.sin(timeSec * 6) > 0.2;
       ctx.fillStyle = strobeOn ? '#ef4444' : '#7f1d1d';
       ctx.beginPath();
-      ctx.arc(5, -24, 2.2, 0, Math.PI * 2);
+      ctx.arc(5, -28, 2, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
@@ -1357,7 +1602,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (screen !== 'setup') return;
+    if (screen !== 'setup' || showPlanetModal) return;
     const pt = screenToWorld(e.clientX, e.clientY);
     const s = simRef.current;
     if (Math.hypot(pt.x - s.probe.x, pt.y - s.probe.y) < 160) {
@@ -1389,71 +1634,128 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
 
   const v0Display = powerToVelocity(power).toFixed(1);
   const padDistance = Math.round(currentPlanet.padX - LAUNCH_X);
+  const stageTimeFormatted = `${String(Math.floor(stageSecondsLeft / 60)).padStart(2, '0')}:${String(
+    stageSecondsLeft % 60
+  ).padStart(2, '0')}`;
+  const stageExpired = stageTimerActive && stageSecondsLeft === 0 && !allMissionsCleared;
+
+  const restartStageWindow = useCallback(() => {
+    const first = missions[0] ?? worlds[1];
+    soundEngine.playGameCue('control');
+    setAttemptsByPlanet({});
+    setQuizBonusByPlanet({});
+    setLandingsByPlanet({});
+    setLastLanding(null);
+    setShowPlanetModal(false);
+    setStageSecondsLeft(GRAVITY_STAGE_DURATION_SEC);
+    setStageTimerActive(true);
+    setSelectedPlanetId(first.id);
+    planetRef.current = first;
+    resetProbeToPad(first, true, 'setup');
+  }, [missions, worlds, resetProbeToPad]);
 
   return (
     <div
-      className={`relative w-screen h-screen overflow-hidden bg-slate-950 text-slate-100 select-none ${
+      className={`font-aero-sans relative w-screen h-screen overflow-hidden bg-[#05080f] text-slate-100 select-none ${
         starLapRemainingSec > 0 ? 'star-lap-pulse' : ''
       }`}
     >
-      {/* Top F1 Red-and-White Kerb Border */}
-      <div className="f1-kerb-stripe fixed top-0 left-0 right-0 h-2 z-30 pointer-events-none" />
-
-      {/* Full-Bleed Canvas */}
+      {/* FULL-BLEED INTERACTIVE GAME VIEWPORT */}
       <canvas
         ref={canvasRef}
         onPointerDown={handleCanvasPointerDown}
         className="fixed inset-0 w-full h-full block cursor-crosshair"
       />
 
-      {/* TOP TELEMETRY BAR */}
-      <header className="fixed top-2 left-0 right-0 z-20 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        {/* Left: CODE HEIST Seat + Active Planet Sector */}
-        <div className="flex items-center gap-2 pointer-events-auto">
-          <div className="aero-panel rounded-xl px-3 py-1.5 flex items-center gap-2.5">
-            <span className="font-mono text-xs font-black text-rose-500">
-              {formatSeatCode(team.seat_no)}
-            </span>
-            <span className="text-xs font-bold text-white hidden sm:inline">{team.team_name}</span>
-            <span className="text-slate-600 hidden sm:inline">|</span>
+      {/* MINIMAL TOP TELEMETRY HUD */}
+      <header className="fixed top-0 left-0 right-0 z-20 pointer-events-none px-3 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between gap-2">
+        {/* Left: Planet Switcher & Telemetry Pill */}
+        <div className="flex items-center gap-2 pointer-events-auto min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playGameCue('control');
+              setShowPlanetModal(true);
+            }}
+            title="Switch Planetary Sector (1-4)"
+            className="aero-panel rounded-xl px-3 py-2 flex items-center gap-2.5 hover:border-white/30 transition active:scale-95 cursor-pointer"
+          >
             <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
+              className="w-3 h-3 rounded-full shrink-0"
               style={{ backgroundColor: currentPlanet.color, boxShadow: `0 0 8px ${currentPlanet.color}` }}
             />
-            <span className="font-mono text-xs font-bold text-slate-100">
-              {currentPlanet.name.toUpperCase()} · {currentPlanet.gravity} m/s²
-            </span>
-          </div>
+            <div className="text-left">
+              <div className="text-[9px] uppercase tracking-widest text-slate-400 font-semibold leading-none">
+                Sector
+              </div>
+              <div className="font-aero-display text-xs sm:text-sm font-bold text-white tracking-wide mt-0.5 whitespace-nowrap">
+                {currentPlanet.name.toUpperCase()} &bull; {currentPlanet.gravity} m/s²
+              </div>
+            </div>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-0.5 shrink-0" />
+          </button>
 
-          <div className="hidden lg:flex aero-panel rounded-xl px-3 py-1.5 items-center gap-3 text-xs font-mono">
-            <span>
-              <span className="text-slate-400">MISSION </span>
-              <strong className="text-sky-300">
-                {missionIdx + 1}/{missions.length}
-              </strong>
-            </span>
-            <span className="text-slate-600">|</span>
-            <span>
-              <span className="text-slate-400">v₀ </span>
-              <strong className="text-white">{v0Display} m/s</strong>
-            </span>
-            <span className="text-slate-600">|</span>
-            <span>
-              <span className="text-slate-400">PAD </span>
-              <strong className="text-amber-300">{padDistance} m</strong>
-            </span>
+          {/* Range, Velocity & Required Mission Status Pill */}
+          <div className="hidden md:flex aero-panel rounded-xl px-3.5 py-2 items-center gap-3.5 text-xs font-mono-tech">
+            <div>
+              <span className="text-slate-400">v₀</span>
+              <span className="text-slate-100 font-semibold ml-1.5">{v0Display} m/s</span>
+            </div>
+            <div className="h-3 w-[1px] bg-white/10" />
+            <div>
+              <span className="text-slate-400">PAD</span>
+              <span className="text-amber-300 font-semibold ml-1.5">{padDistance} m</span>
+            </div>
+            <div className="h-3 w-[1px] bg-white/10" />
+            <div>
+              <span className="text-slate-400">RETRIES</span>
+              <span className="text-slate-200 font-semibold ml-1.5">{attemptsThisPlanet}</span>
+            </div>
+            <div className="h-3 w-[1px] bg-white/10" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-400">MISSIONS</span>
+              <div className="flex items-center gap-1">
+                {missions.map((m) => {
+                  const done = Boolean(landingsByPlanet[m.id]);
+                  const active = m.id === currentPlanet.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        if (screenRef.current !== 'flying') {
+                          soundEngine.playGameCue('control');
+                          selectPlanet(m.id, true);
+                        }
+                      }}
+                      title={`${m.name} (${done ? 'Cleared' : 'Pending'})`}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition cursor-pointer ${
+                        done
+                          ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
+                          : active
+                            ? 'bg-sky-500/20 border border-sky-400/50 text-sky-300'
+                            : 'bg-white/5 border border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {m.name.slice(0, 3).toUpperCase()}
+                      {done ? ' ✓' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Right: Buffs, Clock, Score, Rank/Leaderboard, Help, Mute, Fullscreen */}
+        {/* Right: Race Telemetry, Clock, Score, Standings, Fullscreen, Audio & Guide */}
         <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
           {hasShield && (
-            <span className="hidden sm:inline-flex aero-panel rounded-xl px-2.5 py-1.5 items-center gap-1 text-xs font-bold text-sky-400">
+            <span className="hidden sm:inline-flex aero-panel rounded-xl px-2.5 py-2 items-center gap-1 text-xs font-semibold text-sky-400" title="Shield Active">
               <Shield className="w-3.5 h-3.5" />
             </span>
           )}
           {team.nitro_active && (
-            <span className="hidden sm:inline-flex aero-panel rounded-xl px-2.5 py-1.5 items-center gap-1 text-xs font-bold text-amber-400">
+            <span className="hidden sm:inline-flex aero-panel rounded-xl px-2.5 py-2 items-center gap-1 text-xs font-semibold text-amber-400" title="DRS Nitro Active">
               <Flame className="w-3.5 h-3.5" />
             </span>
           )}
@@ -1461,106 +1763,141 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
             <button
               type="button"
               onClick={onOpenGlitchModal}
-              className="rounded-xl bg-amber-400 px-2.5 py-1.5 text-xs font-black text-slate-950 shadow hover:bg-amber-300 flex items-center gap-1"
+              className="rounded-xl bg-amber-400 hover:bg-amber-300 px-2.5 py-2 text-xs font-bold text-slate-950 flex items-center gap-1 cursor-pointer transition"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>GLITCH</span>
+              <span>Glitch</span>
             </button>
           )}
 
-          <div className="aero-panel rounded-xl px-2.5 py-1.5 text-right">
-            <div className="text-[8px] font-bold tracking-widest text-slate-400 uppercase">
-              {starLapRemainingSec > 0 ? '★ STAR LAP' : 'CLOCK'}
-            </div>
-            <div
-              className={`font-mono text-xs sm:text-sm font-black ${
-                starLapRemainingSec > 0 ? 'text-amber-300' : 'text-white'
-              }`}
-            >
-              {clockFormatted}
+          {/* Seat, Race Clock & Key Fragment Pill */}
+          <div className="hidden xl:flex aero-panel rounded-xl px-3 py-1.5 items-center gap-2 text-xs font-mono-tech">
+            <span className="font-bold text-rose-400">{formatSeatCode(team.seat_no)}</span>
+            {clockFormatted !== 'Practice' && (
+              <>
+                <span className="text-white/15">|</span>
+                <span className="text-slate-300">Race {clockFormatted}</span>
+              </>
+            )}
+            {vaultFragmentCount !== undefined && (
+              <>
+                <span className="text-white/15">|</span>
+                <span className="text-slate-300">Key {vaultFragmentCount}/5</span>
+              </>
+            )}
+          </div>
+
+          {/* 5-Minute Stage Clock */}
+          <div className="aero-panel rounded-xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2">
+            <Clock className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
+            <div>
+              <div className="text-[9px] uppercase tracking-widest text-slate-400 leading-none">
+                {starLapRemainingSec > 0 ? 'Star Lap' : 'Time'}
+              </div>
+              <div
+                className={`font-mono-tech text-xs sm:text-sm font-bold mt-0.5 ${
+                  stageSecondsLeft <= 30
+                    ? 'text-rose-400'
+                    : starLapRemainingSec > 0
+                      ? 'text-amber-300'
+                      : 'text-slate-100'
+                }`}
+              >
+                {stageTimeFormatted}
+              </div>
             </div>
           </div>
 
-          <div className="aero-panel rounded-xl px-2.5 py-1.5 text-right">
-            <div className="text-[8px] font-bold tracking-widest text-slate-400 uppercase">
-              SCORE · P{myRank}
-            </div>
-            <div className="font-mono text-xs sm:text-sm font-black text-emerald-400">
-              {team.score}
-            </div>
-          </div>
-
+          {/* Score + Standings Drawer Toggle */}
           <button
             type="button"
             onClick={() => setShowLeaderboard((v) => !v)}
             title="Live Track Standings"
-            className={`aero-panel rounded-xl px-2.5 py-2 flex items-center gap-1 text-xs font-bold transition ${
-              showLeaderboard ? '!border-rose-500 text-rose-400' : 'text-amber-300 hover:text-white'
+            className={`aero-panel rounded-xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 hover:border-white/30 transition cursor-pointer text-left ${
+              showLeaderboard ? '!border-sky-400/60' : ''
             }`}
           >
-            <Trophy className="w-4 h-4" />
-            <span className="font-mono">P{myRank}</span>
+            <div>
+              <div className="text-[9px] uppercase tracking-widest text-slate-400 leading-none">
+                Score &bull; P{myRank}
+              </div>
+              <div className="font-mono-tech text-xs sm:text-sm font-bold text-emerald-400 mt-0.5">
+                {team.score}
+              </div>
+            </div>
+            <Trophy className="w-3.5 h-3.5 text-amber-300 hidden sm:block" />
           </button>
 
+          {/* Fullscreen Toggle */}
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            title="Toggle Fullscreen (F)"
+            className="aero-panel rounded-xl p-2 sm:p-2.5 text-slate-300 hover:text-white hover:border-white/30 transition active:scale-95 cursor-pointer"
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+
+          {/* Audio Toggle */}
           {onToggleMute && (
             <button
               type="button"
               onClick={onToggleMute}
-              className="aero-panel rounded-xl p-2 text-slate-300 hover:text-white transition"
+              title="Toggle Audio"
+              className="aero-panel rounded-xl p-2 sm:p-2.5 text-slate-300 hover:text-white hover:border-white/30 transition active:scale-95 cursor-pointer"
             >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              {muted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4" />}
             </button>
           )}
 
+          {/* Flight Manual */}
           <button
             type="button"
             onClick={() => setShowHelp(true)}
-            title="Ballistics Guide"
-            className="aero-panel rounded-xl p-2 text-slate-300 hover:text-white transition"
+            title="Flight Manual & Equations"
+            className="aero-panel rounded-xl p-2 sm:p-2.5 text-slate-300 hover:text-white hover:border-white/30 transition active:scale-95 cursor-pointer"
           >
-            <HelpCircle className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            title="Fullscreen (F)"
-            className="rounded-xl bg-rose-600 hover:bg-rose-500 p-2 text-white shadow transition"
-          >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            <Info className="w-4 h-4" />
           </button>
         </div>
       </header>
 
-      {/* FLOATING LIVE TIMING TOWER DRAWER */}
+      {/* FLOATING LIVE STANDINGS POPOVER (DARK AEROSPACE THEME) */}
       {showLeaderboard && (
-        <aside className="fixed top-20 right-3 z-30 w-68 rounded-2xl border-2 border-slate-900/20 bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[60vh]">
-          <div className="px-3 py-2 bg-gradient-to-r from-rose-600 via-rose-500 to-orange-500 flex items-center justify-between text-white">
-            <span className="font-display text-sm font-black italic tracking-wider">
-              🏁 LIVE TELEMETRY
+        <aside className="fixed top-16 right-3 sm:right-5 z-30 w-72 aero-panel rounded-2xl overflow-hidden flex flex-col max-h-[60vh]">
+          <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
+            <span className="font-aero-display text-xs font-bold uppercase tracking-wider text-white">
+              Track Standings
             </span>
-            <span className="font-mono text-xs font-black text-amber-200">
-              P{myRank}/{leaderboard.length}
+            <span className="font-mono-tech text-xs font-semibold text-sky-400">
+              P{myRank} / {leaderboard.length}
             </span>
           </div>
-          <div className="p-2 space-y-1.5 overflow-y-auto bg-slate-50">
+          <div className="p-2 space-y-1.5 overflow-y-auto">
             {leaderboard.map((entry, idx) => {
               const livery = getLivery(entry.livery_index);
               return (
                 <div
                   key={entry.id}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs ${
-                    entry.isSelf ? 'bg-rose-50 border-rose-500' : 'bg-white border-slate-200'
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                    entry.isSelf
+                      ? 'bg-sky-500/15 border-sky-400/50 text-white'
+                      : 'bg-white/[0.03] border-white/10 text-slate-200'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[10px] font-black w-5 text-center text-slate-700">
+                    <span className="font-mono-tech text-[11px] font-bold w-6 text-slate-400">
                       P{idx + 1}
                     </span>
-                    <div className="w-1.5 h-5 rounded-full shrink-0" style={{ background: livery.primary }} />
-                    <span className="font-bold truncate text-[11px]">{entry.team_name}</span>
+                    <div
+                      className="w-1.5 h-4 rounded-full shrink-0"
+                      style={{ background: livery.primary }}
+                    />
+                    <span className="font-medium truncate">{entry.team_name}</span>
                   </div>
-                  <span className="font-mono font-black text-emerald-700">{Math.round(entry.score)}</span>
+                  <span className="font-mono-tech font-bold text-emerald-400 tabular-nums">
+                    {Math.round(entry.score)}
+                  </span>
                 </div>
               );
             })}
@@ -1569,9 +1906,9 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       )}
 
       {/* BOTTOM MISSION CONTROL DOCK */}
-      <footer className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-24px)] max-w-3xl">
+      <footer className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-24px)] max-w-3xl transition-all duration-300">
         {screen === 'flying' ? (
-          <div className="aero-panel rounded-2xl px-5 py-3 flex items-center justify-around gap-4 text-xs font-mono">
+          <div className="aero-panel rounded-2xl px-5 py-3 flex items-center justify-around gap-4 text-xs font-mono-tech">
             <div className="text-center">
               <span className="text-slate-400 block text-[9px] tracking-widest">ALTITUDE</span>
               <span className="text-sky-300 font-bold text-sm">{liveHud.alt}</span>
@@ -1593,24 +1930,31 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
             </div>
           </div>
         ) : (
-          <div className="aero-panel rounded-2xl px-4 py-3 sm:px-5">
+          <div className="aero-panel rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 items-center">
+              {/* Pitch Angle */}
               <div className="sm:col-span-4">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-slate-200 font-semibold">Pitch Angle</span>
+                  <span className="text-slate-300 font-medium flex items-center gap-1.5">
+                    Pitch
+                    <span className="hidden md:inline-flex gap-0.5">
+                      <kbd className="keycap">↑</kbd>
+                      <kbd className="keycap">↓</kbd>
+                    </span>
+                  </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => adjustAngle(angle - 1)}
-                      className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 text-xs flex items-center justify-center"
+                      className="w-5 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-xs flex items-center justify-center active:scale-90 cursor-pointer"
                     >
                       -
                     </button>
-                    <span className="font-mono font-bold text-sky-400 w-10 text-right">{angle}°</span>
+                    <span className="font-mono-tech font-bold text-sky-400 w-10 text-right">{angle}°</span>
                     <button
                       type="button"
                       onClick={() => adjustAngle(angle + 1)}
-                      className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 text-xs flex items-center justify-center"
+                      className="w-5 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-xs flex items-center justify-center active:scale-90 cursor-pointer"
                     >
                       +
                     </button>
@@ -1627,22 +1971,29 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
                 />
               </div>
 
+              {/* Thruster Power */}
               <div className="sm:col-span-4">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-slate-200 font-semibold">Thruster Burn</span>
+                  <span className="text-slate-300 font-medium flex items-center gap-1.5">
+                    Thrust
+                    <span className="hidden md:inline-flex gap-0.5">
+                      <kbd className="keycap">←</kbd>
+                      <kbd className="keycap">→</kbd>
+                    </span>
+                  </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => adjustPower(power - 2)}
-                      className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 text-xs flex items-center justify-center"
+                      className="w-5 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-xs flex items-center justify-center active:scale-90 cursor-pointer"
                     >
                       -
                     </button>
-                    <span className="font-mono font-bold text-amber-400 w-10 text-right">{power}%</span>
+                    <span className="font-mono-tech font-bold text-amber-400 w-10 text-right">{power}%</span>
                     <button
                       type="button"
                       onClick={() => adjustPower(power + 2)}
-                      className="w-5 h-5 rounded bg-white/10 hover:bg-white/20 text-xs flex items-center justify-center"
+                      className="w-5 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-xs flex items-center justify-center active:scale-90 cursor-pointer"
                     >
                       +
                     </button>
@@ -1659,22 +2010,25 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
                 />
               </div>
 
+              {/* Ignition & Reset */}
               <div className="sm:col-span-4 flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={screen !== 'setup' || submitting}
+                  disabled={screen !== 'setup' || submitting || showPlanetModal || stageExpired}
                   onClick={launchProbe}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 disabled:opacity-45 font-display text-sm font-black italic tracking-wider text-white shadow-[0_4px_0_#9f1239] flex items-center justify-center gap-2 cursor-pointer"
-                  style={{ fontFamily: 'var(--font-display)' }}
+                  className="btn-ignition flex-1 py-2.5 px-4 rounded-xl font-aero-display text-xs sm:text-sm font-bold tracking-wider text-white flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
                   <span>IGNITION</span>
+                  <kbd className="keycap !bg-black/35 !border-white/20 !text-white hidden lg:inline-flex">
+                    SPACE
+                  </kbd>
                 </button>
                 <button
                   type="button"
-                  onClick={() => resetProbeToPad(currentPlanet, false)}
+                  onClick={() => resetProbeToPad(currentPlanet, false, 'setup')}
                   title="Reset Lander (R)"
-                  className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 transition"
+                  className="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 text-xs font-mono-tech transition active:scale-95 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -1684,19 +2038,206 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
         )}
       </footer>
 
-      {/* DIAGNOSTIC QUIZ MODAL (ON MISS) */}
+      {/* ===================================================================== */}
+      {/* TITLE OVERLAY (TRANSPARENT OVER LIVE PLANETARY WORLD)                 */}
+      {/* ===================================================================== */}
+      {screen === 'title' && !showPlanetModal && (
+        <section className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/35 backdrop-blur-[2px]">
+          <div className="max-w-xl w-full aero-panel rounded-3xl p-7 sm:p-10 text-center">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/15 text-slate-300 text-[11px] font-mono-tech tracking-widest uppercase mb-4">
+              Orbital &amp; Ballistic Landing Simulation
+            </div>
+
+            <h1 className="font-aero-display text-4xl sm:text-6xl font-bold tracking-tight text-white">
+              GRAVITY RUSH
+            </h1>
+            <div className="mt-1.5 font-mono-tech text-xs sm:text-sm tracking-[0.35em] text-amber-400 uppercase">
+              Land The Probe
+            </div>
+
+            <p className="text-slate-300 text-sm sm:text-base max-w-md mx-auto mt-5 leading-relaxed">
+              Pilot an autonomous descent lander across{' '}
+              <span className="text-white font-medium">Moon, Earth, Mars, and Jupiter</span>.
+              Calculate trajectory pitch and thruster burn to touch down cleanly on the recovery pad.
+            </p>
+
+            <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-black/35 border border-white/10 text-xs text-slate-300">
+              <span className="font-mono-tech text-slate-400 uppercase text-[10px] tracking-wider">
+                Race Targets:
+              </span>
+              {missions.map((m, idx) => (
+                <span key={m.id} className="inline-flex items-center gap-1.5 font-medium text-white">
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: m.color }}
+                  />
+                  {m.name}
+                  {idx < missions.length - 1 ? <span className="text-slate-500 ml-1">/</span> : null}
+                </span>
+              ))}
+            </div>
+
+            <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playGameCue('control');
+                  setStageTimerActive(true);
+                  setScreen('setup');
+                  screenRef.current = 'setup';
+                  setShowPlanetModal(true);
+                }}
+                className="btn-ignition w-full sm:w-auto px-9 py-3.5 rounded-xl font-aero-display text-sm sm:text-base font-bold tracking-wider text-white flex items-center justify-center gap-2.5 cursor-pointer"
+              >
+                <span>ENTER MISSION CONTROL</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ===================================================================== */}
+      {/* PLANET SELECTION MODAL                                                */}
+      {/* ===================================================================== */}
+      {showPlanetModal && (
+        <section className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-md">
+          <div className="max-w-4xl w-full aero-panel rounded-3xl p-5 sm:p-7 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <span className="text-[11px] font-mono-tech uppercase tracking-widest text-sky-400">
+                  Navigation Computer
+                </span>
+                <h2 className="font-aero-display text-xl sm:text-2xl font-bold text-white tracking-tight">
+                  SELECT DESTINATION WORLD
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPlanetModal(false);
+                  if (screen === 'title') {
+                    setStageTimerActive(true);
+                    setScreen('setup');
+                    screenRef.current = 'setup';
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-mono-tech border border-white/15 transition cursor-pointer"
+              >
+                ESC
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {worlds.map((planet) => {
+                const isSelected = planet.id === currentPlanet.id;
+                const missionSlot = missions.findIndex((m) => m.id === planet.id);
+                const isRequired = missionSlot >= 0;
+                const cleared = landingsByPlanet[planet.id];
+
+                return (
+                  <button
+                    key={planet.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playGameCue('control');
+                      selectPlanet(planet.id, false);
+                    }}
+                    className={`world-card rounded-2xl p-4 text-left flex flex-col justify-between cursor-pointer ${
+                      isSelected ? 'selected' : ''
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-3 gap-2">
+                        <div
+                          className="w-10 h-10 rounded-full border border-white/20 shrink-0"
+                          style={{
+                            background: `radial-gradient(circle at 30% 30%, #ffffff, ${planet.color} 55%, #090d16 100%)`,
+                          }}
+                        />
+                        {isRequired ? (
+                          <span
+                            className={`font-mono-tech text-[11px] font-semibold px-2 py-0.5 rounded border ${
+                              cleared
+                                ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                                : 'bg-amber-500/15 border-amber-400/35 text-amber-300'
+                            }`}
+                          >
+                            {cleared ? `${cleared.mission_score}/50 ✓` : `MISSION ${missionSlot + 1}`}
+                          </span>
+                        ) : (
+                          <span className="font-mono-tech text-[10px] font-semibold px-2 py-0.5 rounded bg-black/40 border border-white/10 text-slate-300">
+                            {cleared ? `${cleared.mission_score}/50` : 'PRACTICE'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="font-aero-display text-lg font-bold text-white">
+                        {planet.name}
+                      </div>
+                      <div className="font-mono-tech text-xs font-semibold text-sky-400 mt-0.5">
+                        g = {planet.gravity} m/s²
+                      </div>
+                      <div className="mt-2 text-[11px] font-medium px-2 py-0.5 rounded bg-white/5 text-slate-200 border border-white/10 inline-block">
+                        {planet.challenge}
+                      </div>
+                      <p className="text-xs text-slate-400 mt-2.5 leading-relaxed">
+                        {planet.description}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`mt-4 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] font-mono-tech font-semibold ${
+                        isSelected ? 'text-sky-400' : 'text-slate-400'
+                      }`}
+                    >
+                      <span>{isSelected ? 'ACTIVE SECTOR' : 'SELECT SECTOR'}</span>
+                      <span>&rarr;</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+              <span>
+                Surface gravity (<span className="font-mono-tech text-slate-200">g</span>) directly governs projectile range and descent speed. Complete the{' '}
+                <span className="text-amber-300 font-medium">{missions.map((m) => m.name).join(' & ')}</span> missions to clear this stage.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playGameCue('control');
+                  setStageTimerActive(true);
+                  setShowPlanetModal(false);
+                  resetProbeToPad(currentPlanet, false, 'setup');
+                }}
+                className="btn-ignition px-6 py-2.5 rounded-xl font-aero-display text-xs sm:text-sm font-bold tracking-wider text-white cursor-pointer"
+              >
+                DEPLOY LANDER
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ===================================================================== */}
+      {/* QUICK QUIZ MODAL (ON MISS — RETRY & +10 BONUS)                        */}
+      {/* ===================================================================== */}
       {screen === 'quiz' && activeQuiz && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-          <div className="max-w-lg w-full aero-panel rounded-3xl p-6 border border-white/15">
+        <section className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto p-4 bg-slate-950/75 backdrop-blur-md">
+          <div className="max-w-lg w-full aero-panel rounded-3xl p-5 sm:p-7 border border-white/15 my-auto">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-mono font-bold uppercase">
+                <span className="px-2.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/35 text-rose-300 text-[11px] font-mono-tech font-semibold uppercase">
                   Trajectory Missed
                 </span>
-                <span className="font-display text-sm font-bold text-white">FLIGHT DIAGNOSTIC</span>
+                <span className="font-aero-display text-sm font-bold text-white tracking-wide">
+                  FLIGHT DIAGNOSTIC
+                </span>
               </div>
               <div
-                className={`px-3 py-1 rounded-lg bg-black/50 border border-amber-400/40 font-mono text-xs font-bold ${
+                className={`px-3 py-1 rounded-lg bg-black/40 border border-amber-400/40 font-mono-tech text-xs font-bold ${
                   quizSecondsLeft <= 5 ? 'text-rose-400' : 'text-amber-300'
                 }`}
               >
@@ -1705,11 +2246,11 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
             </div>
 
             <p className="text-xs text-slate-400 mb-3">
-              Answer this orbital mechanics check to authorize a re-launch and earn{' '}
-              <span className="text-emerald-400 font-semibold">+20 Diagnostic Bonus</span> upon landing.
+              Solve this orbital mechanics check to authorize a re-launch and earn{' '}
+              <span className="text-emerald-400 font-semibold">+10 Diagnostic Bonus</span> upon landing.
             </p>
 
-            <div className="bg-black/45 border border-white/10 rounded-2xl p-4 mb-4">
+            <div className="bg-black/40 border border-white/10 rounded-2xl p-4 mb-4">
               <p className="text-sm sm:text-base font-medium text-white leading-snug">{activeQuiz.q}</p>
             </div>
 
@@ -1726,15 +2267,15 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
                     onClick={() => handleQuizOption(idx)}
                     className={`text-left p-3 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-2.5 transition ${
                       resolved && isCorrect
-                        ? 'bg-emerald-500/25 border-emerald-400 text-white'
+                        ? 'bg-emerald-500/20 border-emerald-400 text-white'
                         : resolved && isChosen && !isCorrect
-                          ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                          ? 'bg-rose-500/20 border-rose-400 text-rose-200'
                           : resolved
-                            ? 'bg-black/30 border-white/10 text-slate-400 opacity-50'
+                            ? 'bg-black/30 border-white/10 text-slate-400 opacity-45'
                             : 'bg-black/45 hover:bg-white/10 border-white/15 text-slate-200 cursor-pointer'
                     }`}
                   >
-                    <span className="w-6 h-6 rounded bg-white/10 border border-white/15 flex items-center justify-center font-mono text-xs font-bold text-sky-400 shrink-0">
+                    <span className="w-6 h-6 rounded bg-white/5 border border-white/15 flex items-center justify-center font-mono-tech text-xs font-bold text-sky-400 shrink-0">
                       {['A', 'B', 'C', 'D'][idx]}
                     </span>
                     <span>{optText}</span>
@@ -1754,7 +2295,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
                 >
                   <strong>
                     {quizSelectedIdx === activeQuiz.correct
-                      ? 'Verified (+20 Diagnostic Bonus unlocked)'
+                      ? 'Verified (+10 Diagnostic Bonus unlocked)'
                       : quizTimedOut
                         ? 'Diagnostic Timeout:'
                         : 'Incorrect:'}
@@ -1764,115 +2305,221 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => resetProbeToPad(currentPlanet, false)}
-                  className="w-full py-3 rounded-xl font-display text-sm font-black italic tracking-wider text-white bg-emerald-600 hover:bg-emerald-500 transition cursor-pointer"
+                  onClick={() => resetProbeToPad(currentPlanet, false, 'setup')}
+                  className="w-full py-3 rounded-xl font-aero-display text-xs sm:text-sm font-bold tracking-wider text-white bg-emerald-600 hover:bg-emerald-500 transition cursor-pointer"
                 >
                   {quizSelectedIdx === activeQuiz.correct
-                    ? 'RE-LAUNCH WITH +20 BONUS'
-                    : 'RETURN TO LAUNCH PAD'}
+                    ? 'RE-LAUNCH WITH +10 BONUS'
+                    : 'RE-INITIALIZE LAUNCH PAD'}
                 </button>
               </>
             )}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* TOUCHDOWN MODAL */}
+      {/* ===================================================================== */}
+      {/* TOUCHDOWN / SCORING SUMMARY MODAL                                     */}
+      {/* ===================================================================== */}
       {screen === 'touchdown' && lastLanding && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-          <div className="max-w-md w-full aero-panel rounded-3xl p-6 border border-emerald-400/40 text-center">
-            <div className="text-[11px] font-mono uppercase tracking-widest text-emerald-400">
-              Touchdown Confirmed • Mission {missionIdx + 1}/{missions.length}
+        <section className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto p-4 bg-slate-950/75 backdrop-blur-md">
+          <div className="max-w-md w-full aero-panel rounded-3xl p-6 sm:p-7 border border-emerald-400/35 text-center my-auto">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-400 mb-3">
+              <Check className="w-6 h-6" />
             </div>
-            <h2 className="font-display text-3xl font-black italic text-white mt-1">
+            <div className="text-[11px] font-mono-tech uppercase tracking-widest text-emerald-400">
+              Touchdown Confirmed &bull; {requiredClearedCount}/{missions.length} Missions
+            </div>
+            <h2 className="font-aero-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
               {currentPlanet.name.toUpperCase()} TOUCHDOWN
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Pad center deviation: <strong className="text-white">{lastLanding.deviation_m} m</strong>
+              Pad center deviation: <span className="text-slate-200 font-mono-tech">{lastLanding.deviation_m} m</span>
             </p>
 
-            <div className="mt-5 bg-black/45 border border-white/10 rounded-2xl p-4 text-left space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-300">Pitch / Thrust Used</span>
-                <span className="font-mono font-bold text-sky-300">
+            <div className="mt-5 bg-black/40 border border-white/10 rounded-2xl p-4 text-left space-y-2.5 text-xs sm:text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-300">
+                  Touchdown Precision <span className="text-[11px] text-slate-500">(22–40)</span>
+                </span>
+                <span className="font-mono-tech font-bold text-sky-300">+{lastLanding.accuracy_pts}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-300">
+                  Retry Deduction{' '}
+                  <span className="text-[11px] text-slate-500">
+                    ({lastLanding.retries} {lastLanding.retries === 1 ? 'retry' : 'retries'})
+                  </span>
+                </span>
+                <span className="font-mono-tech font-bold text-rose-300">
+                  {lastLanding.attempt_penalty > 0 ? `-${lastLanding.attempt_penalty}` : '0'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-300">
+                  Diagnostic Bonus <span className="text-[11px] text-slate-500">(+10)</span>
+                </span>
+                <span className="font-mono-tech font-bold text-emerald-300">+{lastLanding.quiz_pts}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-300">Pitch / Thrust Vector</span>
+                <span className="font-mono-tech font-semibold text-slate-200">
                   {lastLanding.angle}° / {lastLanding.power}%
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-300">Retries</span>
-                <span className="font-mono font-bold text-rose-300">{lastLanding.retries}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-300">Diagnostic Bonus</span>
-                <span className="font-mono font-bold text-emerald-300">
-                  {lastLanding.quiz_bonus ? '+20' : '+0'}
-                </span>
-              </div>
-              <div className="pt-2 border-t border-white/10 flex justify-between text-base">
-                <span className="font-display font-bold text-white">SECTOR SCORE</span>
-                <span className="font-mono font-black text-amber-400">
-                  {lastLanding.mission_score} / 100
+              <div className="pt-2.5 border-t border-white/10 flex items-center justify-between text-base">
+                <span className="font-aero-display font-bold text-white">SECTOR SCORE</span>
+                <span className="font-aero-display font-bold text-xl text-amber-400">
+                  {lastLanding.mission_score} / 50
                 </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void handleAdvanceOrSubmit()}
-              className="mt-5 w-full py-3 px-4 rounded-xl bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 disabled:opacity-50 font-display text-base font-black italic tracking-wider text-white shadow-[0_4px_0_#9f1239] cursor-pointer"
-            >
-              {submitting
-                ? 'SYNCING LEADERBOARD...'
-                : missionIdx < missions.length - 1
-                  ? `DEPLOY TO ${missions[missionIdx + 1].name.toUpperCase()} ▶`
-                  : 'SUBMIT MISSION & SYNC SCORE 🏁'}
-            </button>
+            {submitError && (
+              <p role="alert" className="mt-4 text-xs text-rose-300 bg-rose-950/50 border border-rose-500/35 rounded-xl px-3 py-2">
+                {submitError}
+              </p>
+            )}
+
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  soundEngine.playGameCue('control');
+                  setLastLanding(null);
+                  resetProbeToPad(currentPlanet, false, 'setup');
+                }}
+                className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-aero-display text-xs font-bold text-slate-200 transition cursor-pointer"
+              >
+                REPLAY SECTOR
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  if (!telemetryRejected) {
+                    void handleAdvanceOrSubmit();
+                    return;
+                  }
+                  setSubmitError(null);
+                  setTelemetryRejected(false);
+                  setLandingsByPlanet({});
+                  setLastLanding(null);
+                  selectPlanet(missions[0].id, true);
+                }}
+                className="btn-ignition py-2.5 px-4 rounded-xl font-aero-display text-xs font-bold text-white cursor-pointer"
+              >
+                {submitting
+                  ? 'SYNCING...'
+                  : !allMissionsCleared
+                    ? `NEXT: ${(nextPendingMission ?? currentPlanet).name.toUpperCase()}`
+                    : telemetryRejected
+                      ? 'RESTART MISSIONS'
+                      : submitError
+                        ? 'RETRY SUBMIT'
+                        : 'SUBMIT SCORE'}
+              </button>
+            </div>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* BALLISTICS FLIGHT MANUAL MODAL */}
+      {/* ===================================================================== */}
+      {/* FLIGHT MANUAL & BALLISTICS GUIDE MODAL                                */}
+      {/* ===================================================================== */}
       {showHelp && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-          <div className="max-w-lg w-full aero-panel rounded-3xl p-6 border border-white/15">
+        <section className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto p-4 bg-slate-950/75 backdrop-blur-md">
+          <div className="max-w-lg w-full aero-panel rounded-3xl p-6 border border-white/15 my-auto">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display text-lg font-bold text-white">
+              <h3 className="font-aero-display text-lg font-bold text-white">
                 FLIGHT MANUAL &amp; KINEMATICS
               </h3>
               <button
                 type="button"
                 onClick={() => setShowHelp(false)}
-                className="px-2.5 py-1 rounded-lg bg-white/10 text-slate-300 text-xs font-mono"
+                className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-mono-tech cursor-pointer"
               >
                 ESC
               </button>
             </div>
-            <div className="space-y-3 text-xs text-slate-300">
-              <div className="bg-black/45 p-3.5 rounded-xl border border-white/10 font-mono leading-relaxed">
-                <div className="text-sky-400 font-bold mb-1 font-sans">Ballistic Equations</div>
-                x(t) = v₀ · cos(θ) · t
-                <br />
-                y(t) = v₀ · sin(θ) · t − ½ · g · t²
-                <br />
-                Range R = (v₀² · sin(2θ)) / g
+
+            <div className="space-y-3 text-xs sm:text-sm text-slate-300">
+              <div className="bg-black/40 p-3.5 rounded-xl border border-white/10">
+                <div className="font-semibold text-sky-400 mb-1">Ballistic Trajectory Equations</div>
+                <p className="font-mono-tech text-xs text-slate-200 leading-relaxed">
+                  x(t) = v₀ &middot; cos(&theta;) &middot; t
+                  <br />
+                  y(t) = v₀ &middot; sin(&theta;) &middot; t &minus; &frac12; &middot; g &middot; t&sup2;
+                  <br />
+                  Range R = (v₀&sup2; &middot; sin(2&theta;)) / g
+                </p>
               </div>
-              <div className="bg-black/45 p-3.5 rounded-xl border border-white/10 space-y-1">
-                <div className="text-amber-400 font-bold mb-1">Controls</div>
-                <div>• Arrow Keys / WASD: Adjust Pitch &amp; Thrust</div>
-                <div>• Drag directly from the Lander on screen to aim</div>
-                <div>• SPACE / ENTER: Ignition • R: Reset • F: Fullscreen</div>
+
+              <div className="bg-black/40 p-3.5 rounded-xl border border-white/10">
+                <div className="font-semibold text-amber-400 mb-1.5">Flight Controls</div>
+                <ul className="space-y-1.5 text-xs text-slate-300">
+                  <li>
+                    <kbd className="keycap">↑</kbd> <kbd className="keycap">↓</kbd> or{' '}
+                    <kbd className="keycap">W</kbd> <kbd className="keycap">S</kbd> — Adjust Pitch Angle (10°–85°)
+                  </li>
+                  <li>
+                    <kbd className="keycap">←</kbd> <kbd className="keycap">→</kbd> or{' '}
+                    <kbd className="keycap">A</kbd> <kbd className="keycap">D</kbd> — Adjust Thruster Burn (10%–100%)
+                  </li>
+                  <li>
+                    <kbd className="keycap">SPACE</kbd> — Main Engine Ignition &bull;{' '}
+                    <kbd className="keycap">R</kbd> — Reset Pad
+                  </li>
+                  <li>
+                    <kbd className="keycap">1</kbd>–<kbd className="keycap">4</kbd> — Switch Planet &bull;{' '}
+                    <kbd className="keycap">F</kbd> — Toggle Fullscreen
+                  </li>
+                  <li>
+                    <span className="text-white font-medium">Direct Aim:</span> Click and drag directly from the spacecraft to set pitch and thrust vector.
+                  </li>
+                </ul>
               </div>
             </div>
+
             <button
               type="button"
               onClick={() => setShowHelp(false)}
-              className="mt-5 w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-display text-sm font-bold text-white cursor-pointer"
+              className="mt-5 w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-aero-display text-xs font-bold text-white transition cursor-pointer"
             >
               RETURN TO FLIGHT DECK
             </button>
           </div>
-        </div>
+        </section>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 5-MINUTE STAGE WINDOW EXPIRED MODAL                                   */}
+      {/* ===================================================================== */}
+      {stageExpired && screen !== 'touchdown' && (
+        <section className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-slate-950/80 backdrop-blur-md">
+          <div className="max-w-md w-full aero-panel rounded-3xl p-6 sm:p-7 border border-rose-500/40 text-center my-auto">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-400/35 text-rose-400 mb-3">
+              <Clock className="w-6 h-6" />
+            </div>
+            <div className="text-[11px] font-mono-tech uppercase tracking-widest text-rose-400">
+              5:00 Mission Window Elapsed
+            </div>
+            <h2 className="font-aero-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
+              STAGE TIMER EXPIRED
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+              The 5-minute launch window closed with {requiredClearedCount}/{missions.length} required missions cleared. Restart the 5:00 timer to run another attempt.
+            </p>
+            <button
+              type="button"
+              onClick={restartStageWindow}
+              className="btn-ignition mt-5 w-full py-3 px-4 rounded-xl font-aero-display text-sm font-bold tracking-wider text-white cursor-pointer"
+            >
+              RESTART 05:00 MISSION WINDOW
+            </button>
+          </div>
+        </section>
       )}
     </div>
   );

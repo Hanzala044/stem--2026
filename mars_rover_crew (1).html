@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mars Rover Crew 3D — Extended Expedition</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for Full 3D Mars World & Realistic Rover -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js for procedural sci-fi sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Sci-Fi & Clean UI Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700;800&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* =========================================================
+           GLOBAL FULL-SCREEN & SCI-FI THEME STYLES
+           ========================================================= */
+        :root {
+            --mars-orange: #ff6b2b;
+            --cyber-cyan: #00e5ff;
+            --solar-gold: #ffd166;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #140805;
+            color: #f0f6ff;
+            font-family: 'Exo 2', sans-serif;
+        }
+
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Full-screen 3D WebGL canvas */
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            z-index: 1;
+            cursor: grab;
+        }
+        #game-canvas:active {
+            cursor: grabbing;
+        }
+
+        /* Screen overlay manager */
+        .game-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+
+        .game-screen.hidden-screen {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        /* Glassmorphic Sci-Fi Panels */
+        .sci-panel {
+            background: linear-gradient(145deg, rgba(11, 19, 38, 0.90), rgba(6, 11, 24, 0.95));
+            border: 1px solid rgba(0, 229, 255, 0.38);
+            box-shadow: 0 0 40px rgba(0, 229, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+        }
+
+        .hud-pill {
+            background: rgba(8, 14, 28, 0.82);
+            border: 1px solid rgba(0, 229, 255, 0.32);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(12px);
+        }
+
+        /* Tactile Game Buttons */
+        .btn-primary {
+            background: linear-gradient(135deg, #ff7b36 0%, #df4414 100%);
+            border: 1px solid rgba(255, 204, 160, 0.55);
+            box-shadow: 0 6px 24px rgba(255, 107, 43, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+            box-shadow: 0 10px 30px rgba(255, 107, 43, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        }
+        .btn-primary:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .btn-cyan {
+            background: linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(0, 132, 255, 0.28));
+            border: 1px solid rgba(0, 229, 255, 0.55);
+            box-shadow: 0 4px 18px rgba(0, 229, 255, 0.2);
+            transition: all 0.15s ease;
+        }
+        .btn-cyan:hover {
+            background: linear-gradient(135deg, rgba(0, 229, 255, 0.34), rgba(0, 132, 255, 0.42));
+            transform: translateY(-1px);
+            box-shadow: 0 6px 22px rgba(0, 229, 255, 0.35);
+        }
+
+        /* Keyboard keycap styling */
+        .keycap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2.2rem;
+            height: 2.2rem;
+            padding: 0 0.45rem;
+            border-radius: 0.45rem;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 800;
+            font-size: 0.85rem;
+            background: linear-gradient(180deg, #28385c 0%, #151f36 100%);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-bottom: 3px solid rgba(0, 0, 0, 0.7);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            transition: all 0.12s ease;
+        }
+
+        .keycap-sm {
+            min-width: 1.55rem;
+            height: 1.55rem;
+            font-size: 0.7rem;
+            border-bottom-width: 2px;
+        }
+
+        .keycap-active {
+            background: linear-gradient(180deg, #00e5ff 0%, #0284c7 100%);
+            color: #04101f;
+            border-color: #ffffff;
+            transform: translateY(1px);
+            box-shadow: 0 0 14px rgba(0, 229, 255, 0.8);
+        }
+
+        .keycap-alert {
+            border-color: #fbbf24;
+            box-shadow: 0 0 14px rgba(251, 191, 36, 0.75);
+            color: #fde68a;
+        }
+
+        @keyframes warningPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.82; transform: scale(1.02); }
+        }
+        .animate-warning {
+            animation: warningPulse 1.05s infinite ease-in-out;
+        }
+
+        .scanlines {
+            background-image: repeating-linear-gradient(
+                0deg,
+                rgba(255, 255, 255, 0.015) 0px,
+                rgba(255, 255, 255, 0.015) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+        }
+
+        .title-glow {
+            text-shadow: 0 0 36px rgba(255, 107, 43, 0.6), 0 4px 18px rgba(0, 0, 0, 0.9);
+        }
+
+        /* Touch controls */
+        .touch-btn {
+            background: rgba(14, 24, 48, 0.8);
+            border: 1.5px solid rgba(0, 229, 255, 0.5);
+            backdrop-filter: blur(6px);
+            border-radius: 14px;
+            color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .touch-btn:active, .touch-btn.pressed {
+            background: rgba(0, 229, 255, 0.35);
+            border-color: #00e5ff;
+            transform: scale(0.94);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- =========================================================
+         FULL-SCREEN 3D WEBGL CANVAS
+         ========================================================= -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- =========================================================
+         SCREEN 1: TITLE SCREEN
+         ========================================================= -->
+    <div id="screen-title" class="game-screen scanlines px-4" style="background: radial-gradient(circle at 50% 45%, rgba(16, 12, 22, 0.18) 0%, rgba(10, 6, 12, 0.78) 84%);">
+        <div class="fixed top-4 right-4 flex items-center gap-2 z-30">
+            <button id="btn-title-sound" class="hud-pill px-3 py-2 rounded-xl text-xs font-semibold text-cyan-200 hover:text-white flex items-center gap-1.5" title="Toggle Audio">
+                <span id="icon-sound-title">🔊</span> <span class="hidden sm:inline">AUDIO</span>
+            </button>
+            <button id="btn-title-fs" class="hud-pill px-3 py-2 rounded-xl text-xs font-semibold text-cyan-200 hover:text-white flex items-center gap-1.5" title="Toggle Fullscreen">
+                <span>⛶</span> <span class="hidden sm:inline">FULLSCREEN</span>
+            </button>
+        </div>
+
+        <div class="max-w-2xl w-full text-center flex flex-col items-center">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 text-xs sm:text-sm font-orbitron tracking-widest uppercase mb-4 backdrop-blur-md">
+                <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                1,450m Martian Expedition • 5-Minute Co-Op Challenge
+            </div>
+
+            <h1 class="font-orbitron font-black text-4xl sm:text-6xl md:text-7xl tracking-tight leading-none title-glow mb-3">
+                <span class="text-white">MARS</span>
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-orange-500 to-amber-300">ROVER</span>
+                <span class="text-white block sm:inline">CREW</span>
+            </h1>
+
+            <p class="text-slate-200 text-sm sm:text-base md:text-lg max-w-xl mb-8 tracking-wide drop-shadow">
+                Pilot a 6-wheel Perseverance-class rover across 5 Martian sectors. Coordinate driving, solar sun-tracking, LIDAR path scanning, and robotic core drilling to reach the Final Research Station!
+            </p>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-md">
+                <button id="btn-start-clockin" class="btn-primary w-full sm:w-auto flex-1 px-8 py-4 rounded-2xl font-orbitron font-extrabold text-base sm:text-lg tracking-wider text-white flex items-center justify-center gap-2">
+                    <span>PLAY MISSION</span>
+                    <span class="text-xl">▸</span>
+                </button>
+                <button id="btn-open-howto" class="btn-cyan w-full sm:w-auto px-6 py-4 rounded-2xl font-orbitron font-bold text-sm sm:text-base tracking-wider text-cyan-100">
+                    ROLE BRIEFING
+                </button>
+            </div>
+        </div>
+
+        <div class="fixed bottom-4 left-0 right-0 text-center text-xs text-slate-300/85 font-orbitron tracking-widest">
+            DRIVER (WASD) + OPERATOR (IJKL) • DRAG MOUSE TO ORBIT CAMERA
+        </div>
+    </div>
+
+    <!-- =========================================================
+         SCREEN 2: CLEAR ROLE BRIEFING / HOW TO PLAY
+         ========================================================= -->
+    <div id="screen-howto" class="game-screen hidden-screen px-4 bg-slate-950/82 backdrop-blur-md">
+        <div class="sci-panel rounded-3xl max-w-4xl w-full p-6 sm:p-8 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <p class="text-xs font-orbitron tracking-widest text-cyan-400 uppercase">Crew Training Manual</p>
+                    <h2 class="font-orbitron font-extrabold text-2xl sm:text-3xl text-white">TWO ROLES • ONE SHARED ROVER</h2>
+                </div>
+                <button id="btn-close-howto" class="w-10 h-10 rounded-xl bg-slate-800/80 border border-slate-600 text-slate-300 hover:text-white hover:border-cyan-400 flex items-center justify-center font-bold text-lg">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+                <!-- Driver Card -->
+                <div class="rounded-2xl p-5 bg-orange-500/10 border border-orange-400/40">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-11 h-11 rounded-xl bg-orange-500/25 border border-orange-400/50 flex items-center justify-center text-2xl">🧑‍🚀</div>
+                        <div>
+                            <h3 class="font-orbitron font-bold text-orange-300 text-lg">PLAYER 1: DRIVER</h3>
+                            <p class="text-xs text-slate-300">Navigation, Speed & Parking at Samples</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 mb-3">
+                        <span class="keycap">W</span>
+                        <span class="keycap">A</span>
+                        <span class="keycap">S</span>
+                        <span class="keycap">D</span>
+                        <span class="text-xs text-slate-300 ml-2">Drive & Steer Rover</span>
+                    </div>
+                    <ul class="text-sm text-slate-200 space-y-2">
+                        <li>• Follow the <b class="text-cyan-300">Cyan Route Beacons</b> across 5 Martian sectors (1,450m).</li>
+                        <li>• Drive inside the <b class="text-cyan-300">Cyan Ring</b> at Sample Sites (<b class="text-white">S1, S2, S3</b>) and brake so the Operator can drill!</li>
+                        <li>• Park inside golden <b class="text-amber-300">Solar Recharge Outposts</b> when battery is low.</li>
+                    </ul>
+                </div>
+
+                <!-- Operator Card -->
+                <div class="rounded-2xl p-5 bg-cyan-500/10 border border-cyan-400/40">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-11 h-11 rounded-xl bg-cyan-500/25 border border-cyan-400/50 flex items-center justify-center text-2xl">🤖</div>
+                        <div>
+                            <h3 class="font-orbitron font-bold text-cyan-300 text-lg">PLAYER 2: OPERATOR</h3>
+                            <p class="text-xs text-slate-300">Solar Power, LIDAR Scanner & Robotic Drill</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2.5 text-sm text-slate-200">
+                        <div class="flex items-start gap-2.5 bg-slate-900/65 p-2.5 rounded-xl border border-slate-700/70">
+                            <div class="flex gap-1 shrink-0"><span class="keycap keycap-sm">J</span><span class="keycap keycap-sm">L</span></div>
+                            <div><b class="text-amber-300">Solar Sun-Tracking:</b> Rotate solar wings Left (<b class="text-white">J</b>) or Right (<b class="text-white">L</b>) until the bar turns <b class="text-emerald-400">GREEN</b> to charge battery!</div>
+                        </div>
+                        <div class="flex items-start gap-2.5 bg-slate-900/65 p-2.5 rounded-xl border border-slate-700/70">
+                            <span class="keycap keycap-sm shrink-0">K</span>
+                            <div><b class="text-sky-300">LIDAR Terrain Scanner:</b> Press <b class="text-white">K</b> in Dust Storms or Boulder Fields to paint a glowing safe route and reveal hidden rocks!</div>
+                        </div>
+                        <div class="flex items-start gap-2.5 bg-slate-900/65 p-2.5 rounded-xl border border-slate-700/70">
+                            <span class="keycap keycap-sm shrink-0">I</span>
+                            <div><b class="text-cyan-300">Robotic Core Drill:</b> At a Sample Site, <b class="text-white">HOLD [I]</b> to drill the crystal, then <b class="text-emerald-400">RELEASE [I]</b> inside the green lock zone!</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <button id="btn-howto-gotit" class="btn-primary px-7 py-3 rounded-xl font-orbitron font-bold text-sm tracking-wider text-white">
+                    PROCEED TO CREW CLOCK-IN ▸
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         SCREEN 3: CREW CLOCK-IN / ASSIGN ROLES
+         ========================================================= -->
+    <div id="screen-clockin" class="game-screen hidden-screen scanlines px-4 bg-slate-950/78 backdrop-blur-md">
+        <div class="sci-panel rounded-3xl max-w-3xl w-full p-6 sm:p-8">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <p class="text-xs font-orbitron tracking-widest text-orange-400 uppercase">Step 1 • Crew Clock-In</p>
+                    <h2 class="font-orbitron font-extrabold text-2xl sm:text-3xl text-white">ASSIGN CREW ROLES</h2>
+                </div>
+                <button id="btn-back-title" class="px-3.5 py-2 rounded-xl bg-slate-800/80 border border-slate-600 text-xs font-orbitron text-slate-300 hover:text-white">
+                    ◂ BACK
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-7">
+                <div id="card-p1" class="rounded-2xl p-5 bg-slate-900/85 border-2 border-orange-500/40 transition-all duration-200 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2.5 py-1 rounded-lg bg-orange-500/20 text-orange-300 font-orbitron text-xs font-bold">PLAYER 1</span>
+                            <span id="badge-p1" class="text-xs font-orbitron text-slate-400">WAITING...</span>
+                        </div>
+                        <h3 class="font-orbitron font-extrabold text-2xl text-white mb-1">DRIVER</h3>
+                        <p class="text-xs text-slate-300 mb-4">Steers the 6-wheel rover, avoids craters & parks at sample sites.</p>
+                        <div class="flex flex-col items-center gap-1.5 my-4">
+                            <span class="keycap">W</span>
+                            <div class="flex gap-1.5">
+                                <span class="keycap">A</span>
+                                <span class="keycap">S</span>
+                                <span class="keycap">D</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="btn-ready-p1" class="w-full py-2.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/35 border border-orange-400/50 font-orbitron font-bold text-xs tracking-wider text-orange-200 transition">
+                        PRESS [W] OR CLICK TO CLOCK IN
+                    </button>
+                </div>
+
+                <div id="card-p2" class="rounded-2xl p-5 bg-slate-900/85 border-2 border-cyan-500/40 transition-all duration-200 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-orbitron text-xs font-bold">PLAYER 2</span>
+                            <span id="badge-p2" class="text-xs font-orbitron text-slate-400">WAITING...</span>
+                        </div>
+                        <h3 class="font-orbitron font-extrabold text-2xl text-white mb-1">OPERATOR</h3>
+                        <p class="text-xs text-slate-300 mb-4">Tracks Sun (<b class="text-amber-300">J/L</b>), Scans Storms (<b class="text-sky-300">K</b>) & Drills Samples (<b class="text-cyan-300">I</b>).</p>
+                        <div class="flex flex-col items-center gap-1.5 my-4">
+                            <span class="keycap">I</span>
+                            <div class="flex gap-1.5">
+                                <span class="keycap">J</span>
+                                <span class="keycap">K</span>
+                                <span class="keycap">L</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="btn-ready-p2" class="w-full py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 font-orbitron font-bold text-xs tracking-wider text-cyan-200 transition">
+                        PRESS [I] OR CLICK TO CLOCK IN
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-700/70">
+                <label class="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="toggle-touch-ui" class="w-4 h-4 accent-cyan-400 rounded">
+                    <span>Show On-Screen Touch Controls</span>
+                </label>
+                <button id="btn-launch-mission" class="btn-primary w-full sm:w-auto px-8 py-3.5 rounded-2xl font-orbitron font-extrabold text-sm sm:text-base tracking-wider text-white">
+                    LAUNCH EXPEDITION ▸
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         SCREEN 4: IN-GAME HUD OVERLAY (Crystal-Clear Guidance)
+         ========================================================= -->
+    <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none hidden">
+        <!-- TOP HUD BAR -->
+        <div class="w-full px-3 sm:px-5 pt-3 flex flex-wrap items-start justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 pointer-events-auto">
+                <!-- Battery -->
+                <div class="hud-pill rounded-2xl px-3 py-2 flex items-center gap-2.5">
+                    <div class="relative w-8 h-4 rounded border-2 border-emerald-400 p-0.5 flex items-center">
+                        <div id="hud-battery-bar" class="h-full bg-emerald-400 rounded-sm transition-all duration-150" style="width: 100%;"></div>
+                        <div class="absolute -right-1.5 top-1 w-1 h-2 bg-emerald-400 rounded-r"></div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-orbitron text-slate-400 leading-none flex items-center gap-1">
+                            BATTERY <span id="hud-charge-bolt" class="text-amber-300 hidden">⚡+</span>
+                        </div>
+                        <div id="hud-battery-val" class="font-orbitron font-bold text-sm sm:text-base text-emerald-300 leading-tight">100%</div>
+                    </div>
+                </div>
+
+                <!-- Samples -->
+                <div class="hud-pill rounded-2xl px-3 py-2 flex items-center gap-2">
+                    <span class="text-lg">💎</span>
+                    <div>
+                        <div class="text-[10px] font-orbitron text-slate-400 leading-none">SAMPLES</div>
+                        <div id="hud-samples-val" class="font-orbitron font-bold text-sm sm:text-base text-cyan-300 leading-tight">0/3</div>
+                    </div>
+                </div>
+
+                <!-- Timer -->
+                <div class="hud-pill rounded-2xl px-3 py-2 flex items-center gap-2">
+                    <span class="text-lg">⏱</span>
+                    <div>
+                        <div class="text-[10px] font-orbitron text-slate-400 leading-none">TIME</div>
+                        <div id="hud-time-val" class="font-orbitron font-bold text-sm sm:text-base text-white leading-tight">05:00</div>
+                    </div>
+                </div>
+
+                <!-- Checkpoints -->
+                <div class="hud-pill rounded-2xl px-3 py-2 flex items-center gap-2">
+                    <span class="text-lg">🚩</span>
+                    <div>
+                        <div class="text-[10px] font-orbitron text-slate-400 leading-none">WAYPOINT</div>
+                        <div id="hud-cp-val" class="font-orbitron font-bold text-sm sm:text-base text-amber-300 leading-tight">0/4</div>
+                    </div>
+                </div>
+
+                <!-- Next Objective Distance Tracker -->
+                <div class="hud-pill rounded-2xl px-3 py-2 hidden lg:flex items-center gap-2 border-orange-400/35">
+                    <span class="text-base">🧭</span>
+                    <div>
+                        <div class="text-[10px] font-orbitron text-orange-300 leading-none">NEXT TARGET</div>
+                        <div id="hud-nav-target" class="font-orbitron font-bold text-xs text-white leading-tight mt-0.5">SAMPLE S1 • 235m</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top-Right Utility Controls -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-hud-cam" class="hud-pill px-3 h-10 rounded-xl font-orbitron font-bold text-[11px] text-amber-200 hover:border-amber-400 transition" title="Cycle Camera Angle">🎥 CHASE</button>
+                <button id="btn-hud-sound" class="hud-pill w-10 h-10 rounded-xl flex items-center justify-center text-base hover:border-cyan-400 transition" title="Toggle Audio">🔊</button>
+                <button id="btn-hud-fs" class="hud-pill w-10 h-10 rounded-xl flex items-center justify-center text-base hover:border-cyan-400 transition" title="Toggle Fullscreen">⛶</button>
+                <button id="btn-hud-pause" class="hud-pill px-3.5 h-10 rounded-xl font-orbitron font-bold text-xs text-cyan-200 hover:border-cyan-400 transition">⏸ PAUSE</button>
+            </div>
+        </div>
+
+        <!-- LIVE CONTEXTUAL CO-OP CALLOUT BANNER (Tells Operator & Driver exact timing!) -->
+        <div class="w-full flex flex-col items-center mt-2.5 px-4 gap-1.5">
+            <div id="hud-action-callout" class="hidden px-5 py-2 rounded-2xl bg-slate-950/88 border-2 border-cyan-400 text-white font-orbitron font-bold text-xs sm:text-sm tracking-wide shadow-[0_0_24px_rgba(0,229,255,0.35)] backdrop-blur-md text-center">
+                OPERATOR: PRESS [K] FOR LIDAR SCANNER
+            </div>
+            <div id="hud-toast" class="opacity-0 transition-opacity duration-300 px-4 py-1.5 rounded-full bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 font-orbitron text-xs tracking-wider backdrop-blur-md">
+                CHECKPOINT REACHED
+            </div>
+        </div>
+
+        <!-- REALISTIC ROBOTIC DRILL & SAMPLE EXTRACTION HUD (Appears when parked at crystal) -->
+        <div id="pickup-widget" class="hidden fixed bottom-36 sm:bottom-28 left-1/2 -translate-x-1/2 hud-pill rounded-2xl px-6 py-4 flex flex-col items-center gap-2.5 border-2 border-cyan-400 shadow-[0_0_32px_rgba(0,229,255,0.4)]">
+            <div class="flex items-center gap-2">
+                <span class="keycap keycap-sm keycap-alert" id="key-badge-i">I</span>
+                <span id="pickup-label" class="font-orbitron font-extrabold text-xs sm:text-sm tracking-wider text-amber-300">
+                    HOLD [I] TO DRILL CRYSTAL CORE
+                </span>
+            </div>
+            <div class="relative w-64 h-6 rounded-full bg-slate-950 border-2 border-cyan-400/80 overflow-hidden">
+                <!-- Target Green Lock Zone -->
+                <div id="pickup-sweet" class="absolute top-0 bottom-0 bg-emerald-400/90 border-x-2 border-white flex items-center justify-center" style="left: 45%; width: 25%;">
+                    <span class="text-[9px] font-orbitron font-black text-slate-950 tracking-tighter">LOCK</span>
+                </div>
+                <!-- Live Drill Resonance Needle -->
+                <div id="pickup-needle" class="absolute top-0 bottom-0 w-2 bg-white shadow-[0_0_10px_#fff]" style="left: 0%;"></div>
+            </div>
+            <div id="pickup-subhint" class="text-[11px] text-slate-300">
+                1. Hold <b class="text-white">[I]</b> until white bar enters <b class="text-emerald-400">GREEN LOCK</b> • 2. Release <b class="text-white">[I]</b>!
+            </div>
+        </div>
+
+        <!-- BOTTOM-LEFT: EXPEDITION ROUTE MINI-MAP -->
+        <div class="fixed bottom-3 left-3 sm:bottom-5 sm:left-5 pointer-events-none hidden sm:block">
+            <div class="hud-pill rounded-2xl p-2.5">
+                <div class="flex items-center justify-between px-1 mb-1">
+                    <span class="text-[9px] font-orbitron tracking-widest text-cyan-300 uppercase">Expedition Map (1,450m)</span>
+                    <span id="hud-zone-label" class="text-[9px] font-orbitron text-orange-300">ARES LANDING</span>
+                </div>
+                <canvas id="minimap-canvas" width="250" height="88" class="rounded-lg bg-slate-950/90 block"></canvas>
+            </div>
+        </div>
+
+        <!-- BOTTOM-RIGHT: DEDICATED OPERATOR TELEMETRY CONSOLE (I, J, K, L Clearly Visualized!) -->
+        <div class="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 pointer-events-none">
+            <div class="hud-pill rounded-2xl p-3 w-72 sm:w-80 border-cyan-400/45">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-orbitron font-bold tracking-widest text-cyan-300 uppercase">Operator Console</span>
+                    <span id="hud-solar-status" class="font-orbitron font-bold text-[11px] text-emerald-300">SOLAR LOCKED +</span>
+                </div>
+
+                <!-- LINEAR SUN-ALIGNMENT TRACKER BAR (Unmistakable J vs L Direction!) -->
+                <div class="bg-slate-950/90 rounded-xl p-2 border border-slate-700/80 mb-2">
+                    <div class="flex items-center justify-between text-[10px] font-orbitron mb-1">
+                        <span id="solar-hint-left" class="text-slate-400 flex items-center gap-1"><span class="keycap keycap-sm" id="key-badge-j">J</span> ↺ LEFT</span>
+                        <span class="text-amber-300">☀ SUN TRACKER</span>
+                        <span id="solar-hint-right" class="text-slate-400 flex items-center gap-1">RIGHT ↻ <span class="keycap keycap-sm" id="key-badge-l">L</span></span>
+                    </div>
+                    <div class="relative w-full h-4 rounded-full bg-slate-900 border border-slate-700 overflow-hidden">
+                        <!-- Center Target Bracket (Rover Solar Panel) -->
+                        <div id="solar-target-zone" class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-12 bg-emerald-500/25 border-x-2 border-emerald-400"></div>
+                        <!-- Moving Sun Indicator Dot -->
+                        <div id="solar-sun-marker" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-amber-300 shadow-[0_0_10px_#ffd166] transition-all duration-75" style="left: 50%;"></div>
+                    </div>
+                </div>
+
+                <!-- OPERATOR ACTION STATUS PILLS ([I] DRILL & [K] LIDAR) -->
+                <div class="grid grid-cols-2 gap-2 text-[10px] font-orbitron">
+                    <div id="op-pill-drill" class="rounded-xl px-2.5 py-1.5 bg-slate-900/90 border border-slate-700 flex items-center gap-2">
+                        <span class="keycap keycap-sm">I</span>
+                        <div>
+                            <div class="text-slate-400 text-[9px]">DRILL ARM</div>
+                            <div id="hud-drill-status" class="text-slate-300 font-bold">STANDBY</div>
+                        </div>
+                    </div>
+                    <div id="op-pill-lidar" class="rounded-xl px-2.5 py-1.5 bg-slate-900/90 border border-slate-700 flex items-center gap-2">
+                        <span class="keycap keycap-sm" id="key-badge-k">K</span>
+                        <div>
+                            <div class="text-slate-400 text-[9px]">LIDAR SCAN</div>
+                            <div id="hud-lidar-status" class="text-cyan-300 font-bold">READY</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- OPTIONAL TOUCH CONTROLS OVERLAY -->
+        <div id="touch-controls" class="hidden fixed inset-x-0 bottom-36 px-4 flex items-end justify-between pointer-events-none">
+            <div class="grid grid-cols-3 gap-1.5 w-36 pointer-events-auto">
+                <div></div>
+                <button class="touch-btn h-11" data-key="KeyW">▲</button>
+                <div></div>
+                <button class="touch-btn h-11" data-key="KeyA">◀</button>
+                <button class="touch-btn h-11" data-key="KeyS">▼</button>
+                <button class="touch-btn h-11" data-key="KeyD">▶</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 w-36 pointer-events-auto">
+                <div></div>
+                <button class="touch-btn h-11 text-cyan-300 text-xs" data-key="KeyI">DRILL</button>
+                <div></div>
+                <button class="touch-btn h-11 text-amber-300 text-xs" data-key="KeyJ">☀↺</button>
+                <button class="touch-btn h-11 text-sky-300 text-xs" data-key="KeyK">SCAN</button>
+                <button class="touch-btn h-11 text-amber-300 text-xs" data-key="KeyL">☀↻</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         SCREEN 5: PAUSE OVERLAY
+         ========================================================= -->
+    <div id="screen-pause" class="game-screen hidden-screen px-4 bg-slate-950/78 backdrop-blur-md">
+        <div class="sci-panel rounded-3xl max-w-sm w-full p-7 text-center">
+            <p class="text-xs font-orbitron tracking-widest text-cyan-400 uppercase mb-1">Mission Paused</p>
+            <h2 class="font-orbitron font-extrabold text-3xl text-white mb-6">PAUSED</h2>
+            <div class="flex flex-col gap-3">
+                <button id="btn-resume" class="btn-primary py-3.5 rounded-xl font-orbitron font-bold text-sm tracking-wider text-white">RESUME EXPEDITION</button>
+                <button id="btn-pause-restart" class="btn-cyan py-3 rounded-xl font-orbitron font-bold text-sm tracking-wider text-cyan-100">RESTART MISSION</button>
+                <button id="btn-pause-menu" class="py-3 rounded-xl bg-slate-800/80 border border-slate-600 font-orbitron font-bold text-sm tracking-wider text-slate-300 hover:text-white">MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         SCREEN 6: MISSION DEBRIEF
+         ========================================================= -->
+    <div id="screen-end" class="game-screen hidden-screen scanlines px-4 bg-slate-950/85 backdrop-blur-md">
+        <div class="sci-panel rounded-3xl max-w-lg w-full p-7 sm:p-8 text-center">
+            <div id="end-icon" class="text-5xl mb-3">🏆</div>
+            <p id="end-subtitle" class="text-xs font-orbitron tracking-widest text-emerald-400 uppercase mb-1">Science Goal Achieved</p>
+            <h2 id="end-title" class="font-orbitron font-black text-3xl sm:text-4xl text-white mb-2">MISSION COMPLETE</h2>
+            <p id="end-reason" class="text-sm text-slate-300 mb-6">You delivered the Mars Rover and all 3 crystal cores safely to the Final Research Station!</p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7">
+                <div class="rounded-2xl p-3 bg-slate-900/85 border border-slate-700">
+                    <div class="text-[10px] font-orbitron text-slate-400">TIME LEFT</div>
+                    <div id="stat-time" class="font-orbitron font-bold text-lg text-white mt-0.5">01:48</div>
+                </div>
+                <div class="rounded-2xl p-3 bg-slate-900/85 border border-slate-700">
+                    <div class="text-[10px] font-orbitron text-slate-400">BATTERY</div>
+                    <div id="stat-battery" class="font-orbitron font-bold text-lg text-emerald-300 mt-0.5">74%</div>
+                </div>
+                <div class="rounded-2xl p-3 bg-slate-900/85 border border-slate-700">
+                    <div class="text-[10px] font-orbitron text-slate-400">SAMPLES</div>
+                    <div id="stat-samples" class="font-orbitron font-bold text-lg text-cyan-300 mt-0.5">3/3</div>
+                </div>
+                <div class="rounded-2xl p-3 bg-slate-900/85 border border-slate-700">
+                    <div class="text-[10px] font-orbitron text-slate-400">RANK</div>
+                    <div id="stat-rank" class="font-orbitron font-black text-lg text-amber-300 mt-0.5">S</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btn-play-again" class="btn-primary flex-1 py-3.5 rounded-xl font-orbitron font-bold text-sm tracking-wider text-white">PLAY AGAIN ↻</button>
+                <button id="btn-end-menu" class="btn-cyan flex-1 py-3.5 rounded-xl font-orbitron font-bold text-sm tracking-wider text-cyan-100">MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         3D GAME ENGINE (THREE.JS + REALISTIC MARS & ROVER)
+         ========================================================= -->
+    <script>
+    (() => {
+        'use strict';
+
+        /* =========================================================
+           1. AUDIO ENGINE (Tone.js Procedural Sci-Fi SFX)
+           ========================================================= */
+        const SoundFX = {
+            enabled: true,
+            initialized: false,
+            synth: null,
+
+            async init() {
+                if (this.initialized) return;
+                try {
+                    await Tone.start();
+                    this.synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.01, decay: 0.14, sustain: 0.1, release: 0.28 }
+                    }).toDestination();
+                    this.synth.volume.value = -10;
+                    this.initialized = true;
+                } catch (e) {}
+            },
+
+            toggle() {
+                this.enabled = !this.enabled;
+                const icon = this.enabled ? '🔊' : '🔇';
+                document.getElementById('icon-sound-title').textContent = icon;
+                document.getElementById('btn-hud-sound').textContent = icon;
+            },
+
+            play(type) {
+                if (!this.enabled || !this.initialized || !this.synth) return;
+                try {
+                    const now = Tone.now();
+                    switch (type) {
+                        case 'click':
+                            this.synth.triggerAttackRelease('C5', '32n', now);
+                            break;
+                        case 'solarLock':
+                            this.synth.triggerAttackRelease('G5', '32n', now);
+                            break;
+                        case 'checkpoint':
+                            this.synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                            this.synth.triggerAttackRelease('C6', '8n', now + 0.12);
+                            break;
+                        case 'sample':
+                            this.synth.triggerAttackRelease('E5', '16n', now);
+                            this.synth.triggerAttackRelease('G#5', '16n', now + 0.08);
+                            this.synth.triggerAttackRelease('B5', '16n', now + 0.16);
+                            this.synth.triggerAttackRelease('E6', '4n', now + 0.25);
+                            break;
+                        case 'lidar':
+                            this.synth.triggerAttackRelease('A5', '16n', now);
+                            this.synth.triggerAttackRelease('D5', '8n', now + 0.08);
+                            break;
+                        case 'bump':
+                            this.synth.triggerAttackRelease('C2', '16n', now);
+                            break;
+                        case 'miss':
+                            this.synth.triggerAttackRelease(['E3', 'D#3'], '16n', now);
+                            break;
+                        case 'win':
+                            this.synth.triggerAttackRelease(['C4', 'E4', 'G4'], '8n', now);
+                            this.synth.triggerAttackRelease(['F4', 'A4', 'C5'], '8n', now + 0.2);
+                            this.synth.triggerAttackRelease(['G4', 'B4', 'D5', 'G5'], '2n', now + 0.42);
+                            break;
+                        case 'fail':
+                            this.synth.triggerAttackRelease('G3', '8n', now);
+                            this.synth.triggerAttackRelease('F#3', '8n', now + 0.2);
+                            this.synth.triggerAttackRelease('F3', '8n', now + 0.4);
+                            this.synth.triggerAttackRelease('E3', '2n', now + 0.6);
+                            break;
+                    }
+                } catch (e) {}
+            }
+        };
+
+        /* =========================================================
+           2. EXTENDED 1,450m EXPEDITION ROUTE & REALISTIC TERRAIN
+           ========================================================= */
+        // World spans X: [-720, +740] (~1,460 meters!), Z: [-160, +160]
+        const ROUTE_PTS = [
+            { x: -700, z: 36 },   // 0: Ares Start Base
+            { x: -570, z: 22 },   // 1: Checkpoint C1
+            { x: -450, z: -14 },  // 2: Sample S1 (Olivine Crater Rim)
+            { x: -320, z: -28 },  // 3: Schiaparelli Boulder Pass Entry
+            { x: -190, z: 10 },   // 4: Checkpoint C2 + Solar Outpost Alpha
+            { x: -70,  z: 34 },   // 5: Sample S2 (Ice-Quartz Ridge)
+            { x: 60,   z: 14 },   // 6: Hellas Dust Storm Basin Entry
+            { x: 200,  z: -26 },  // 7: Dust Storm Core
+            { x: 330,  z: -12 },  // 8: Checkpoint C3 (Storm Exit)
+            { x: 450,  z: 24 },   // 9: Olympus Ridge + Solar Outpost Beta
+            { x: 560,  z: 8 },    // 10: Checkpoint C4
+            { x: 635,  z: -18 },  // 11: Sample S3 (Bio-Hematite Vein)
+            { x: 715,  z: -4 }    // 12: Final Research Station (Goal)
+        ];
+
+        const CRATERS = [
+            { x: -480, z: 26,  r: 24 },
+            { x: -360, z: -64, r: 28 },
+            { x: -240, z: -34, r: 21 },
+            { x: -110, z: -18, r: 22 },
+            { x: 120,  z: 54,  r: 26 },
+            { x: 260,  z: -68, r: 25 },
+            { x: 410,  z: -24, r: 23 },
+            { x: 590,  z: 44,  r: 24 }
+        ];
+
+        const ROUGH_ZONES = [
+            { x: -330, z: -22, rx: 48, rz: 28 },
+            { x: 150,  z: -12, rx: 65, rz: 34 },
+            { x: 520,  z: 14,  rx: 42, rz: 26 }
+        ];
+
+        const SOLAR_ZONES = [
+            { x: -180, z: 14,  r: 15 },
+            { x: 445,  z: 26,  r: 16 }
+        ];
+
+        const DUST_STORMS = [
+            { x: 185, z: -14, r: 135, windX: -3.4, windZ: 2.3 }
+        ];
+
+        const GOAL = { x: 715, z: -4, r: 14 };
+
+        // Distance to nearest route segment to carve a natural Martian rover track
+        function distToRoute(x, z) {
+            let minD = 9999;
+            for (let i = 0; i < ROUTE_PTS.length - 1; i++) {
+                const a = ROUTE_PTS[i];
+                const b = ROUTE_PTS[i + 1];
+                const dx = b.x - a.x;
+                const dz = b.z - a.z;
+                const lenSq = dx * dx + dz * dz;
+                let t = ((x - a.x) * dx + (z - a.z) * dz) / lenSq;
+                t = Math.max(0, Math.min(1, t));
+                const px = a.x + t * dx;
+                const pz = a.z + t * dz;
+                const d = Math.hypot(x - px, z - pz);
+                if (d < minD) minD = d;
+            }
+            return minD;
+        }
+
+        // Multi-octave Procedural Martian Terrain Heightmap
+        function getTerrainHeight(x, z) {
+            // Broad Martian basin & ridge undulations
+            let h = Math.sin(x * 0.018) * Math.cos(z * 0.024) * 3.4
+                  + Math.sin(x * 0.048 + z * 0.042) * 1.15
+                  + Math.cos(x * 0.11 - z * 0.09) * 0.38;
+
+            // Smooth the main expedition corridor slightly while keeping natural suspension roll
+            const rd = distToRoute(x, z);
+            const routeFlatten = Math.min(1, Math.max(0, (rd - 9) / 22));
+            h *= (0.28 + 0.72 * routeFlatten);
+
+            // Surrounding Stratified Canyon Walls & Mesas
+            const zEdge = Math.max(0, Math.abs(z) - 82);
+            const xEdge = Math.max(0, Math.max(-740 - x, x - 755));
+            const wall = Math.max(zEdge, xEdge);
+            if (wall > 0) {
+                const strata = 0.8 + 0.32 * Math.sin(x * 0.05) * Math.cos(z * 0.06);
+                const rawWall = Math.min(46, Math.pow(wall * 0.18, 1.52) * 5.2 * strata);
+                // Terraced sedimentary cliff steps
+                h += Math.floor(rawWall / 3.2) * 2.5 + (rawWall % 3.2) * 0.65;
+            }
+
+            // Realistic Impact Craters with Raised Ejecta Rims
+            for (const c of CRATERS) {
+                const d = Math.hypot(x - c.x, z - c.z);
+                if (d < c.r * 1.38) {
+                    const n = d / c.r;
+                    if (n < 0.84) {
+                        h -= Math.cos((n / 0.84) * Math.PI * 0.5) * 6.8;
+                    } else {
+                        const rim = Math.sin(((n - 0.84) / 0.54) * Math.PI);
+                        h += rim * 2.1;
+                    }
+                }
+            }
+
+            return h;
+        }
+
+        /* =========================================================
+           3. PROCEDURAL REALISTIC TEXTURES (CanvasTexture — No URLs)
+           ========================================================= */
+        function createMarsRegolithTextures() {
+            const size = 512;
+            const diffCanvas = document.createElement('canvas');
+            diffCanvas.width = size;
+            diffCanvas.height = size;
+            const dctx = diffCanvas.getContext('2d');
+
+            const bumpCanvas = document.createElement('canvas');
+            bumpCanvas.width = size;
+            bumpCanvas.height = size;
+            const bctx = bumpCanvas.getContext('2d');
+
+            // Base Martian iron-oxide dust
+            dctx.fillStyle = '#b85028';
+            dctx.fillRect(0, 0, size, size);
+            bctx.fillStyle = '#808080';
+            bctx.fillRect(0, 0, size, size);
+
+            // Wind-blown sand ripples
+            for (let y = 0; y < size; y += 4) {
+                const wave = Math.sin(y * 0.14) * 14;
+                dctx.fillStyle = y % 8 === 0 ? 'rgba(218, 108, 58, 0.24)' : 'rgba(110, 38, 18, 0.22)';
+                dctx.fillRect(0, y, size, 2);
+                bctx.fillStyle = y % 8 === 0 ? 'rgba(215, 215, 215, 0.35)' : 'rgba(45, 45, 45, 0.35)';
+                bctx.fillRect(wave, y, size, 2);
+            }
+
+            // Thousands of fine basalt pebbles, grit & micro-pockmarks
+            let seed = 90210;
+            const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+            for (let i = 0; i < 4200; i++) {
+                const px = rand() * size;
+                const py = rand() * size;
+                const pr = 0.7 + rand() * 2.6;
+                const dark = rand() > 0.45;
+                dctx.fillStyle = dark ? 'rgba(68, 24, 12, 0.45)' : 'rgba(226, 124, 72, 0.35)';
+                dctx.beginPath();
+                dctx.arc(px, py, pr, 0, Math.PI * 2);
+                dctx.fill();
+
+                bctx.fillStyle = dark ? 'rgba(35, 35, 35, 0.5)' : 'rgba(225, 225, 225, 0.5)';
+                bctx.beginPath();
+                bctx.arc(px, py, pr, 0, Math.PI * 2);
+                bctx.fill();
+            }
+
+            const map = new THREE.CanvasTexture(diffCanvas);
+            map.wrapS = map.wrapT = THREE.RepeatWrapping;
+            map.repeat.set(68, 22);
+
+            const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+            bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+            bumpMap.repeat.set(68, 22);
+
+            return { map, bumpMap };
+        }
+
+        function createSolarCellTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 512;
+            const g = c.getContext('2d');
+            g.fillStyle = '#091e4a';
+            g.fillRect(0, 0, 256, 512);
+            // Photovoltaic silicon wafers
+            g.strokeStyle = '#38bdf8';
+            g.lineWidth = 2;
+            for (let x = 0; x <= 256; x += 32) {
+                g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke();
+            }
+            for (let y = 0; y <= 512; y += 32) {
+                g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke();
+            }
+            // Gold collector busbars
+            g.strokeStyle = 'rgba(255, 209, 102, 0.55)';
+            g.lineWidth = 1.5;
+            for (let x = 16; x < 256; x += 32) {
+                g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke();
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createGoldFoilTexture() {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            const g = c.getContext('2d');
+            g.fillStyle = '#d97706';
+            g.fillRect(0, 0, 128, 128);
+            for (let i = 0; i < 180; i++) {
+                g.fillStyle = i % 2 === 0 ? 'rgba(254, 240, 138, 0.35)' : 'rgba(146, 64, 14, 0.35)';
+                g.beginPath();
+                g.moveTo(Math.random() * 128, Math.random() * 128);
+                g.lineTo(Math.random() * 128, Math.random() * 128);
+                g.lineTo(Math.random() * 128, Math.random() * 128);
+                g.fill();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        /* =========================================================
+           4. THREE.JS SCENE, LIGHTING, SKY & REALISTIC MARS SURFACE
+           ========================================================= */
+        const canvas = document.getElementById('game-canvas');
+        const miniCanvas = document.getElementById('minimap-canvas');
+        const miniCtx = miniCanvas.getContext('2d');
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.14;
+
+        const scene = new THREE.Scene();
+        const baseFogColor = new THREE.Color(0xc9653b);
+        const stormFogColor = new THREE.Color(0x943916);
+        scene.fog = new THREE.FogExp2(baseFogColor.getHex(), 0.0052);
+
+        const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 850);
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        document.addEventListener('fullscreenchange', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Sky Dome with Martian Atmospheric Scattering, Stars & Phobos
+        function createMarsSky() {
+            const skyCanvas = document.createElement('canvas');
+            skyCanvas.width = 512;
+            skyCanvas.height = 512;
+            const sctx = skyCanvas.getContext('2d');
+            const grad = sctx.createLinearGradient(0, 0, 0, 512);
+            grad.addColorStop(0.0, '#090e20');
+            grad.addColorStop(0.28, '#26172d');
+            grad.addColorStop(0.47, '#8f3c26');
+            grad.addColorStop(0.55, '#de7744');
+            grad.addColorStop(0.65, '#ab4926');
+            grad.addColorStop(1.0, '#471b0e');
+            sctx.fillStyle = grad;
+            sctx.fillRect(0, 0, 512, 512);
+
+            sctx.fillStyle = 'rgba(255, 248, 235, 0.8)';
+            for (let i = 0; i < 180; i++) {
+                sctx.beginPath();
+                sctx.arc(Math.random() * 512, Math.random() * 170, Math.random() * 1.4, 0, Math.PI * 2);
+                sctx.fill();
+            }
+
+            const skyTex = new THREE.CanvasTexture(skyCanvas);
+            const skyMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(760, 32, 24),
+                new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+            );
+            scene.add(skyMesh);
+
+            const moon = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(12, 1),
+                new THREE.MeshStandardMaterial({ color: 0x9c8b7f, roughness: 0.95, fog: false })
+            );
+            moon.position.set(-220, 195, -360);
+            scene.add(moon);
+        }
+        createMarsSky();
+
+        // Atmospheric Hemisphere & Dynamic Shadow-Casting Sun
+        const hemiLight = new THREE.HemisphereLight(0xffbe94, 0x4a1d10, 0.78);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xffe4be, 1.65);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 260;
+        const dCam = 65;
+        sunLight.shadow.camera.left = -dCam;
+        sunLight.shadow.camera.right = dCam;
+        sunLight.shadow.camera.top = dCam;
+        sunLight.shadow.camera.bottom = -dCam;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+        scene.add(sunLight.target);
+
+        const sunOrb = new THREE.Mesh(
+            new THREE.SphereGeometry(18, 20, 20),
+            new THREE.MeshBasicMaterial({ color: 0xffe6a3, fog: false })
+        );
+        scene.add(sunOrb);
+
+        // Build High-Resolution Bumped & Vertex-Colored Mars Surface
+        const regolithTex = createMarsRegolithTextures();
+        function createMarsTerrain() {
+            const width = 1600;
+            const depth = 380;
+            const geo = new THREE.PlaneGeometry(width, depth, 320, 110);
+            geo.rotateX(-Math.PI / 2);
+
+            const pos = geo.attributes.position;
+            const colors = [];
+            const cSand = new THREE.Color(0xd97348);
+            const cOchre = new THREE.Color(0xb8522d);
+            const cMesa = new THREE.Color(0x7d301c);
+            const cDark = new THREE.Color(0x4f1e12);
+            const cTrack = new THREE.Color(0xc96942);
+            const tmpColor = new THREE.Color();
+
+            for (let i = 0; i < pos.count; i++) {
+                const vx = pos.getX(i) + 10;
+                const vz = pos.getZ(i);
+                pos.setX(i, vx);
+                const vy = getTerrainHeight(vx, vz);
+                pos.setY(i, vy);
+
+                const rd = distToRoute(vx, vz);
+                const n = Math.sin(vx * 0.09) * Math.cos(vz * 0.09) * 0.5 + 0.5;
+
+                if (vy > 6.5) {
+                    tmpColor.copy(cMesa).lerp(cDark, Math.min(1, (vy - 6.5) / 22));
+                } else if (vy < -2.2) {
+                    tmpColor.copy(cDark);
+                } else if (rd < 8.5) {
+                    tmpColor.copy(cTrack).lerp(cSand, n * 0.45);
+                } else {
+                    tmpColor.copy(cOchre).lerp(cSand, n);
+                }
+                colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+            }
+
+            geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geo.computeVertexNormals();
+
+            const mat = new THREE.MeshStandardMaterial({
+                map: regolithTex.map,
+                bumpMap: regolithTex.bumpMap,
+                bumpScale: 0.42,
+                vertexColors: true,
+                roughness: 0.92,
+                metalness: 0.03
+            });
+            const terrain = new THREE.Mesh(geo, mat);
+            terrain.receiveShadow = true;
+            scene.add(terrain);
+        }
+        createMarsTerrain();
+
+        // Build Glowing Route Guide Line & Solar Survey Beacons along the 1,450m Path
+        function createRouteGuides() {
+            const curvePts = ROUTE_PTS.map(p => new THREE.Vector3(p.x, getTerrainHeight(p.x, p.z) + 0.22, p.z));
+            const curve = new THREE.CatmullRomCurve3(curvePts);
+            const spaced = curve.getSpacedPoints(280);
+
+            const lineGeo = new THREE.BufferGeometry().setFromPoints(spaced);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.46 });
+            scene.add(new THREE.Line(lineGeo, lineMat));
+
+            const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 1.1, 6);
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+            const tipGeo = new THREE.SphereGeometry(0.2, 8, 8);
+            const tipMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+
+            for (let i = 3; i < spaced.length - 3; i += 7) {
+                const pt = spaced[i];
+                const post = new THREE.Mesh(postGeo, postMat);
+                const side = i % 14 === 0 ? 6.8 : -6.8;
+                post.position.set(pt.x, 0, pt.z + side);
+                post.position.y = getTerrainHeight(post.position.x, post.position.z) + 0.5;
+                const tip = new THREE.Mesh(tipGeo, tipMat);
+                tip.position.y = 0.6;
+                post.add(tip);
+                scene.add(post);
+            }
+        }
+        createRouteGuides();
+
+        /* =========================================================
+           5. 3D BASES, LANDER & SOLAR RECHARGE OUTPOSTS
+           ========================================================= */
+        function createBaseStructures() {
+            // --- ARES START BASE (-712, 36) ---
+            const sb = new THREE.Group();
+            const sbx = -714, sbz = 36;
+            sb.position.set(sbx, getTerrainHeight(sbx, sbz), sbz);
+
+            const pad = new THREE.Mesh(
+                new THREE.CylinderGeometry(11, 12, 0.55, 28),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.35 })
+            );
+            pad.receiveShadow = true;
+            sb.add(pad);
+
+            const dome = new THREE.Mesh(
+                new THREE.SphereGeometry(6.2, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.22, metalness: 0.5, emissive: 0x0c4a6e, emissiveIntensity: 0.45 })
+            );
+            dome.position.set(-5.2, 0.25, -4);
+            dome.castShadow = true;
+            sb.add(dome);
+
+            // Comm Tower
+            const tower = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.25, 0.65, 14, 8),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6 })
+            );
+            tower.position.set(-6, 7, 5);
+            sb.add(tower);
+            scene.add(sb);
+
+            // --- FINAL RESEARCH STATION (GOAL: +715, -4) ---
+            const rs = new THREE.Group();
+            rs.position.set(GOAL.x, getTerrainHeight(GOAL.x, GOAL.z), GOAL.z);
+
+            const rsPad = new THREE.Mesh(
+                new THREE.CylinderGeometry(14.5, 15.8, 0.75, 32),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.45 })
+            );
+            rsPad.receiveShadow = true;
+            rs.add(rsPad);
+
+            const rsRing = new THREE.Mesh(
+                new THREE.TorusGeometry(13.8, 0.32, 10, 40),
+                new THREE.MeshBasicMaterial({ color: 0x34d399 })
+            );
+            rsRing.rotation.x = Math.PI / 2;
+            rsRing.position.y = 0.48;
+            rs.add(rsRing);
+
+            const mainDome = new THREE.Mesh(
+                new THREE.SphereGeometry(8.5, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.5, emissive: 0x0284c7, emissiveIntensity: 0.6 })
+            );
+            mainDome.position.set(3, 0.35, -1);
+            mainDome.castShadow = true;
+            rs.add(mainDome);
+
+            const sideLab = new THREE.Mesh(
+                new THREE.CylinderGeometry(3.0, 3.0, 8.8, 16),
+                new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4, metalness: 0.3 })
+            );
+            sideLab.rotation.z = Math.PI / 2;
+            sideLab.position.set(-5.5, 2.8, 4.0);
+            sideLab.castShadow = true;
+            rs.add(sideLab);
+
+            // Tall Emerald Sky Beacon
+            const beacon = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.55, 1.8, 95, 14, 1, true),
+                new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+            );
+            beacon.position.y = 47;
+            rs.add(beacon);
+
+            const rsLight = new THREE.PointLight(0x34d399, 2.6, 45);
+            rsLight.position.set(0, 10, 0);
+            rs.add(rsLight);
+            scene.add(rs);
+
+            // --- SOLAR RECHARGE OUTPOSTS ---
+            for (const sz of SOLAR_ZONES) {
+                const g = new THREE.Group();
+                g.position.set(sz.x, getTerrainHeight(sz.x, sz.z) + 0.18, sz.z);
+
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(sz.r, 0.28, 10, 36),
+                    new THREE.MeshBasicMaterial({ color: 0xffd166 })
+                );
+                ring.rotation.x = Math.PI / 2;
+                g.add(ring);
+
+                const beam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(sz.r * 0.7, sz.r * 0.96, 44, 24, 1, true),
+                    new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+                );
+                beam.position.y = 22;
+                g.add(beam);
+                scene.add(g);
+            }
+        }
+        createBaseStructures();
+
+        /* =========================================================
+           6. REALISTIC NASA PERSEVERANCE-INSPIRED 3D MARS ROVER
+           ========================================================= */
+        const solarCellTex = createSolarCellTexture();
+        const goldFoilTex = createGoldFoilTexture();
+
+        const Rover3D = {
+            root: new THREE.Group(),
+            chassis: new THREE.Group(),
+            wheels: [],
+            frontWheels: [],
+            rearWheels: [],
+            mastHead: new THREE.Group(),
+            solarPivot: new THREE.Group(),
+            solarFrameL: null,
+            solarFrameR: null,
+            solarSunBeam: null,
+            armShoulder: new THREE.Group(),
+            armElbow: new THREE.Group(),
+            drillTurret: new THREE.Group(),
+            laserLine: null
+        };
+
+        function buildRealisticRover() {
+            const root = Rover3D.root;
+            const ch = Rover3D.chassis;
+            root.add(ch);
+
+            const titaniumMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.78, roughness: 0.32 });
+            const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.42 });
+            const whiteCeramicMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.15, roughness: 0.35 });
+            const goldFoilMat = new THREE.MeshStandardMaterial({ map: goldFoilTex, metalness: 0.85, roughness: 0.28 });
+            const orangeAccentMat = new THREE.MeshStandardMaterial({ color: 0xff6b2b, metalness: 0.3, roughness: 0.4 });
+
+            // --- ROCKER-BOGIE TITANIUM SUSPENSION STRUTS ---
+            for (const side of [-1, 1]) {
+                const sx = side * 1.42;
+                // Main rocker strut (front to differential pivot)
+                const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 2.2), titaniumMat);
+                rocker.position.set(sx, 1.15, 0.55);
+                rocker.rotation.x = 0.24;
+                ch.add(rocker);
+
+                // Bogie strut (middle to rear wheel)
+                const bogie = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.14, 1.65), titaniumMat);
+                bogie.position.set(sx, 0.88, -0.82);
+                bogie.rotation.x = -0.1;
+                ch.add(bogie);
+
+                // Differential crossbar mount
+                const diffMount = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.35, 10), darkMetalMat);
+                diffMount.rotation.z = Math.PI / 2;
+                diffMount.position.set(side * 1.25, 1.42, 0.1);
+                ch.add(diffMount);
+            }
+
+            // --- 6 REALISTIC CLEATED ALUMINUM WHEELS WITH GROUSER TREADS ---
+            const tireGeo = new THREE.CylinderGeometry(0.64, 0.64, 0.52, 20);
+            tireGeo.rotateZ(Math.PI / 2);
+            const hubGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.55, 12);
+            hubGeo.rotateZ(Math.PI / 2);
+            const cleatGeo = new THREE.BoxGeometry(0.54, 0.06, 0.08);
+
+            const wheelConfigs = [
+                [-1.68, 0.64,  1.58, 'FRONT'],
+                [ 1.68, 0.64,  1.58, 'FRONT'],
+                [-1.68, 0.64, -0.05, 'MID'],
+                [ 1.68, 0.64, -0.05, 'MID'],
+                [-1.68, 0.64, -1.62, 'REAR'],
+                [ 1.68, 0.64, -1.62, 'REAR']
+            ];
+
+            for (const [wx, wy, wz, posType] of wheelConfigs) {
+                const steerPivot = new THREE.Group();
+                steerPivot.position.set(wx, wy, wz);
+                const wheelSpin = new THREE.Group();
+
+                const tire = new THREE.Mesh(tireGeo, darkMetalMat);
+                tire.castShadow = true;
+                const hub = new THREE.Mesh(hubGeo, orangeAccentMat);
+                wheelSpin.add(tire, hub);
+
+                // Radial grouser cleats around the tire
+                for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+                    const cleat = new THREE.Mesh(cleatGeo, titaniumMat);
+                    cleat.position.set(0, Math.cos(a) * 0.64, Math.sin(a) * 0.64);
+                    cleat.rotation.x = -a;
+                    wheelSpin.add(cleat);
+                }
+
+                steerPivot.add(wheelSpin);
+                ch.add(steerPivot);
+                Rover3D.wheels.push(wheelSpin);
+                if (posType === 'FRONT') Rover3D.frontWheels.push(steerPivot);
+                if (posType === 'REAR') Rover3D.rearWheels.push(steerPivot);
+            }
+
+            // --- MAIN WARM ELECTRONICS BOX (WEB) CHASSIS ---
+            const lowerBelly = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.55, 3.35), darkMetalMat);
+            lowerBelly.position.set(0, 1.15, 0);
+            lowerBelly.castShadow = true;
+            ch.add(lowerBelly);
+
+            // Gold Kapton Thermal Foil Core
+            const goldCore = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.68, 3.15), goldFoilMat);
+            goldCore.position.set(0, 1.56, -0.04);
+            goldCore.castShadow = true;
+            ch.add(goldCore);
+
+            // White Ceramic Top Avionics Deck
+            const topDeck = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.24, 3.45), whiteCeramicMat);
+            topDeck.position.set(0, 1.98, 0);
+            topDeck.castShadow = true;
+            ch.add(topDeck);
+
+            // Front Hazcam Bar & Dual Spotlights (Forward is +Z)
+            const hazBar = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.26, 0.24), darkMetalMat);
+            hazBar.position.set(0, 1.62, 1.72);
+            ch.add(hazBar);
+
+            const visorGlow = new THREE.Mesh(
+                new THREE.BoxGeometry(1.4, 0.12, 0.08),
+                new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+            );
+            visorGlow.position.set(0, 1.62, 1.84);
+            ch.add(visorGlow);
+
+            const headLight = new THREE.SpotLight(0xa5f3fc, 2.4, 52, Math.PI / 4.8, 0.45, 1.1);
+            headLight.position.set(0, 1.85, 1.8);
+            headLight.target.position.set(0, 0.4, 16);
+            ch.add(headLight);
+            ch.add(headLight.target);
+
+            // --- REAR MMRTG NUCLEAR POWER SOURCE WITH COOLING FINS ---
+            const rtgGroup = new THREE.Group();
+            rtgGroup.position.set(0, 1.85, -1.95);
+            rtgGroup.rotation.x = -0.45;
+            const rtgCore = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 1.35, 12), whiteCeramicMat);
+            rtgCore.castShadow = true;
+            rtgGroup.add(rtgCore);
+            for (let f = 0; f < 6; f++) {
+                const fin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.1, 0.05), goldFoilMat);
+                fin.rotation.y = (f * Math.PI) / 3;
+                rtgGroup.add(fin);
+            }
+            ch.add(rtgGroup);
+
+            // --- MASTCAM-Z & SUPERCAM REMOTE SENSING HEAD ---
+            const mastNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.35, 10), whiteCeramicMat);
+            mastNeck.position.set(-0.68, 2.65, 1.05);
+            mastNeck.castShadow = true;
+            ch.add(mastNeck);
+
+            Rover3D.mastHead.position.set(-0.68, 3.38, 1.05);
+            ch.add(Rover3D.mastHead);
+
+            const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.45), whiteCeramicMat);
+            camBox.castShadow = true;
+            Rover3D.mastHead.add(camBox);
+
+            // Glowing SuperCam Cyclops Lens
+            const superLens = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.11, 0.11, 0.1, 14),
+                new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+            );
+            superLens.rotation.x = Math.PI / 2;
+            superLens.position.set(0, 0.05, 0.24);
+            Rover3D.mastHead.add(superLens);
+
+            // --- DEPLOYABLE SOLAR ARRAY WINGS + 3D SUN-LOCK SIGHT (Controlled by J / L) ---
+            const solarPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.55, 12), titaniumMat);
+            solarPedestal.position.set(0, 2.35, -0.45);
+            ch.add(solarPedestal);
+
+            Rover3D.solarPivot.position.set(0, 2.72, -0.45);
+            ch.add(Rover3D.solarPivot);
+
+            const panelMat = new THREE.MeshStandardMaterial({
+                map: solarCellTex,
+                roughness: 0.22,
+                metalness: 0.65,
+                emissive: 0x1d4ed8,
+                emissiveIntensity: 0.28
+            });
+
+            // Left & Right Cantilevered Solar Wings
+            const wingGeo = new THREE.BoxGeometry(1.75, 0.08, 1.55);
+            const wingL = new THREE.Mesh(wingGeo, panelMat);
+            wingL.position.set(-1.12, 0.15, 0);
+            wingL.rotation.set(0.34, 0, 0.14);
+            wingL.castShadow = true;
+
+            const wingR = new THREE.Mesh(wingGeo, panelMat);
+            wingR.position.set(1.12, 0.15, 0);
+            wingR.rotation.set(0.34, 0, -0.14);
+            wingR.castShadow = true;
+
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 0.75 });
+            const frameGeo = new THREE.BoxGeometry(1.86, 0.05, 1.66);
+            Rover3D.solarFrameL = new THREE.Mesh(frameGeo, frameMat);
+            Rover3D.solarFrameL.position.set(-1.12, 0.12, 0);
+            Rover3D.solarFrameL.rotation.set(0.34, 0, 0.14);
+
+            Rover3D.solarFrameR = new THREE.Mesh(frameGeo, frameMat.clone());
+            Rover3D.solarFrameR.position.set(1.12, 0.12, 0);
+            Rover3D.solarFrameR.rotation.set(0.34, 0, -0.14);
+
+            // 3D Sun-Sight Pointer Cone & Holographic Beam on front of Solar Array
+            const pointerCone = new THREE.Mesh(
+                new THREE.ConeGeometry(0.22, 0.6, 10),
+                new THREE.MeshBasicMaterial({ color: 0xffd166 })
+            );
+            pointerCone.rotation.x = Math.PI / 2;
+            pointerCone.position.set(0, 0.35, 1.15);
+
+            const beamGeo = new THREE.CylinderGeometry(0.06, 0.32, 6.5, 10, 1, true);
+            beamGeo.rotateX(Math.PI / 2);
+            Rover3D.solarSunBeam = new THREE.Mesh(
+                beamGeo,
+                new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
+            );
+            Rover3D.solarSunBeam.position.set(0, 0.45, 4.4);
+
+            Rover3D.solarPivot.add(wingL, wingR, Rover3D.solarFrameL, Rover3D.solarFrameR, pointerCone, Rover3D.solarSunBeam);
+
+            // --- 5-DOF ARTICULATED ROBOTIC DRILL ARM (Controlled by I) ---
+            Rover3D.armShoulder.position.set(0.65, 1.98, 1.65);
+            ch.add(Rover3D.armShoulder);
+
+            const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1.45), whiteCeramicMat);
+            upperArm.position.set(0, 0.18, 0.72);
+            upperArm.rotation.x = -0.22;
+            upperArm.castShadow = true;
+            Rover3D.armShoulder.add(upperArm);
+
+            Rover3D.armElbow.position.set(0, 0.34, 1.42);
+            Rover3D.armShoulder.add(Rover3D.armElbow);
+
+            const foreArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 1.25), titaniumMat);
+            foreArm.position.set(0, -0.1, 0.62);
+            foreArm.rotation.x = 0.28;
+            Rover3D.armElbow.add(foreArm);
+
+            // Rotary Percussive Drill & Spectrometer Turret
+            Rover3D.drillTurret.position.set(0, -0.28, 1.28);
+            Rover3D.armElbow.add(Rover3D.drillTurret);
+
+            const turretBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.32, 12), orangeAccentMat);
+            Rover3D.drillTurret.add(turretBody);
+
+            const drillBit = new THREE.Mesh(
+                new THREE.ConeGeometry(0.11, 0.55, 8),
+                new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+            );
+            drillBit.rotation.x = Math.PI;
+            drillBit.position.y = -0.36;
+            Rover3D.drillTurret.add(drillBit);
+
+            // Extraction Plasma Laser Beam (world space line)
+            const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+            const laserMat = new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.95 });
+            Rover3D.laserLine = new THREE.Line(laserGeo, laserMat);
+            Rover3D.laserLine.visible = false;
+            scene.add(Rover3D.laserLine);
+
+            scene.add(root);
+        }
+        buildRealisticRover();
+
+        /* =========================================================
+           7. DYNAMIC WORLD OBJECTS (Checkpoints, Samples, Rocks, Dust)
+           ========================================================= */
+        const WorldObjs = {
+            checkpoints: [],
+            samples: [],
+            rocks: [],
+            lidarRings: [],
+            dustParticles: null,
+            burstParticles: [],
+            tireDust: []
+        };
+
+        // Swirling 3D Dust Storm Particle Cloud
+        function createDustStormParticles() {
+            const storm = DUST_STORMS[0];
+            const count = 950;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const rad = Math.random() * storm.r;
+                positions[i * 3] = storm.x + Math.cos(ang) * rad;
+                positions[i * 3 + 1] = 0.5 + Math.random() * 18;
+                positions[i * 3 + 2] = storm.z + Math.sin(ang) * rad;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0xe68a5c,
+                size: 1.65,
+                transparent: true,
+                opacity: 0.68,
+                depthWrite: false
+            });
+            WorldObjs.dustParticles = new THREE.Points(geo, mat);
+            scene.add(WorldObjs.dustParticles);
+        }
+        createDustStormParticles();
+
+        // Populate Realistic Martian Boulders across the 1,450m Expedition
+        function buildRocks3D() {
+            const rockMatBase = new THREE.MeshStandardMaterial({
+                map: regolithTex.map,
+                bumpMap: regolithTex.bumpMap,
+                bumpScale: 0.35,
+                color: 0x823722,
+                roughness: 0.92,
+                flatShading: true
+            });
+
+            let seed = 4242;
+            const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+            // Route-adjacent obstacle boulders (especially in Boulder Pass & Dust Storm!)
+            const obstacleZones = [
+                { xMin: -370, xMax: -240, count: 16 }, // Schiaparelli Boulder Pass
+                { xMin: 75,   xMax: 300,  count: 24 }, // Hellas Dust Storm Basin (revealed by LIDAR!)
+                { xMin: 470,  xMax: 615,  count: 14 }  // Olympus Ridge
+            ];
+
+            for (const oz of obstacleZones) {
+                for (let i = 0; i < oz.count; i++) {
+                    const rx = oz.xMin + rand() * (oz.xMax - oz.xMin);
+                    const rz = -38 + rand() * 76;
+                    // Keep exact center of path passable while creating slalom obstacles
+                    const rd = distToRoute(rx, rz);
+                    if (rd < 3.6) continue;
+
+                    const rad = 2.4 + rand() * 1.9;
+                    const geo = new THREE.DodecahedronGeometry(rad, 1);
+                    geo.scale(1.15, 0.72, 0.92);
+                    const mesh = new THREE.Mesh(geo, rockMatBase);
+                    mesh.position.set(rx, getTerrainHeight(rx, rz) + rad * 0.34, rz);
+                    mesh.rotation.set(rand(), rand() * Math.PI, rand() * 0.4);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    scene.add(mesh);
+
+                    // LIDAR Neon Cyan Wireframe Shell
+                    const wire = new THREE.Mesh(
+                        geo,
+                        new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true, transparent: true, opacity: 0 })
+                    );
+                    wire.scale.set(1.06, 1.06, 1.06);
+                    mesh.add(wire);
+
+                    WorldObjs.rocks.push({ x: rx, z: rz, r: rad, mesh, wire, glowTimer: 0 });
+                }
+            }
+
+            // Scenic Canyon Spires & Distant Outcrops along the 1,450m valley
+            for (let i = 0; i < 160; i++) {
+                const sx = -730 + rand() * 1470;
+                const sz = (rand() > 0.5 ? 1 : -1) * (44 + rand() * 75);
+                const sr = 2.6 + rand() * 7.2;
+                const spire = new THREE.Mesh(
+                    new THREE.ConeGeometry(sr, sr * (1.2 + rand() * 1.6), 7),
+                    rockMatBase
+                );
+                spire.position.set(sx, getTerrainHeight(sx, sz) + sr * 0.45, sz);
+                spire.rotation.y = rand() * Math.PI;
+                spire.castShadow = true;
+                scene.add(spire);
+            }
+        }
+        buildRocks3D();
+
+        /* =========================================================
+           8. GAME STATE & EXTENDED LEVEL INITIALIZATION
+           ========================================================= */
+        const Game = {
+            mode: 'TITLE',
+            p1Ready: false,
+            p2Ready: false,
+            timeRemaining: 300,
+            sunAngle: -0.35,
+            keys: {},
+            toastTimer: 0,
+            menuTime: 0,
+            wasAligned: true,
+
+            // Camera state
+            camMode: 'CHASE',
+            camYawOffset: 0,
+            camPitch: 0.34,
+            isDragging: false,
+            lastMouseX: 0,
+            lastMouseY: 0,
+            camShake: 0,
+
+            rover: null
+        };
+
+        function clearDynamicMeshes() {
+            WorldObjs.checkpoints.forEach(c => scene.remove(c.group));
+            WorldObjs.samples.forEach(s => scene.remove(s.group));
+            WorldObjs.lidarRings.forEach(l => scene.remove(l.mesh));
+            WorldObjs.burstParticles.forEach(b => scene.remove(b.mesh));
+            WorldObjs.tireDust.forEach(d => scene.remove(d.mesh));
+            WorldObjs.checkpoints = [];
+            WorldObjs.samples = [];
+            WorldObjs.lidarRings = [];
+            WorldObjs.burstParticles = [];
+            WorldObjs.tireDust = [];
+        }
+
+        function buildLevel() {
+            clearDynamicMeshes();
+            Game.timeRemaining = 300;
+            Game.sunAngle = -0.35;
+            Game.camYawOffset = 0;
+            Game.camShake = 0;
+            Game.wasAligned = true;
+
+            Game.rover = {
+                x: -698,
+                z: 36,
+                angle: Math.PI / 2 - 0.1,
+                speed: 0,
+                maxSpeed: 27.5,
+                battery: 100,
+                panelAngle: -0.35,
+                isAligned: true,
+                sunDelta: 0,
+                chargeRate: 0,
+                inRough: false,
+                inStorm: false,
+                inSolarSpot: false,
+                lidarCooldown: 0,
+                activeSample: null,
+                pickupGauge: 0,
+                pickupDir: 1,
+                pickupHolding: false,
+                dustTimer: 0
+            };
+
+            // 4 Holographic 3D Checkpoints spread across 1,450m
+            const cpDefs = [
+                { id: 1, label: 'C1', x: -570, z: 22  },
+                { id: 2, label: 'C2', x: -190, z: 10  },
+                { id: 3, label: 'C3', x: 330,  z: -12 },
+                { id: 4, label: 'C4', x: 560,  z: 8   }
+            ];
+            for (const c of cpDefs) {
+                const grp = new THREE.Group();
+                grp.position.set(c.x, getTerrainHeight(c.x, c.z), c.z);
+
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.82 });
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.25, 10, 36), ringMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = 0.38;
+                grp.add(ring);
+
+                const pillarMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 9, 24, 1, true), pillarMat);
+                pillar.position.y = 4.5;
+                grp.add(pillar);
+
+                scene.add(grp);
+                WorldObjs.checkpoints.push({ ...c, radius: 8.5, reached: false, group: grp, ringMat, pillarMat });
+            }
+
+            // 3 Glowing 3D Crystal Extraction Sites (S1, S2, S3)
+            const sampleDefs = [
+                { id: 1, label: 'S1', name: 'OLIVINE CORE',    x: -450, z: -14, sweetStart: 0.42, sweetEnd: 0.72 },
+                { id: 2, label: 'S2', name: 'ICE-QUARTZ VEIN', x: -70,  z: 34,  sweetStart: 0.38, sweetEnd: 0.66 },
+                { id: 3, label: 'S3', name: 'BIO-HEMATITE',    x: 635,  z: -18, sweetStart: 0.46, sweetEnd: 0.72 }
+            ];
+            for (const s of sampleDefs) {
+                const grp = new THREE.Group();
+                grp.position.set(s.x, getTerrainHeight(s.x, s.z), s.z);
+
+                const crystalGroup = new THREE.Group();
+                const cMat = new THREE.MeshStandardMaterial({
+                    color: 0x7ef9ff,
+                    emissive: 0x00e5ff,
+                    emissiveIntensity: 1.2,
+                    roughness: 0.15,
+                    metalness: 0.25
+                });
+                const shard1 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 3.6, 5), cMat);
+                shard1.position.y = 1.8;
+                const shard2 = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.5, 5), cMat);
+                shard2.position.set(0.9, 1.2, 0.35);
+                shard2.rotation.z = -0.35;
+                const shard3 = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.2, 5), cMat);
+                shard3.position.set(-0.85, 1.1, -0.35);
+                shard3.rotation.z = 0.4;
+                crystalGroup.add(shard1, shard2, shard3);
+                grp.add(crystalGroup);
+
+                const rangeMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.55 });
+                const rangeRing = new THREE.Mesh(new THREE.TorusGeometry(11.5, 0.22, 8, 40), rangeMat);
+                rangeRing.rotation.x = Math.PI / 2;
+                rangeRing.position.y = 0.3;
+                grp.add(rangeRing);
+
+                const cLight = new THREE.PointLight(0x00e5ff, 2.4, 24);
+                cLight.position.y = 3.2;
+                grp.add(cLight);
+
+                scene.add(grp);
+                WorldObjs.samples.push({ ...s, collectRange: 12.2, collected: false, group: grp, crystalGroup, rangeMat });
+            }
+
+            syncRoverTransform(0);
+        }
+
+        buildLevel();
+
+        /* =========================================================
+           9. MOUSE CAMERA ORBIT & UI EVENT WIRING
+           ========================================================= */
+        canvas.addEventListener('mousedown', (e) => {
+            if (Game.mode !== 'PLAYING') return;
+            Game.isDragging = true;
+            Game.lastMouseX = e.clientX;
+            Game.lastMouseY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => { Game.isDragging = false; });
+        window.addEventListener('mousemove', (e) => {
+            if (!Game.isDragging || Game.mode !== 'PLAYING') return;
+            const dx = e.clientX - Game.lastMouseX;
+            const dy = e.clientY - Game.lastMouseY;
+            Game.lastMouseX = e.clientX;
+            Game.lastMouseY = e.clientY;
+            Game.camYawOffset -= dx * 0.0065;
+            Game.camPitch = Math.max(0.15, Math.min(0.95, Game.camPitch + dy * 0.0045));
+        });
+
+        function showScreen(screenId) {
+            const screens = ['screen-title', 'screen-howto', 'screen-clockin', 'screen-pause', 'screen-end'];
+            screens.forEach(id => {
+                const el = document.getElementById(id);
+                if (id === screenId) el.classList.remove('hidden-screen');
+                else el.classList.add('hidden-screen');
+            });
+            document.getElementById('hud-layer').classList.toggle('hidden', screenId !== null);
+        }
+
+        function setReadyP1() {
+            Game.p1Ready = true;
+            document.getElementById('card-p1').classList.add('border-orange-400', 'bg-orange-500/15');
+            document.getElementById('badge-p1').textContent = '✓ READY';
+            document.getElementById('badge-p1').className = 'text-xs font-orbitron font-bold text-emerald-400';
+            document.getElementById('btn-ready-p1').textContent = 'DRIVER CLOCKED IN ✓';
+            SoundFX.play('click');
+        }
+
+        function setReadyP2() {
+            Game.p2Ready = true;
+            document.getElementById('card-p2').classList.add('border-cyan-400', 'bg-cyan-500/15');
+            document.getElementById('badge-p2').textContent = '✓ READY';
+            document.getElementById('badge-p2').className = 'text-xs font-orbitron font-bold text-emerald-400';
+            document.getElementById('btn-ready-p2').textContent = 'OPERATOR CLOCKED IN ✓';
+            SoundFX.play('click');
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('hud-toast');
+            el.textContent = msg;
+            el.style.opacity = '1';
+            Game.toastTimer = 3.0;
+        }
+
+        function startMission() {
+            SoundFX.init();
+            SoundFX.play('checkpoint');
+            buildLevel();
+            Game.mode = 'PLAYING';
+            showScreen(null);
+            showToast('EXPEDITION LAUNCHED — FOLLOW CYAN ROUTE TO SAMPLE S1');
+        }
+
+        function endMission(victory, reason) {
+            Game.mode = 'ENDED';
+            showScreen('screen-end');
+            SoundFX.play(victory ? 'win' : 'fail');
+
+            const samplesCount = WorldObjs.samples.filter(s => s.collected).length;
+            const mins = Math.floor(Game.timeRemaining / 60);
+            const secs = Math.floor(Game.timeRemaining % 60);
+
+            document.getElementById('end-icon').textContent = victory ? '🏆' : '⚠';
+            document.getElementById('end-subtitle').textContent = victory ? 'Science Goal Achieved' : 'Mission Terminated';
+            document.getElementById('end-subtitle').className = `text-xs font-orbitron tracking-widest uppercase mb-1 ${victory ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('end-title').textContent = victory ? 'MISSION COMPLETE' : 'MISSION FAILED';
+            document.getElementById('end-reason').textContent = reason;
+            document.getElementById('stat-time').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            document.getElementById('stat-battery').textContent = `${Math.round(Game.rover.battery)}%`;
+            document.getElementById('stat-samples').textContent = `${samplesCount}/3`;
+
+            let rank = 'F';
+            if (victory) {
+                const score = Game.timeRemaining + Game.rover.battery * 1.4;
+                rank = score > 210 ? 'S' : score > 145 ? 'A' : score > 90 ? 'B' : 'C';
+            }
+            document.getElementById('stat-rank').textContent = rank;
+        }
+
+        function toggleFullscreen() {
+            try {
+                if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+                else document.exitFullscreen().catch(() => {});
+            } catch (e) {}
+        }
+
+        // Keyboard Listeners + Live Keycap Visual Highlighting
+        function updateKeyBadges(code, isDown) {
+            if (code === 'KeyJ') document.getElementById('key-badge-j')?.classList.toggle('keycap-active', isDown);
+            if (code === 'KeyL') document.getElementById('key-badge-l')?.classList.toggle('keycap-active', isDown);
+            if (code === 'KeyK') document.getElementById('key-badge-k')?.classList.toggle('keycap-active', isDown);
+            if (code === 'KeyI') document.getElementById('key-badge-i')?.classList.toggle('keycap-active', isDown);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+            const wasDown = Game.keys[e.code];
+            Game.keys[e.code] = true;
+            updateKeyBadges(e.code, true);
+
+            if (Game.mode === 'CLOCKIN') {
+                if (e.code === 'KeyW' && !Game.p1Ready) setReadyP1();
+                if (e.code === 'KeyI' && !Game.p2Ready) setReadyP2();
+                if (e.code === 'Enter') startMission();
+            } else if (Game.mode === 'PLAYING') {
+                if (e.code === 'Escape') { Game.mode = 'PAUSED'; showScreen('screen-pause'); }
+                if (e.code === 'KeyK' && !wasDown) triggerLidar();
+                if (e.code === 'KeyI' && !wasDown) handleSamplePress();
+            } else if (Game.mode === 'PAUSED' && e.code === 'Escape') {
+                Game.mode = 'PLAYING';
+                showScreen(null);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            Game.keys[e.code] = false;
+            updateKeyBadges(e.code, false);
+            if (Game.mode === 'PLAYING' && e.code === 'KeyI') handleSampleRelease();
+        });
+
+        // Buttons
+        document.getElementById('btn-start-clockin').addEventListener('click', () => { SoundFX.init(); SoundFX.play('click'); Game.mode = 'CLOCKIN'; showScreen('screen-clockin'); });
+        document.getElementById('btn-open-howto').addEventListener('click', () => { SoundFX.init(); SoundFX.play('click'); Game.mode = 'HOWTO'; showScreen('screen-howto'); });
+        document.getElementById('btn-close-howto').addEventListener('click', () => { SoundFX.play('click'); Game.mode = 'TITLE'; showScreen('screen-title'); });
+        document.getElementById('btn-howto-gotit').addEventListener('click', () => { SoundFX.play('click'); Game.mode = 'CLOCKIN'; showScreen('screen-clockin'); });
+        document.getElementById('btn-back-title').addEventListener('click', () => { SoundFX.play('click'); Game.mode = 'TITLE'; showScreen('screen-title'); });
+        document.getElementById('btn-ready-p1').addEventListener('click', setReadyP1);
+        document.getElementById('btn-ready-p2').addEventListener('click', setReadyP2);
+        document.getElementById('btn-launch-mission').addEventListener('click', startMission);
+        document.getElementById('btn-hud-pause').addEventListener('click', () => { if (Game.mode === 'PLAYING') { SoundFX.play('click'); Game.mode = 'PAUSED'; showScreen('screen-pause'); } });
+        document.getElementById('btn-resume').addEventListener('click', () => { SoundFX.play('click'); Game.mode = 'PLAYING'; showScreen(null); });
+        document.getElementById('btn-pause-restart').addEventListener('click', startMission);
+        document.getElementById('btn-pause-menu').addEventListener('click', () => { SoundFX.play('click'); Game.mode = 'TITLE'; showScreen('screen-title'); });
+        document.getElementById('btn-play-again').addEventListener('click', startMission);
+        document.getElementById('btn-end-menu').addEventListener('click', () => { SoundFX.play('click'); Game.mode = 'TITLE'; showScreen('screen-title'); });
+        document.getElementById('btn-title-sound').addEventListener('click', () => { SoundFX.init(); SoundFX.toggle(); });
+        document.getElementById('btn-hud-sound').addEventListener('click', () => { SoundFX.init(); SoundFX.toggle(); });
+        document.getElementById('btn-title-fs').addEventListener('click', toggleFullscreen);
+        document.getElementById('btn-hud-fs').addEventListener('click', toggleFullscreen);
+
+        document.getElementById('btn-hud-cam').addEventListener('click', () => {
+            SoundFX.play('click');
+            Game.camMode = Game.camMode === 'CHASE' ? 'HIGH' : 'CHASE';
+            Game.camYawOffset = 0;
+            Game.camPitch = Game.camMode === 'CHASE' ? 0.34 : 0.72;
+            document.getElementById('btn-hud-cam').textContent = Game.camMode === 'CHASE' ? '🎥 CHASE' : '🎥 OVERHEAD';
+        });
+
+        // Touch UI
+        const touchToggle = document.getElementById('toggle-touch-ui');
+        const touchControls = document.getElementById('touch-controls');
+        if ('ontouchstart' in window) {
+            touchToggle.checked = true;
+            touchControls.classList.remove('hidden');
+        }
+        touchToggle.addEventListener('change', () => touchControls.classList.toggle('hidden', !touchToggle.checked));
+        document.querySelectorAll('.touch-btn').forEach(btn => {
+            const code = btn.dataset.key;
+            const press = (e) => { e.preventDefault(); btn.classList.add('pressed'); Game.keys[code] = true; updateKeyBadges(code, true); if (code === 'KeyK') triggerLidar(); if (code === 'KeyI') handleSamplePress(); };
+            const release = (e) => { e.preventDefault(); btn.classList.remove('pressed'); Game.keys[code] = false; updateKeyBadges(code, false); if (code === 'KeyI') handleSampleRelease(); };
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+        });
+
+        /* =========================================================
+           10. OPERATOR ACTIONS (3D LIDAR & MULTI-STEP DRILL EXTRACTION)
+           ========================================================= */
+        function triggerLidar() {
+            const r = Game.rover;
+            if (!r || r.lidarCooldown > 0 || r.battery < 3) return;
+            r.lidarCooldown = 2.8;
+            r.battery = Math.max(0, r.battery - 1.2);
+            SoundFX.play('lidar');
+
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(2.5, 0.32, 8, 56),
+                new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.95 })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(r.x, getTerrainHeight(r.x, r.z) + 0.9, r.z);
+            scene.add(ring);
+            WorldObjs.lidarRings.push({ x: r.x, z: r.z, radius: 2.5, maxRadius: 85, mesh: ring });
+            showToast('LIDAR PULSE ACTIVE — HAZARDS ILLUMINATED');
+        }
+
+        function handleSamplePress() {
+            const r = Game.rover;
+            if (!r || !r.activeSample || r.activeSample.collected) return;
+            r.pickupHolding = true;
+        }
+
+        function handleSampleRelease() {
+            const r = Game.rover;
+            if (!r || !r.pickupHolding) return;
+            r.pickupHolding = false;
+            const s = r.activeSample;
+            if (!s || s.collected) return;
+
+            if (r.pickupGauge >= s.sweetStart && r.pickupGauge <= s.sweetEnd) {
+                s.collected = true;
+                s.group.visible = false;
+                r.activeSample = null;
+                r.pickupGauge = 0;
+                r.battery = Math.min(100, r.battery + 8); // Crystal energy boost!
+                SoundFX.play('sample');
+                spawn3DBurst(s.x, getTerrainHeight(s.x, s.z) + 2.2, s.z, 0x00e5ff, 26);
+                const count = WorldObjs.samples.filter(sp => sp.collected).length;
+                showToast(`✓ ${s.label} (${s.name}) EXTRACTED! (${count}/3) +8% POWER`);
+            } else {
+                r.battery = Math.max(0, r.battery - 1.5);
+                Game.camShake = 0.45;
+                SoundFX.play('miss');
+                showToast('DRILL SLIPPED — HOLD [I] & RELEASE INSIDE GREEN LOCK ZONE!');
+            }
+        }
+
+        function spawn3DBurst(x, y, z, colorHex, count) {
+            const geo = new THREE.OctahedronGeometry(0.35, 0);
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            for (let i = 0; i < count; i++) {
+                const m = new THREE.Mesh(geo, mat);
+                m.position.set(x, y, z);
+                scene.add(m);
+                const a = Math.random() * Math.PI * 2;
+                const spd = 4 + Math.random() * 11;
+                WorldObjs.burstParticles.push({
+                    mesh: m,
+                    vx: Math.cos(a) * spd,
+                    vy: 5 + Math.random() * 8,
+                    vz: Math.sin(a) * spd,
+                    life: 0.75 + Math.random() * 0.45
+                });
+            }
+        }
+
+        function spawnTireDust(x, y, z) {
+            const m = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(0.38, 0),
+                new THREE.MeshBasicMaterial({ color: 0xd97348, transparent: true, opacity: 0.42 })
+            );
+            m.position.set(x + (Math.random() - 0.5) * 2.2, y + 0.35, z + (Math.random() - 0.5) * 2.2);
+            scene.add(m);
+            WorldObjs.tireDust.push({ mesh: m, life: 0.65 });
+        }
+
+        function normalizeAngle(a) {
+            while (a > Math.PI) a -= Math.PI * 2;
+            while (a < -Math.PI) a += Math.PI * 2;
+            return a;
+        }
+
+        /* =========================================================
+           11. PHYSICS, ROVER ARTICULATION & 3D CAMERA UPDATE
+           ========================================================= */
+        function syncRoverTransform(dt) {
+            const r = Game.rover;
+            const y = getTerrainHeight(r.x, r.z);
+            Rover3D.root.position.set(r.x, y, r.z);
+            Rover3D.root.rotation.y = r.angle;
+
+            // Tilt chassis smoothly to match Martian terrain slope
+            const fwdX = Math.sin(r.angle);
+            const fwdZ = Math.cos(r.angle);
+            const rightX = Math.cos(r.angle);
+            const rightZ = -Math.sin(r.angle);
+
+            const hFront = getTerrainHeight(r.x + fwdX * 1.8, r.z + fwdZ * 1.8);
+            const hBack  = getTerrainHeight(r.x - fwdX * 1.8, r.z - fwdZ * 1.8);
+            const hRight = getTerrainHeight(r.x + rightX * 1.5, r.z + rightZ * 1.5);
+            const hLeft  = getTerrainHeight(r.x - rightX * 1.5, r.z - rightZ * 1.5);
+
+            const targetPitch = Math.atan2(hBack - hFront, 3.6);
+            const targetRoll  = Math.atan2(hRight - hLeft, 3.0);
+            Rover3D.chassis.rotation.x += (targetPitch - Rover3D.chassis.rotation.x) * Math.min(1, dt * 10 + 0.1);
+            Rover3D.chassis.rotation.z += (targetRoll  - Rover3D.chassis.rotation.z) * Math.min(1, dt * 10 + 0.1);
+
+            // Spin all 6 cleated wheels
+            for (const w of Rover3D.wheels) {
+                w.rotation.x += r.speed * dt * 1.5;
+            }
+
+            // Counter-steer front & rear wheels realistically (Ackermann style!)
+            const steerInput = (Game.keys['KeyA'] ? 1 : 0) - (Game.keys['KeyD'] ? 1 : 0);
+            for (const fw of Rover3D.frontWheels) {
+                fw.rotation.y += (steerInput * 0.42 - fw.rotation.y) * Math.min(1, dt * 12 + 0.1);
+            }
+            for (const rw of Rover3D.rearWheels) {
+                rw.rotation.y += (-steerInput * 0.25 - rw.rotation.y) * Math.min(1, dt * 12 + 0.1);
+            }
+
+            // Rotate top Solar Wings in world-space & update 3D Sun-Lock Sight
+            Rover3D.solarPivot.rotation.y = (Math.PI / 2 - r.panelAngle) - r.angle;
+            const frameHex = r.isAligned ? 0x34d399 : 0xf59e0b;
+            Rover3D.solarFrameL.material.color.setHex(frameHex);
+            Rover3D.solarFrameL.material.emissive.setHex(frameHex);
+            Rover3D.solarFrameR.material.color.setHex(frameHex);
+            Rover3D.solarFrameR.material.emissive.setHex(frameHex);
+            Rover3D.solarSunBeam.material.color.setHex(r.isAligned ? 0x34d399 : 0xffd166);
+            Rover3D.solarSunBeam.material.opacity = r.isAligned ? 0.45 : 0.22;
+
+            // Aim Mastcam-Z & Articulated Robotic Drill Arm toward crystal sample
+            if (r.activeSample && !r.activeSample.collected) {
+                const targetPos = new THREE.Vector3(
+                    r.activeSample.x,
+                    getTerrainHeight(r.activeSample.x, r.activeSample.z) + 1.6,
+                    r.activeSample.z
+                );
+                Rover3D.mastHead.lookAt(targetPos);
+                Rover3D.armShoulder.lookAt(targetPos);
+
+                if (r.pickupHolding) {
+                    Rover3D.drillTurret.rotation.y += dt * 18; // Spin drill bit rapidly!
+                    const startPos = new THREE.Vector3(0, -0.35, 0);
+                    Rover3D.drillTurret.localToWorld(startPos);
+                    const posAttr = Rover3D.laserLine.geometry.attributes.position;
+                    posAttr.setXYZ(0, startPos.x, startPos.y, startPos.z);
+                    posAttr.setXYZ(1, targetPos.x, targetPos.y, targetPos.z);
+                    posAttr.needsUpdate = true;
+                    Rover3D.laserLine.visible = true;
+                } else {
+                    Rover3D.laserLine.visible = false;
+                }
+            } else {
+                Rover3D.mastHead.rotation.set(0, steerInput * 0.35, 0);
+                Rover3D.armShoulder.rotation.set(0.35, 0, 0);
+                Rover3D.laserLine.visible = false;
+            }
+        }
+
+        function updateGame(dt) {
+            const r = Game.rover;
+
+            // Mission Timer
+            Game.timeRemaining = Math.max(0, Game.timeRemaining - dt);
+            if (Game.timeRemaining <= 0) {
+                endMission(false, 'Mission timer expired before reaching the Final Research Station.');
+                return;
+            }
+
+            // Dynamic Sun Drift (Smooth, manageable speed so Operator can track easily)
+            Game.sunAngle = normalizeAngle(Game.sunAngle + 0.032 * dt);
+
+            if (Game.toastTimer > 0) {
+                Game.toastTimer -= dt;
+                if (Game.toastTimer <= 0) document.getElementById('hud-toast').style.opacity = '0';
+            }
+
+            // Zone Detection
+            r.inRough = ROUGH_ZONES.some(z => {
+                const dx = (r.x - z.x) / z.rx;
+                const dz = (r.z - z.z) / z.rz;
+                return (dx * dx + dz * dz) <= 1;
+            });
+            const storm = DUST_STORMS[0];
+            r.inStorm = Math.hypot(r.x - storm.x, r.z - storm.z) < storm.r;
+            r.inSolarSpot = SOLAR_ZONES.some(z => Math.hypot(r.x - z.x, r.z - z.z) < z.r);
+
+            // ---------------- DRIVER CONTROLS (WASD) ----------------
+            let throttle = 0;
+            if (Game.keys['KeyW']) throttle += 1;
+            if (Game.keys['KeyS']) throttle -= 0.65;
+
+            let steer = 0;
+            if (Game.keys['KeyA']) steer += 1;
+            if (Game.keys['KeyD']) steer -= 1;
+
+            const speedMult = r.inRough ? 0.64 : (r.inStorm ? 0.86 : 1.0);
+            const targetSpeed = throttle * r.maxSpeed * speedMult;
+            const accel = throttle !== 0 ? 34 : 30;
+            if (r.speed < targetSpeed) r.speed = Math.min(targetSpeed, r.speed + accel * dt);
+            else r.speed = Math.max(targetSpeed, r.speed - accel * dt);
+
+            const turnRate = (r.inRough ? 1.7 : 2.15) * (Math.abs(r.speed) > 1.2 ? (r.speed >= 0 ? 1 : -1) : 0.75);
+            r.angle = normalizeAngle(r.angle + steer * turnRate * dt);
+
+            let vx = Math.sin(r.angle) * r.speed;
+            let vz = Math.cos(r.angle) * r.speed;
+
+            if (r.inStorm) {
+                vx += storm.windX;
+                vz += storm.windZ;
+            }
+
+            r.x = Math.max(-725, Math.min(735, r.x + vx * dt));
+            r.z = Math.max(-80,  Math.min(80,  r.z + vz * dt));
+
+            // Tire Regolith Dust Trail
+            if (Math.abs(r.speed) > 6) {
+                r.dustTimer += dt;
+                if (r.dustTimer > 0.08) {
+                    r.dustTimer = 0;
+                    const backX = r.x - Math.sin(r.angle) * 2.1;
+                    const backZ = r.z - Math.cos(r.angle) * 2.1;
+                    spawnTireDust(backX, getTerrainHeight(backX, backZ), backZ);
+                }
+            }
+
+            // Collisions with Martian Boulders
+            for (const rock of WorldObjs.rocks) {
+                const dx = r.x - rock.x;
+                const dz = r.z - rock.z;
+                const dist = Math.hypot(dx, dz);
+                const minDist = rock.r + 2.2;
+                if (dist < minDist && dist > 0.01) {
+                    const nx = dx / dist;
+                    const nz = dz / dist;
+                    r.x = rock.x + nx * minDist;
+                    r.z = rock.z + nz * minDist;
+                    if (Math.abs(r.speed) > 6) {
+                        r.speed *= -0.25;
+                        r.battery = Math.max(0, r.battery - 1.4);
+                        Game.camShake = 0.6;
+                        SoundFX.play('bump');
+                        spawn3DBurst(rock.x + nx * rock.r, getTerrainHeight(r.x, r.z) + 1.2, rock.z + nz * rock.r, 0xff9f5a, 7);
+                    }
+                }
+            }
+
+            // Impact Crater Rim Pushback
+            for (const c of CRATERS) {
+                const dx = r.x - c.x;
+                const dz = r.z - c.z;
+                const dist = Math.hypot(dx, dz);
+                const rim = c.r + 1.6;
+                if (dist < rim && dist > 0.01) {
+                    const nx = dx / dist;
+                    const nz = dz / dist;
+                    r.x = c.x + nx * rim;
+                    r.z = c.z + nz * rim;
+                    r.speed *= 0.25;
+                    Game.camShake = Math.max(Game.camShake, 0.35);
+                }
+            }
+
+            // ---------------- OPERATOR CONTROLS (J/L Solar, I Drill, K LIDAR) ----------------
+            if (Game.keys['KeyJ']) r.panelAngle = normalizeAngle(r.panelAngle - 2.1 * dt);
+            if (Game.keys['KeyL']) r.panelAngle = normalizeAngle(r.panelAngle + 2.1 * dt);
+            if (r.lidarCooldown > 0) r.lidarCooldown = Math.max(0, r.lidarCooldown - dt);
+
+            r.sunDelta = normalizeAngle(Game.sunAngle - r.panelAngle);
+            const angleDiff = Math.abs(r.sunDelta);
+            const alignment = Math.max(0, Math.cos(angleDiff));
+            r.isAligned = angleDiff < 0.45;
+
+            if (r.isAligned && !Game.wasAligned) {
+                SoundFX.play('solarLock');
+            }
+            Game.wasAligned = r.isAligned;
+
+            const moveDrain = (Math.abs(r.speed) / r.maxSpeed) * (r.inRough ? 3.5 : 2.1);
+            const baseDrain = 0.38;
+            let solarGain = 0;
+            if (r.isAligned) {
+                const sunPower = r.inStorm ? 1.8 : (r.inSolarSpot ? 14.5 : 5.2);
+                solarGain = sunPower * alignment;
+            }
+            r.chargeRate = solarGain - (moveDrain + baseDrain);
+            r.battery = Math.max(0, Math.min(100, r.battery + r.chargeRate * dt));
+
+            if (r.battery <= 0) {
+                endMission(false, 'Rover battery depleted! Operator must track the Sun [J/L] to keep solar wings charged.');
+                return;
+            }
+
+            // Crystal Core Extraction Detection
+            let nearest = null;
+            for (const s of WorldObjs.samples) {
+                if (!s.collected) {
+                    const d = Math.hypot(r.x - s.x, r.z - s.z);
+                    s.rangeMat.color.setHex(d < s.collectRange ? 0x34d399 : 0x00e5ff);
+                    if (d < s.collectRange) nearest = s;
+                }
+            }
+            r.activeSample = nearest;
+            if (r.activeSample) {
+                if (r.pickupHolding) {
+                    r.pickupGauge += r.pickupDir * dt * 1.05;
+                    if (r.pickupGauge >= 1) { r.pickupGauge = 1; r.pickupDir = -1; }
+                    if (r.pickupGauge <= 0) { r.pickupGauge = 0; r.pickupDir = 1; }
+                } else {
+                    r.pickupGauge = Math.max(0, r.pickupGauge - dt * 2.5);
+                    r.pickupDir = 1;
+                }
+            } else {
+                r.pickupHolding = false;
+                r.pickupGauge = 0;
+            }
+
+            // Checkpoints
+            for (const cp of WorldObjs.checkpoints) {
+                if (!cp.reached && Math.hypot(r.x - cp.x, r.z - cp.z) < cp.radius) {
+                    cp.reached = true;
+                    cp.ringMat.color.setHex(0x34d399);
+                    cp.pillarMat.color.setHex(0x34d399);
+                    SoundFX.play('checkpoint');
+                    spawn3DBurst(cp.x, getTerrainHeight(cp.x, cp.z) + 2.2, cp.z, 0x34d399, 18);
+                    showToast(`WAYPOINT ${cp.label} REACHED!`);
+                }
+            }
+
+            // Final Research Station Goal
+            if (Math.hypot(r.x - GOAL.x, r.z - GOAL.z) < GOAL.r) {
+                const collected = WorldObjs.samples.filter(s => s.collected).length;
+                if (collected === 3) {
+                    endMission(true, 'Outstanding co-op teamwork! All 3 Martian crystal cores were delivered to the Final Research Station.');
+                    return;
+                } else if (Game.toastTimer <= 0) {
+                    showToast(`COLLECT ALL 3 CRYSTAL SAMPLES FIRST! (${collected}/3)`);
+                }
+            }
+
+            // Auto-center chase camera yaw when driving
+            if (!Game.isDragging && Math.abs(r.speed) > 2) {
+                Game.camYawOffset *= Math.pow(0.18, dt);
+            }
+            Game.camShake = Math.max(0, Game.camShake - dt * 2.2);
+
+            syncRoverTransform(dt);
+            updateHUD();
+        }
+
+        function updateVisualEffects(dt) {
+            const t = performance.now() * 0.001;
+            const r = Game.rover;
+
+            // Sun Orb & Directional Shadow Light
+            const sunDist = 340;
+            const sunDirX = Math.cos(Game.sunAngle);
+            const sunDirZ = Math.sin(Game.sunAngle);
+            sunOrb.position.set(r.x + sunDirX * sunDist, 145, r.z + sunDirZ * sunDist);
+            sunLight.position.set(r.x + sunDirX * 85, 68, r.z + sunDirZ * 85);
+            sunLight.target.position.set(r.x, getTerrainHeight(r.x, r.z), r.z);
+
+            // Dynamic Dust Storm Fog Density
+            const storm = DUST_STORMS[0];
+            const distStorm = Math.hypot(r.x - storm.x, r.z - storm.z);
+            const stormFactor = Math.max(0, Math.min(1, 1 - (distStorm - (storm.r - 25)) / 40));
+            const lidarClear = WorldObjs.lidarRings.length > 0 ? 0.35 : 1.0;
+            const targetFog = 0.0046 + stormFactor * 0.032 * lidarClear;
+            scene.fog.density += (targetFog - scene.fog.density) * Math.min(1, dt * 3.5);
+            scene.fog.color.lerpColors(baseFogColor, stormFogColor, stormFactor);
+
+            // Crystal Samples float & rotate
+            for (const s of WorldObjs.samples) {
+                if (s.collected) continue;
+                s.crystalGroup.rotation.y = t * 1.25 + s.id;
+                s.crystalGroup.position.y = Math.sin(t * 2.6 + s.id) * 0.35;
+            }
+
+            // Swirling 3D Dust Storm Particles
+            if (WorldObjs.dustParticles) {
+                const pos = WorldObjs.dustParticles.geometry.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const px = pos.getX(i) - storm.x;
+                    const pz = pos.getZ(i) - storm.z;
+                    const ang = Math.atan2(pz, px) + dt * 0.42;
+                    const rad = Math.hypot(px, pz);
+                    pos.setX(i, storm.x + Math.cos(ang) * rad);
+                    pos.setZ(i, storm.z + Math.sin(ang) * rad);
+                }
+                pos.needsUpdate = true;
+            }
+
+            // Expanding 3D LIDAR Sonar Rings & Rock Wireframe Highlights
+            for (let i = WorldObjs.lidarRings.length - 1; i >= 0; i--) {
+                const w = WorldObjs.lidarRings[i];
+                w.radius += 48 * dt;
+                const scale = w.radius / 2.5;
+                w.mesh.scale.set(scale, scale, 1);
+                w.mesh.material.opacity = Math.max(0, 1 - w.radius / w.maxRadius);
+
+                for (const rock of WorldObjs.rocks) {
+                    const d = Math.hypot(rock.x - w.x, rock.z - w.z);
+                    if (Math.abs(d - w.radius) < 6.5) rock.glowTimer = 3.2;
+                }
+
+                if (w.radius >= w.maxRadius) {
+                    scene.remove(w.mesh);
+                    WorldObjs.lidarRings.splice(i, 1);
+                }
+            }
+
+            for (const rock of WorldObjs.rocks) {
+                if (rock.glowTimer > 0) {
+                    rock.glowTimer = Math.max(0, rock.glowTimer - dt);
+                    rock.wire.material.opacity = Math.min(0.9, rock.glowTimer * 0.45);
+                }
+            }
+
+            // Update Burst & Tire Dust Particles
+            for (let i = WorldObjs.burstParticles.length - 1; i >= 0; i--) {
+                const b = WorldObjs.burstParticles[i];
+                b.life -= dt;
+                b.vy -= 18 * dt;
+                b.mesh.position.x += b.vx * dt;
+                b.mesh.position.y += b.vy * dt;
+                b.mesh.position.z += b.vz * dt;
+                b.mesh.scale.setScalar(Math.max(0.01, b.life));
+                if (b.life <= 0) {
+                    scene.remove(b.mesh);
+                    WorldObjs.burstParticles.splice(i, 1);
+                }
+            }
+
+            for (let i = WorldObjs.tireDust.length - 1; i >= 0; i--) {
+                const d = WorldObjs.tireDust[i];
+                d.life -= dt;
+                d.mesh.position.y += 0.9 * dt;
+                d.mesh.scale.setScalar(1 + (0.65 - d.life) * 2.2);
+                d.mesh.material.opacity = Math.max(0, d.life * 0.55);
+                if (d.life <= 0) {
+                    scene.remove(d.mesh);
+                    WorldObjs.tireDust.splice(i, 1);
+                }
+            }
+
+            // 3D Follow Chase Camera
+            const roverY = getTerrainHeight(r.x, r.z);
+            if (Game.mode === 'PLAYING' || Game.mode === 'PAUSED' || Game.mode === 'ENDED') {
+                const dist = Game.camMode === 'CHASE' ? 16.2 : 28.5;
+                const yaw = r.angle + Game.camYawOffset;
+                const horiz = Math.cos(Game.camPitch) * dist;
+                const vert  = Math.sin(Game.camPitch) * dist + 2.7;
+
+                const desiredX = r.x - Math.sin(yaw) * horiz;
+                const desiredZ = r.z - Math.cos(yaw) * horiz;
+                const groundAtCam = getTerrainHeight(desiredX, desiredZ);
+                const desiredY = Math.max(groundAtCam + 2.5, roverY + vert);
+
+                const shakeX = (Math.random() - 0.5) * Game.camShake;
+                const shakeY = (Math.random() - 0.5) * Game.camShake;
+
+                camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6.8) + shakeX;
+                camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 6.8) + shakeY;
+                camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6.8);
+
+                const lookX = r.x + Math.sin(r.angle) * 7.2;
+                const lookZ = r.z + Math.cos(r.angle) * 7.2;
+                camera.lookAt(lookX, roverY + 2.15, lookZ);
+            } else {
+                Game.menuTime += dt;
+                const orbitA = Game.menuTime * 0.22;
+                camera.position.set(
+                    r.x + Math.cos(orbitA) * 18,
+                    roverY + 7.2 + Math.sin(Game.menuTime * 0.4) * 1.4,
+                    r.z + Math.sin(orbitA) * 18
+                );
+                camera.lookAt(r.x + 2, roverY + 2.1, r.z);
+            }
+        }
+
+        /* =========================================================
+           12. CRYSTAL-CLEAR HUD, OPERATOR CONSOLE & GUIDANCE UPDATES
+           ========================================================= */
+        function updateHUD() {
+            const r = Game.rover;
+            const bat = Math.round(r.battery);
+            const batBar = document.getElementById('hud-battery-bar');
+            const batVal = document.getElementById('hud-battery-val');
+            batBar.style.width = `${bat}%`;
+            batVal.textContent = `${bat}%`;
+
+            if (bat < 25) {
+                batBar.className = 'h-full bg-rose-500 rounded-sm transition-all duration-150';
+                batVal.className = 'font-orbitron font-bold text-sm sm:text-base text-rose-400 leading-tight';
+            } else if (bat < 50) {
+                batBar.className = 'h-full bg-amber-400 rounded-sm transition-all duration-150';
+                batVal.className = 'font-orbitron font-bold text-sm sm:text-base text-amber-300 leading-tight';
+            } else {
+                batBar.className = 'h-full bg-emerald-400 rounded-sm transition-all duration-150';
+                batVal.className = 'font-orbitron font-bold text-sm sm:text-base text-emerald-300 leading-tight';
+            }
+            document.getElementById('hud-charge-bolt').classList.toggle('hidden', r.chargeRate <= 0.15);
+
+            document.getElementById('hud-samples-val').textContent = `${WorldObjs.samples.filter(s => s.collected).length}/3`;
+
+            const mins = Math.floor(Game.timeRemaining / 60);
+            const secs = Math.floor(Game.timeRemaining % 60);
+            const timeEl = document.getElementById('hud-time-val');
+            timeEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            timeEl.className = `font-orbitron font-bold text-sm sm:text-base leading-tight ${Game.timeRemaining < 45 ? 'text-rose-400' : 'text-white'}`;
+
+            document.getElementById('hud-cp-val').textContent = `${WorldObjs.checkpoints.filter(c => c.reached).length}/4`;
+
+            // Next Target Distance Nav
+            const nextSample = WorldObjs.samples.find(s => !s.collected);
+            const navEl = document.getElementById('hud-nav-target');
+            if (nextSample) {
+                const dist = Math.round(Math.hypot(nextSample.x - r.x, nextSample.z - r.z));
+                navEl.textContent = `SAMPLE ${nextSample.label} • ${dist}m`;
+            } else {
+                const dist = Math.round(Math.hypot(GOAL.x - r.x, GOAL.z - r.z));
+                navEl.textContent = `RESEARCH BASE • ${dist}m`;
+            }
+
+            // ---------------- OPERATOR CONSOLE: SUN TRACKER BAR ----------------
+            // Map sunDelta (-PI..PI) onto 0%..100% slider where 50% is dead-center locked!
+            const clampedDelta = Math.max(-1.6, Math.min(1.6, r.sunDelta));
+            const pct = 50 + (clampedDelta / 1.6) * 44;
+            document.getElementById('solar-sun-marker').style.left = `${pct}%`;
+
+            const targetZoneEl = document.getElementById('solar-target-zone');
+            const hintLeft = document.getElementById('solar-hint-left');
+            const hintRight = document.getElementById('solar-hint-right');
+            const solarStatus = document.getElementById('hud-solar-status');
+
+            if (r.isAligned) {
+                targetZoneEl.className = 'absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-12 bg-emerald-500/35 border-x-2 border-emerald-400';
+                hintLeft.className = 'text-slate-500 flex items-center gap-1';
+                hintRight.className = 'text-slate-500 flex items-center gap-1';
+                if (r.inSolarSpot) {
+                    solarStatus.textContent = 'OUTPOST BOOST +++';
+                    solarStatus.className = 'font-orbitron font-bold text-[11px] text-amber-300';
+                } else {
+                    solarStatus.textContent = r.inStorm ? 'DUST DIM +' : 'SOLAR LOCKED +';
+                    solarStatus.className = 'font-orbitron font-bold text-[11px] text-emerald-300';
+                }
+            } else {
+                targetZoneEl.className = 'absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-12 bg-rose-500/20 border-x-2 border-rose-400';
+                if (r.sunDelta < 0) {
+                    // Sun is to the left -> Tell Operator clearly to press [J]!
+                    hintLeft.className = 'text-amber-300 font-bold flex items-center gap-1';
+                    hintRight.className = 'text-slate-500 flex items-center gap-1';
+                    solarStatus.textContent = 'HOLD [J] ↺ TO ALIGN';
+                } else {
+                    // Sun is to the right -> Tell Operator clearly to press [L]!
+                    hintLeft.className = 'text-slate-500 flex items-center gap-1';
+                    hintRight.className = 'text-amber-300 font-bold flex items-center gap-1';
+                    solarStatus.textContent = 'HOLD [L] ↻ TO ALIGN';
+                }
+                solarStatus.className = 'font-orbitron font-bold text-[11px] text-amber-300';
+            }
+
+            // Operator Drill & LIDAR Pills
+            const drillPill = document.getElementById('op-pill-drill');
+            const drillStat = document.getElementById('hud-drill-status');
+            if (r.activeSample && !r.activeSample.collected) {
+                drillPill.className = 'rounded-xl px-2.5 py-1.5 bg-cyan-500/20 border border-cyan-400 flex items-center gap-2';
+                drillStat.textContent = r.pickupHolding ? 'DRILLING!' : 'HOLD [I]!';
+                drillStat.className = 'text-emerald-300 font-bold';
+            } else {
+                drillPill.className = 'rounded-xl px-2.5 py-1.5 bg-slate-900/90 border border-slate-700 flex items-center gap-2';
+                drillStat.textContent = 'STANDBY';
+                drillStat.className = 'text-slate-400 font-bold';
+            }
+
+            const lidarPill = document.getElementById('op-pill-lidar');
+            const lidarStat = document.getElementById('hud-lidar-status');
+            if (r.lidarCooldown > 0) {
+                lidarPill.className = 'rounded-xl px-2.5 py-1.5 bg-slate-900/90 border border-slate-700 flex items-center gap-2';
+                lidarStat.textContent = `${r.lidarCooldown.toFixed(1)}s`;
+                lidarStat.className = 'text-slate-400 font-bold';
+            } else {
+                lidarPill.className = r.inStorm
+                    ? 'rounded-xl px-2.5 py-1.5 bg-amber-500/20 border border-amber-400 flex items-center gap-2'
+                    : 'rounded-xl px-2.5 py-1.5 bg-slate-900/90 border border-slate-700 flex items-center gap-2';
+                lidarStat.textContent = 'READY';
+                lidarStat.className = 'text-cyan-300 font-bold';
+            }
+
+            // ---------------- CONTEXTUAL CO-OP CALLOUT BANNER ----------------
+            const callout = document.getElementById('hud-action-callout');
+            if (r.activeSample && !r.activeSample.collected) {
+                callout.classList.remove('hidden');
+                callout.className = 'px-5 py-2 rounded-2xl bg-cyan-950/90 border-2 border-cyan-400 text-cyan-100 font-orbitron font-bold text-xs sm:text-sm tracking-wide shadow-[0_0_24px_rgba(0,229,255,0.4)] backdrop-blur-md text-center';
+                callout.textContent = `💎 AT ${r.activeSample.label} (${r.activeSample.name}) — OPERATOR: HOLD [I] TO DRILL & RELEASE IN GREEN!`;
+            } else if (r.inStorm && r.lidarCooldown <= 0) {
+                callout.classList.remove('hidden');
+                callout.className = 'animate-warning px-5 py-2 rounded-2xl bg-amber-950/90 border-2 border-amber-400 text-amber-200 font-orbitron font-bold text-xs sm:text-sm tracking-wide shadow-lg backdrop-blur-md text-center';
+                callout.textContent = '⚠ DUST STORM — OPERATOR: PRESS [K] FOR LIDAR TERRAIN SCAN!';
+            } else if (!r.isAligned && bat < 85) {
+                callout.classList.remove('hidden');
+                const keyDir = r.sunDelta < 0 ? 'HOLD [J] ↺' : 'HOLD [L] ↻';
+                callout.className = 'px-5 py-2 rounded-2xl bg-slate-950/90 border-2 border-amber-400/80 text-amber-200 font-orbitron font-bold text-xs sm:text-sm tracking-wide shadow-lg backdrop-blur-md text-center';
+                callout.textContent = `☀ SOLAR DRIFTED — OPERATOR: ${keyDir} TO LOCK ONTO SUN!`;
+            } else {
+                callout.classList.add('hidden');
+            }
+
+            // ---------------- DELICATE SAMPLE EXTRACTION GAUGE ----------------
+            const pickWidget = document.getElementById('pickup-widget');
+            if (r.activeSample && !r.activeSample.collected) {
+                pickWidget.classList.remove('hidden');
+                const s = r.activeSample;
+                document.getElementById('pickup-sweet').style.left = `${s.sweetStart * 100}%`;
+                document.getElementById('pickup-sweet').style.width = `${(s.sweetEnd - s.sweetStart) * 100}%`;
+                document.getElementById('pickup-needle').style.left = `${r.pickupGauge * 100}%`;
+                const inGreen = r.pickupGauge >= s.sweetStart && r.pickupGauge <= s.sweetEnd;
+                document.getElementById('pickup-label').textContent = r.pickupHolding
+                    ? (inGreen ? '✓ IN GREEN LOCK ZONE — RELEASE [I] NOW!' : `DRILLING ${s.label}... WAIT FOR GREEN ZONE`)
+                    : `READY AT ${s.label} — HOLD [I] TO START DRILL`;
+                document.getElementById('pickup-label').className = `font-orbitron font-extrabold text-xs sm:text-sm tracking-wider ${inGreen && r.pickupHolding ? 'text-emerald-400' : 'text-amber-300'}`;
+            } else {
+                pickWidget.classList.add('hidden');
+            }
+
+            // Sector Name on Expedition Map
+            const zoneEl = document.getElementById('hud-zone-label');
+            if (r.inStorm) zoneEl.textContent = 'HELLAS DUST STORM';
+            else if (r.inSolarSpot) zoneEl.textContent = 'SOLAR OUTPOST';
+            else if (r.x < -400) zoneEl.textContent = 'ARES PLAINS';
+            else if (r.x < -120) zoneEl.textContent = 'BOULDER PASS';
+            else if (r.x < 400) zoneEl.textContent = 'STORM BASIN';
+            else if (r.x < 660) zoneEl.textContent = 'OLYMPUS RIDGE';
+            else zoneEl.textContent = 'RESEARCH STATION';
+
+            drawMinimap();
+        }
+
+        function drawMinimap() {
+            const c = miniCtx;
+            const w = miniCanvas.width;
+            const h = miniCanvas.height;
+            const mapX = (x) => ((x + 730) / 1470) * w;
+            const mapZ = (z) => ((z + 90) / 180) * h;
+
+            c.clearRect(0, 0, w, h);
+
+            // Storm circle
+            const storm = DUST_STORMS[0];
+            c.beginPath();
+            c.arc(mapX(storm.x), mapZ(storm.z), (storm.r / 1470) * w, 0, Math.PI * 2);
+            c.fillStyle = 'rgba(255, 120, 45, 0.28)';
+            c.fill();
+
+            // Route
+            c.beginPath();
+            ROUTE_PTS.forEach((p, idx) => {
+                if (idx === 0) c.moveTo(mapX(p.x), mapZ(p.z));
+                else c.lineTo(mapX(p.x), mapZ(p.z));
+            });
+            c.strokeStyle = 'rgba(0, 229, 255, 0.55)';
+            c.lineWidth = 2;
+            c.stroke();
+
+            // Checkpoints
+            WorldObjs.checkpoints.forEach(cp => {
+                c.beginPath();
+                c.arc(mapX(cp.x), mapZ(cp.z), 2.8, 0, Math.PI * 2);
+                c.fillStyle = cp.reached ? '#34d399' : '#94a3b8';
+                c.fill();
+            });
+
+            // Samples
+            WorldObjs.samples.forEach(s => {
+                if (s.collected) return;
+                c.beginPath();
+                c.arc(mapX(s.x), mapZ(s.z), 3.8, 0, Math.PI * 2);
+                c.fillStyle = '#00e5ff';
+                c.fill();
+            });
+
+            // Research Station Goal
+            c.beginPath();
+            c.arc(mapX(GOAL.x), mapZ(GOAL.z), 4.8, 0, Math.PI * 2);
+            c.fillStyle = '#34d399';
+            c.fill();
+
+            // Rover live position
+            c.beginPath();
+            c.arc(mapX(Game.rover.x), mapZ(Game.rover.z), 4.2, 0, Math.PI * 2);
+            c.fillStyle = '#ffffff';
+            c.fill();
+            c.strokeStyle = '#ff6b2b';
+            c.lineWidth = 1.5;
+            c.stroke();
+        }
+
+        /* =========================================================
+           13. MAIN ANIMATION LOOP (Starts on window.onload)
+           ========================================================= */
+        let lastTime = 0;
+        function animate(timestamp) {
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+            lastTime = timestamp;
+
+            if (Game.mode === 'PLAYING') {
+                updateGame(dt);
+            }
+            updateVisualEffects(dt);
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        window.onload = () => {
+            requestAnimationFrame(animate);
+        };
+    })();
+    </script>
+</body>
+</html>

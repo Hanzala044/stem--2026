@@ -12,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CodeEntryScreen } from '../components/player/CodeEntryScreen';
+import { buildStageStandings, RaceResultFrame, StageContinue, StageResult, VaultOneKey, VAULT_ONE_GAMES } from '../components/player/VaultOneKey';
 import { WaitingLobby } from '../components/player/WaitingLobby';
 import { BreakdownOverlay } from '../components/player/BreakdownOverlay';
 import { GlitchCardModal } from '../components/player/GlitchCardModal';
@@ -54,6 +55,59 @@ const VAULT_META: Record<number, { label: string; color: string }> = {
   3: { label: 'VAULT 3 · HARD', color: 'text-rose-400' },
 };
 
+const GAME_NAMES: Record<string, string> = {
+  robo_ignite: 'Robo-Ignite Power-Up',
+  gravity_rush: 'Gravity Rush',
+  vault_1_key: 'Vault 1 opened',
+  number_sequence: 'Telemetry Sequence',
+  binary_injector: 'Binary Fuel Injector',
+  logic_gate: 'Logic Gate Circuit',
+  symbol_matrix: 'Symbol Matrix',
+  network_route: 'Network Route',
+  network_route_pro: 'Pro Network Route',
+  pit_crew_bot: 'Pit Crew Bot',
+  laser_maze: 'Laser Chicane Maze',
+};
+
+interface RaceStageResult {
+  questionId: string;
+  completedGame: string;
+  vault: number;
+  pointsDelta: number;
+  totalScore: number;
+  rank: number;
+  fragments?: (string | null | undefined)[];
+  earnedIndex?: number;
+  firstUnlock: boolean;
+  streakCard: boolean;
+}
+
+function getKeyFragments(puzzles: PlayerPuzzle[]) {
+  return Array.from({ length: VAULT_ONE_GAMES }, (_, stage) =>
+    puzzles.find((puzzle) => puzzle.vault === 1 && puzzle.stage === stage)?.key_fragment
+  );
+}
+
+function isRetiredGameTwo(puzzle: PlayerPuzzle | null) {
+  return puzzle?.vault === 1 && puzzle.stage === 1 && puzzle.puzzle_type !== 'gravity_rush';
+}
+
+function getResultProgress(result: RaceStageResult, puzzles: PlayerPuzzle[], finished: boolean) {
+  const nextPuzzle = puzzles.find((puzzle) => puzzle.status === 'OPEN') ?? null;
+  const syncedFragments = getKeyFragments(puzzles);
+  const fragments = result.fragments?.map((fragment, index) => syncedFragments[index] ?? fragment);
+  const fragmentPending = result.earnedIndex !== undefined && !fragments?.[result.earnedIndex];
+  const retiredStage = isRetiredGameTwo(nextPuzzle) || (
+    result.earnedIndex === 0 && nextPuzzle?.vault === 1 &&
+    puzzles.find((puzzle) => puzzle.vault === 1 && puzzle.stage === 1)?.puzzle_type !== 'gravity_rush'
+  );
+  const ready = finished || (
+    !fragmentPending && !retiredStage && nextPuzzle !== null && nextPuzzle.question_id !== result.questionId
+  );
+
+  return { nextPuzzle, fragments, fragmentPending, retiredStage, ready };
+}
+
 export const PlayerPage: React.FC = () => {
   const [sessionToken, setSessionToken] = useState<string | null>(() => {
     try {
@@ -85,29 +139,25 @@ export const PlayerPage: React.FC = () => {
   const [glitchModalOpen, setGlitchModalOpen] = useState(false);
   const [glitchBusy, setGlitchBusy] = useState(false);
   const [glitchError, setGlitchError] = useState<string | null>(null);
-  const [muted, setMuted] = useState(false);
-  const [stageTransition, setStageTransition] = useState<{
-    completedGame: string;
-    pointsDelta: number;
-    totalScore: number;
-    rank: number;
-    totalTeams: number;
-    feedback: string;
-    nextGameLabel: string;
-    vaultCompleted: boolean;
-    firstUnlock: boolean;
-    streakCard: boolean;
-  } | null>(null);
+  const [muted, setMuted] = useState(() => soundEngine.isMuted());
+  const [stageTransition, setStageTransition] = useState<RaceStageResult | null>(null);
+  const [continuing, setContinuing] = useState(false);
+  const [continueError, setContinueError] = useState(false);
+  const submitInFlight = useRef(false);
+  const submissionRetry = useRef<{ payload: string; id: string } | null>(null);
+  const hydrationRequest = useRef(0);
   const prevGlitchCardsRef = useRef<number>(0);
 
   const hydrateState = useCallback(async (token: string, silent = false) => {
-    if (!supabase) return;
+    if (!supabase) return null;
+    const request = ++hydrationRequest.current;
     if (!silent) setLoading(true);
     try {
       const { data, error: rpcError } = await supabase.rpc('rpc_get_player_state', {
         p_session_token: token,
       });
       if (rpcError) throw rpcError;
+      if (request !== hydrationRequest.current) return null;
       const res = data as PlayerStateResponse;
       if (!res?.ok || !res.team || !res.batch) {
         if (res?.session_invalid) {
@@ -117,7 +167,7 @@ export const PlayerPage: React.FC = () => {
           setBatch(null);
         }
         if (!silent) setError(res?.error ?? 'Could not restore seat session.');
-        return;
+        return null;
       }
 
       setBatch(res.batch);
@@ -134,10 +184,12 @@ export const PlayerPage: React.FC = () => {
         setGlitchModalOpen(true);
       }
       prevGlitchCardsRef.current = res.team.pending_glitch_cards;
+      return res;
     } catch (err) {
       if (!silent) {
         setError(err instanceof Error ? err.message : 'Unable to sync with game server.');
       }
+      return null;
     } finally {
       if (!silent) setLoading(false);
     }
@@ -235,30 +287,44 @@ export const PlayerPage: React.FC = () => {
     setTeam(null);
     setBatch(null);
     setPuzzles([]);
+    setStageTransition(null);
+    submissionRetry.current = null;
+    hydrationRequest.current++;
     setError(null);
   };
 
   const activePuzzle = useMemo(() => {
-    return puzzles.find((p) => p.status === 'OPEN') ?? puzzles[0] ?? null;
+    return puzzles.find((p) => p.status === 'OPEN') ?? null;
   }, [puzzles]);
+
+  const keyFragments = getKeyFragments(puzzles);
+  const raceExpired = batch?.status === 'RUNNING' && Boolean(batch.ends_at) && clock.remainingMs === 0;
 
   const handleSubmitAnswer = async (
     answer: Record<string, unknown>
   ): Promise<SubmitAnswerResponse | null> => {
-    if (!supabase || !sessionToken || !activePuzzle) return null;
+    if (!supabase || !sessionToken || !activePuzzle || submitInFlight.current) return null;
+    if (raceExpired) return { ok: false, error: 'Race time expired' };
+    if (isRetiredGameTwo(activePuzzle)) return { ok: false, error: 'Gravity Rush is awaiting activation' };
+    submitInFlight.current = true;
     soundEngine.unlock();
     setSubmitting(true);
     setResultBanner(null);
 
     try {
-      const actionId =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      const payload = JSON.stringify([sessionToken, activePuzzle.question_id, answer]);
+      if (submissionRetry.current?.payload !== payload) {
+        const id = typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+          : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
+              (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16)
+            );
+        submissionRetry.current = { payload, id };
+      }
 
       const { data, error: rpcError } = await supabase.rpc('rpc_submit_answer', {
         p_session_token: sessionToken,
-        p_action_id: actionId,
+        p_action_id: submissionRetry.current.id,
         p_question_id: activePuzzle.question_id,
         p_answer: answer,
       });
@@ -268,6 +334,8 @@ export const PlayerPage: React.FC = () => {
         return null;
       }
 
+      submissionRetry.current = null;
+      ++hydrationRequest.current;
       const res = data as SubmitAnswerResponse;
       if (res.server_now) setServerNow(res.server_now);
       if (res.team) setTeam(res.team);
@@ -277,35 +345,19 @@ export const PlayerPage: React.FC = () => {
         return res;
       }
 
+      const miniGameFinishCue = activePuzzle.puzzle_type === 'robo_ignite' ? 'robot-finish'
+        : activePuzzle.puzzle_type === 'gravity_rush' ? 'lander-finish' : null;
+
       if (res.is_correct) {
         if (res.finish_bonus && res.finish_bonus > 0) {
           soundEngine.playFinishFireworks();
         } else if (res.vault_completed) {
           soundEngine.playVaultUnlock();
+        } else if (miniGameFinishCue) {
+          soundEngine.playGameCue(miniGameFinishCue);
         } else {
           soundEngine.playCorrect();
         }
-        const completedLabelMap: Record<string, string> = {
-          robo_ignite: 'ROBO-IGNITE: POWER-UP',
-          gravity_rush: 'GRAVITY RUSH: PLANETARY LANDER',
-          number_sequence: 'TELEMETRY SEQUENCE',
-          binary_injector: 'BINARY FUEL INJECTOR',
-          logic_gate: 'LOGIC GATE CIRCUIT',
-          symbol_matrix: 'SYMBOL MATRIX',
-          network_route: 'NETWORK ROUTE',
-          network_route_pro: 'PRO NETWORK ROUTE',
-          pit_crew_bot: 'PIT CREW BOT',
-          laser_maze: 'LASER CHICANE MAZE',
-        };
-        const currentIdx = puzzles.findIndex((p) => p.question_id === activePuzzle.question_id);
-        const nextPuzzle =
-          puzzles.find((p, idx) => idx > currentIdx && p.status === 'OPEN') ?? null;
-        const nextGameLabel = nextPuzzle
-          ? completedLabelMap[nextPuzzle.puzzle_type] ?? nextPuzzle.puzzle_type.toUpperCase()
-          : res.vault_completed
-            ? 'NEXT VAULT CHALLENGE'
-            : 'NEXT STAGE';
-
         const updatedScore = res.team?.score ?? (team?.score ?? 0) + (res.points_delta ?? 0);
         const allStandings = [
           ...rivals.filter((r) => r.id !== team?.id).map((r) => ({ id: r.id, score: r.score })),
@@ -327,7 +379,7 @@ export const PlayerPage: React.FC = () => {
               seatNo: team.seat_no,
               score: updatedScore,
               pointsDelta: res.points_delta ?? 0,
-              gameName: completedLabelMap[activePuzzle.puzzle_type] ?? 'STAGE',
+              gameName: GAME_NAMES[activePuzzle.puzzle_type] ?? 'STAGE',
               rank: computedRank,
             });
             bc.close();
@@ -337,16 +389,19 @@ export const PlayerPage: React.FC = () => {
         }
 
         if (!(res.finish_bonus && res.finish_bonus > 0)) {
+          const earnedIndex = activePuzzle.vault === 1 && activePuzzle.stage < VAULT_ONE_GAMES
+            ? activePuzzle.stage : undefined;
           setStageTransition({
-            completedGame:
-              completedLabelMap[activePuzzle.puzzle_type] ?? 'STAGE COMPLETE',
+            questionId: activePuzzle.question_id,
+            completedGame: GAME_NAMES[activePuzzle.puzzle_type] ?? 'Stage cleared',
+            vault: activePuzzle.vault,
             pointsDelta: res.points_delta ?? 0,
             totalScore: updatedScore,
             rank: computedRank,
-            totalTeams: allStandings.length,
-            feedback: res.feedback ?? 'Stage Cleared!',
-            nextGameLabel,
-            vaultCompleted: Boolean(res.vault_completed),
+            fragments: earnedIndex === undefined ? undefined : keyFragments.map(
+              (fragment, index) => index === earnedIndex ? res.key_fragment ?? fragment : fragment
+            ),
+            earnedIndex,
             firstUnlock: Boolean(res.first_unlock),
             streakCard: Boolean(res.streak_card),
           });
@@ -359,7 +414,7 @@ export const PlayerPage: React.FC = () => {
           }${res.streak_card ? ' — 4× STREAK ? ITEM BOX!' : ''}`,
         });
       } else if (res.breakdown) {
-        soundEngine.playBreakdown();
+        if (!miniGameFinishCue) soundEngine.playBreakdown();
         setResultBanner({ type: 'err', text: res.feedback ?? '10s Engine Breakdown!' });
       } else {
         // Valid sub-optimal routing partial credit
@@ -380,8 +435,27 @@ export const PlayerPage: React.FC = () => {
       });
       return null;
     } finally {
+      submitInFlight.current = false;
       setSubmitting(false);
     }
+  };
+
+  const continueRace = async () => {
+    if (!sessionToken || !stageTransition || continuing) return;
+    const finishedBeforeSync = raceExpired || team?.status === 'FINISHED' || batch?.status === 'FINISHED';
+    const wasReady = getResultProgress(stageTransition, puzzles, finishedBeforeSync).ready;
+    setContinuing(true);
+    setContinueError(false);
+    const state = await hydrateState(sessionToken, true);
+    const finished = raceExpired || state?.team?.status === 'FINISHED' || state?.batch?.status === 'FINISHED';
+    if (!state || !getResultProgress(stageTransition, state.puzzles ?? [], finished).ready) {
+      setContinueError(true);
+    } else if (wasReady) {
+      soundEngine.playGameCue('control');
+      setStageTransition(null);
+      setResultBanner(null);
+    }
+    setContinuing(false);
   };
 
   const handleDeployGlitch = async (power: GlitchPower, targetTeamId: string | null) => {
@@ -446,8 +520,8 @@ export const PlayerPage: React.FC = () => {
   }
 
   // Checkered Flag / Finished Lock Screen
-  const isFinished = batch.status === 'FINISHED' || team.status === 'FINISHED' || team.current_vault > 3;
-  if (isFinished) {
+  const isFinished = raceExpired || batch.status === 'FINISHED' || team.status === 'FINISHED' || team.current_vault > 3;
+  if (isFinished && !stageTransition) {
     return (
       <main className="min-h-screen w-full gp-sky-backdrop flex flex-col">
         <div className="checkered-flag h-4 w-full shrink-0" aria-hidden="true" />
@@ -458,7 +532,7 @@ export const PlayerPage: React.FC = () => {
               className="mt-4 font-display text-6xl font-black italic text-slate-900"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              CHECKERED FLAG!
+              {raceExpired ? 'Race time expired' : 'CHECKERED FLAG!'}
             </h1>
             <p className="mt-2 text-sm font-semibold text-slate-600">
               {formatSeatCode(team.seat_no)} · {team.team_name} — Watch the Projector for the Official Podium Reveal!
@@ -492,6 +566,67 @@ export const PlayerPage: React.FC = () => {
         </div>
         <div className="checkered-flag h-4 w-full shrink-0" aria-hidden="true" />
       </main>
+    );
+  }
+
+  if (stageTransition) {
+    const progress = getResultProgress(stageTransition, puzzles, isFinished);
+    const next = progress.nextPuzzle;
+    const syncing = continuing || submitting;
+    const continueLabel = syncing ? 'Syncing race progress…'
+      : isFinished ? 'View final score'
+      : !progress.ready ? 'Retry progress sync'
+      : next?.puzzle_type === 'vault_1_key' ? 'Assemble the Vault 1 key'
+      : next && next.vault > stageTransition.vault ? `Continue to Vault ${next.vault}`
+      : next ? `Continue to ${GAME_NAMES[next.puzzle_type] ?? next.puzzle_type.replaceAll('_', ' ')}`
+      : 'Continue';
+
+    const stageStandings = buildStageStandings(team, rivals, stageTransition.totalScore);
+
+    return (
+      <StageResult
+        title={stageTransition.completedGame}
+        earned={stageTransition.pointsDelta}
+        total={stageTransition.totalScore}
+        rank={stageTransition.rank}
+        fragments={progress.fragments}
+        earnedIndex={stageTransition.earnedIndex}
+        fragmentPending={progress.fragmentPending}
+        seatNo={team.seat_no}
+        teamName={team.team_name}
+        liveryIndex={team.livery_index}
+        nitroActive={team.nitro_active}
+        shielded={team.current_vault < team.shield_until_vault}
+        standings={stageStandings}
+      >
+        {stageTransition.firstUnlock && <p className="race-result-notice">First to open the vault. Glitch card and shield awarded.</p>}
+        {stageTransition.streakCard && <p className="race-result-notice">Hot streak. Glitch card awarded.</p>}
+        {!syncing && !isFinished && progress.retiredStage && (
+          <p className="race-result-notice" role="status">Gravity Rush is Game 2. The race server still has the previous game assigned to this seat.</p>
+        )}
+        {continueError && <p role="alert" className="race-result-notice">The server hasn’t confirmed the next game or key progress. Try syncing again.</p>}
+        <StageContinue disabled={syncing} onClick={() => void continueRace()}>{continueLabel}</StageContinue>
+      </StageResult>
+    );
+  }
+
+  if (isRetiredGameTwo(activePuzzle)) {
+    return (
+      <RaceResultFrame title="Gravity Rush" label="Vault 1 · Game 2" seatNo={team.seat_no} teamName={team.team_name}>
+        <VaultOneKey fragments={keyFragments} />
+        <div className="race-result-actions">
+          <p className="race-result-notice" role="status">The race server still has the previous game assigned to this seat. Your race score is saved.</p>
+          {continueError && <p className="race-result-notice" role="alert">Gravity Rush is still awaiting activation.</p>}
+          <StageContinue disabled={continuing} onClick={async () => {
+            if (!sessionToken) return;
+            setContinueError(false);
+            setContinuing(true);
+            const state = await hydrateState(sessionToken, true);
+            setContinueError(!state || isRetiredGameTwo(state.puzzles?.find((puzzle) => puzzle.status === 'OPEN') ?? null));
+            setContinuing(false);
+          }}>{continuing ? 'Syncing race progress…' : 'Retry progress sync'}</StageContinue>
+        </div>
+      </RaceResultFrame>
     );
   }
 
@@ -542,7 +677,7 @@ export const PlayerPage: React.FC = () => {
 
       {/* Screen D — Glitch Card Picker Modal */}
       <GlitchCardModal
-        open={glitchModalOpen && team.pending_glitch_cards > 0}
+        open={glitchModalOpen && team.pending_glitch_cards > 0 && activePuzzle?.puzzle_type !== 'vault_1_key'}
         rivals={rivals}
         busy={glitchBusy}
         error={glitchError}
@@ -550,112 +685,9 @@ export const PlayerPage: React.FC = () => {
         onDeploy={handleDeployGlitch}
       />
 
-      {/* STAGE COMPLETE — SCORE, TRACK POSITION & CONTINUE GATE */}
-      {stageTransition && (
-        <div className="fixed inset-0 z-50 gp-sky-backdrop flex flex-col">
-          <div className="f1-kerb-stripe h-3 w-full shrink-0" aria-hidden="true" />
-          <div className="flex-1 flex items-center justify-center p-4 sm:p-6">
-            <div className="max-w-xl w-full rounded-3xl border-2 border-slate-900/20 bg-white p-6 sm:p-8 shadow-2xl text-center">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-400 text-emerald-800 text-xs font-extrabold uppercase tracking-wider">
-                🏁 {stageTransition.completedGame} COMPLETE
-              </div>
-
-              <h2
-                className="mt-3 font-display text-4xl sm:text-5xl font-black italic text-slate-900 tracking-tight"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                P{stageTransition.rank} ON THE TRACK!
-              </h2>
-              <p className="mt-1 text-sm text-slate-600 font-medium">
-                {stageTransition.feedback}
-              </p>
-
-              {/* Score & Track Position Telemetry Cards */}
-              <div className="mt-6 grid grid-cols-3 gap-3">
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
-                  <div className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
-                    POINTS EARNED
-                  </div>
-                  <div className="mt-1 font-mono text-2xl sm:text-3xl font-black text-emerald-700">
-                    +{stageTransition.pointsDelta}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                  <div className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                    TOTAL SCORE
-                  </div>
-                  <div className="mt-1 font-mono text-2xl sm:text-3xl font-black text-slate-900">
-                    {stageTransition.totalScore}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
-                  <div className="text-[10px] font-bold tracking-wider text-rose-700 uppercase">
-                    TRACK POSITION
-                  </div>
-                  <div className="mt-1 font-mono text-2xl sm:text-3xl font-black text-rose-600">
-                    #{stageTransition.rank}
-                    <span className="text-sm text-slate-500">/{stageTransition.totalTeams}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Live Track Progress Visualization */}
-              <div className="mt-5 rounded-2xl bg-slate-950 p-4 text-left border border-slate-800">
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-2">
-                  <span>START GRID</span>
-                  <span className="text-emerald-400 font-bold">
-                    {formatSeatCode(team.seat_no)} · {team.team_name} (P{stageTransition.rank})
-                  </span>
-                  <span>CASTLE FINISH</span>
-                </div>
-                <div className="relative h-4 w-full rounded-full bg-slate-800 overflow-hidden border border-slate-700">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-700"
-                    style={{
-                      width: `${Math.min(100, Math.max(8, (stageTransition.totalScore / 1000) * 100))}%`,
-                    }}
-                  />
-                </div>
-                <div className="mt-2.5 flex items-center justify-center">
-                  <F1CarSvg liveryIndex={team.livery_index} width={150} />
-                </div>
-              </div>
-
-              {(stageTransition.firstUnlock || stageTransition.streakCard) && (
-                <div className="mt-4 rounded-xl bg-amber-50 border border-amber-300 px-4 py-2 text-xs font-extrabold text-amber-900">
-                  {stageTransition.firstUnlock && '🔓 FIRST UNLOCK BONUS: +Glitch Card +Vault Shield! '}
-                  {stageTransition.streakCard && '⭐ 4× HOT STREAK: ? Item Box Earned!'}
-                </div>
-              )}
-
-              <div className="mt-6">
-                <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-slate-500 mb-2">
-                  UP NEXT: <span className="text-rose-600">{stageTransition.nextGameLabel}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playSeatJoined();
-                    setStageTransition(null);
-                    setResultBanner(null);
-                    if (sessionToken) void hydrateState(sessionToken, true);
-                  }}
-                  className="w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white font-display text-2xl font-black italic tracking-wide shadow-[0_5px_0_#9f1239] active:translate-y-0.5 transition cursor-pointer"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  CONTINUE TO NEXT GAME ▶
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="f1-kerb-stripe h-3 w-full shrink-0" aria-hidden="true" />
-        </div>
-      )}
-
       {/* Floating Telemetry Banner for Full-Screen Mini-Games */}
       {(activePuzzle?.puzzle_type === 'robo_ignite' ||
         activePuzzle?.puzzle_type === 'gravity_rush') &&
-        !stageTransition &&
         resultBanner && (
           <div
             className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border-2 px-4 py-2.5 text-sm font-bold shadow-2xl ${
@@ -678,13 +710,27 @@ export const PlayerPage: React.FC = () => {
         )}
 
       {/* FULL-SCREEN MINI-GAME VIEWPORTS (ROBO-IGNITE & GRAVITY RUSH) */}
-      {activePuzzle?.puzzle_type === 'robo_ignite' ? (
+      {activePuzzle?.puzzle_type === 'vault_1_key' ? (
+        <main className="grid min-h-dvh place-items-center bg-[#101319] p-4 text-white">
+          <section className="w-full max-w-lg space-y-5 rounded-2xl border border-white/15 bg-[#1a1e26] p-6 sm:p-8">
+            <h1 className="text-3xl font-semibold">Open Vault 1</h1>
+            <p className="text-sm text-slate-300">Use the fragments you collected across the five games.</p>
+            <VaultOneKey fragments={keyFragments} />
+            {resultBanner?.type === 'err' && <p role="alert" className="text-sm text-rose-200">{resultBanner.text}</p>}
+            <StageContinue disabled={submitting || keyFragments.some((fragment) => !fragment)}
+              onClick={() => void handleSubmitAnswer({ key: keyFragments.join('') })}>
+              {submitting ? 'Opening Vault 1…' : 'Open Vault 1'}
+            </StageContinue>
+          </section>
+        </main>
+      ) : activePuzzle?.puzzle_type === 'robo_ignite' ? (
         <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
           {isGlitched && (
             <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />
           )}
-          <StageRoboIgnite
+          <StageRoboIgnite key={activePuzzle.question_id}
             puzzle={activePuzzle}
+            vaultFragmentCount={keyFragments.filter(Boolean).length}
             team={team}
             rivals={rivals}
             clockFormatted={clock.formatted}
@@ -703,8 +749,9 @@ export const PlayerPage: React.FC = () => {
           {isGlitched && (
             <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />
           )}
-          <StageGravityRush
+          <StageGravityRush key={activePuzzle.question_id}
             puzzle={activePuzzle}
+            vaultFragmentCount={keyFragments.filter(Boolean).length}
             team={team}
             rivals={rivals}
             clockFormatted={clock.formatted}
@@ -848,14 +895,14 @@ export const PlayerPage: React.FC = () => {
                   }`}
                 >
                   {p.status === 'SOLVED' && <CheckCircle2 className="h-3.5 w-3.5" />}
-                  <span>Stage {idx + 1}</span>
+                  <span>{p.puzzle_type === 'vault_1_key' ? 'Vault key' : `Game ${idx + 1}`}</span>
                 </span>
               );
             })}
           </div>
           {activePuzzle && (
             <span className="font-mono text-xs text-slate-500">
-              Attempt {activePuzzle.attempts + 1} of {activePuzzle.max_attempts}
+              {activePuzzle.vault === 1 ? `Attempt ${activePuzzle.attempts + 1}` : `Attempt ${activePuzzle.attempts + 1} of ${activePuzzle.max_attempts}`}
             </span>
           )}
         </div>

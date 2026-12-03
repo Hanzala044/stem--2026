@@ -1,0 +1,567 @@
+.robo-cockpit {
+  background: #e8e9e6;
+  font-variant-numeric: tabular-nums;
+}
+
+.robo-kerb {
+  background: repeating-linear-gradient(128deg, #d12648 0 24px, #f5f3ef 24px 48px);
+}
+
+.robo-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 12px clamp(16px, 3vw, 40px);
+  color: #f7f7f3;
+  background: #14181f;
+}
+
+.robo-header > :last-child {
+  justify-self: end;
+}
+
+.robo-title {
+  text-align: center;
+}
+
+.robo-title > span {
+  color: #c4cbd5;
+  font-size: .75rem;
+}
+
+.robo-title h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(1.15rem, 2.2vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+.robo-title h1 strong {
+  color: #ff849b;
+  font-weight: inherit;
+}
+
+.robo-workspace {
+  display: grid;
+  grid-template-columns: minmax(235px, 1fr) minmax(0, 2fr) minmax(184px, .72fr);
+  flex: 1;
+  gap: 16px;
+  width: min(100%, 1640px);
+  margin-inline: auto;
+  padding: 20px;
+  align-items: start;
+}
+
+.robo-workspace--arena {
+  grid-template-columns: minmax(312px, 1.12fr) minmax(0, 1.8fr) minmax(184px, .72fr);
+}
+
+.robo-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #cfd3d5;
+  border-radius: 14px;
+  background: #fcfcfa;
+}
+
+.robo-section-title {
+  color: #191f27;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.robo-sidebar {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.robo-standings {
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.robo-tray-count {
+  color: #4c5357;
+  font: 500 .75rem var(--font-mono), monospace;
+}
+
+.robo-tray {
+  padding: 12px;
+  border: 1px solid #313638;
+  border-radius: 10px;
+  background: #2c3032;
+  box-shadow: inset 0 1px #45494a;
+  color: #f0f1ed;
+}
+
+.robo-tray-instruction {
+  margin: 0 0 8px;
+  min-height: 16px;
+  color: #c4cac8;
+  font-size: .75rem;
+  line-height: 16px;
+}
+
+.robo-part-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.robo-part {
+  display: grid;
+  min-width: 0;
+  min-height: 88px;
+  grid-template-rows: 52px auto;
+  justify-items: center;
+  align-items: center;
+  align-content: center;
+  gap: 4px;
+  border: 1px solid #484e50;
+  border-radius: 7px;
+  padding: 8px 4px;
+  color: inherit;
+  background: #212426;
+  box-shadow: inset 0 2px 4px #151719, 0 1px #353a3b;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.robo-part:not(:disabled):hover {
+  background: #303638;
+  border-color: #747c7e;
+}
+
+.robo-part[aria-pressed="true"],
+.robo-part[aria-pressed="true"]:hover {
+  border-color: #f08aa0;
+  background: #373033;
+}
+
+.robo-part:active:not(:disabled) {
+  cursor: grabbing;
+}
+
+.robo-part:disabled {
+  color: #b1b7b5;
+  cursor: default;
+}
+
+.robo-part-art {
+  display: grid;
+  place-items: center;
+  width: min(100%, 76px);
+  height: 100%;
+  pointer-events: none;
+}
+
+.robo-part-art svg {
+  max-width: 100%;
+  max-height: 100%;
+  filter: drop-shadow(0 3px 2px #111315);
+}
+
+.robo-part-fitted {
+  color: #94c5ad;
+}
+
+.robo-part-fitted svg {
+  filter: none;
+  box-sizing: content-box;
+  padding: 4px;
+  border: 1px solid #547467;
+  border-radius: 50%;
+}
+
+.robo-part-label {
+  color: inherit;
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+}
+
+.robo-part--axle {
+  min-height: 64px;
+  grid-column: span 2;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 44px;
+  column-gap: 8px;
+  padding-inline: 8px;
+}
+
+.robo-part--axle .robo-part-art {
+  width: min(100%, 84px);
+  justify-self: end;
+}
+
+.robo-part--axle .robo-part-label {
+  justify-self: start;
+  text-align: left;
+}
+
+.robo-tray-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+  border-top: 1px solid #484e50;
+  padding-top: 8px;
+}
+
+.robo-tray-reset {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #565d60;
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: #e4e8e6;
+  background: #34393b;
+  font-size: .75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.robo-tray-reset:hover {
+  background: #42484a;
+}
+
+.robo-track {
+  gap: 12px;
+}
+
+.robo-track-heading, .robo-track-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.robo-track-heading {
+  justify-content: space-between;
+}
+
+.robo-track-heading p {
+  margin-top: 4px;
+  color: #555e61;
+  font-size: .75rem;
+}
+
+.robo-track-actions button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #d3d8d8;
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: #353d41;
+  background: #f1f2ef;
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.robo-track-actions button:not(:disabled) {
+  cursor: pointer;
+}
+
+.robo-track-actions button:hover:not(:disabled) {
+  background: #e7e9e6;
+}
+
+.robo-track-actions button[aria-pressed="true"] {
+  border-color: #d098a5;
+  color: #811c36;
+  background: #faebee;
+}
+
+.robo-track-actions button:disabled {
+  opacity: .6;
+}
+
+.robo-circuit-frame {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #313638;
+  border-radius: 10px;
+  color: #ecefea;
+  background: #292d2f;
+}
+
+.robo-circuit-readout, .robo-circuit-footer {
+  display: flex;
+  min-height: 40px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  color: #c7cdca;
+  font-size: .75rem;
+}
+
+.robo-circuit-readout {
+  border-bottom: 1px solid #444a4a;
+}
+
+.robo-circuit-readout > span, .robo-run-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.robo-circuit-readout strong {
+  color: #f1f2ee;
+  font-weight: 600;
+}
+
+.robo-circuit-footer {
+  border-top: 1px solid #444a4a;
+}
+
+.robo-run-status {
+  color: #f1f2ee;
+  font-weight: 600;
+}
+
+.robo-run-status::before {
+  display: block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #91c3af;
+  content: "";
+}
+
+.robo-run-status[data-tone="active"]::before { background: #f1a0b3; }
+.robo-run-status[data-tone="warning"]::before { background: #e7bf79; }
+.robo-run-status[data-tone="error"]::before { background: #ff8596; }
+
+.robo-map {
+  position: relative;
+  width: 100%;
+  max-height: min(64dvh, 640px);
+  background: linear-gradient(#303537, #24282a);
+}
+
+.robo-workbench {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(412px, calc(100dvh - 244px), 640px);
+  border: 1px solid #313638;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(#313537, #262a2c 74%, #1f2224);
+  container-type: size;
+}
+
+.robo-chassis {
+  position: relative;
+  width: min(560px, calc(100cqw - 16px), calc(100cqh - 16px));
+  aspect-ratio: 1;
+  user-select: none;
+}
+
+.robo-chassis-art, .robo-fitted-part {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.robo-mount {
+  position: absolute;
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
+.robo-mount:not(:disabled) {
+  cursor: pointer;
+}
+
+.robo-mount-marker {
+  position: absolute;
+  width: 24px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 2px solid #f0c992;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.robo-mount[data-active="true"] .robo-mount-marker,
+.robo-mount:not(:disabled):hover .robo-mount-marker,
+.robo-mount:focus-visible .robo-mount-marker,
+.robo-mount[data-error="true"] .robo-mount-marker {
+  opacity: 1;
+}
+
+.robo-mount[data-error="true"] .robo-mount-marker {
+  border-color: #ff8298;
+}
+
+.robo-cockpit .robo-mount:focus-visible {
+  outline: none;
+}
+
+.robo-fitted-part {
+  animation: robo-fit-part 180ms ease-out both;
+}
+
+.robo-fitted-part svg {
+  filter: drop-shadow(0 3px 2px #12141688);
+}
+
+@keyframes robo-fit-part {
+  from { opacity: .4; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.robo-map canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.robo-commands {
+  min-height: 408px;
+  height: clamp(408px, calc(100dvh - 184px), 760px);
+  gap: 12px;
+}
+
+.robo-command-button, .robo-primary {
+  display: flex;
+  min-height: 36px;
+  font-family: var(--font-sans), sans-serif;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d7dbdc;
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: #f0f1ee;
+  color: #232b34;
+  font-size: .75rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.robo-command-button svg {
+  flex-shrink: 0;
+}
+
+.robo-command-button:hover:not(:disabled) {
+  background: #e3e7e7;
+}
+
+.robo-primary {
+  justify-content: center;
+  min-height: 40px;
+  border-color: transparent;
+  color: #fff;
+  background: #ae2142;
+}
+
+.robo-primary:hover:not(:disabled) {
+  background: #8c1934;
+}
+
+.robo-primary:disabled, .robo-command-button:disabled {
+  opacity: .65;
+  cursor: default;
+}
+
+.robo-cockpit button:focus-visible {
+  outline: 2px solid #c84965;
+  outline-offset: 2px;
+}
+
+.robo-footer {
+  padding: 8px 20px 16px;
+  width: min(100%, 1640px);
+  margin-inline: auto;
+}
+
+@media (max-width: 1024px) {
+  .robo-workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+
+  .robo-sidebar {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .robo-header {
+    grid-template-columns: 1fr auto;
+    padding: 12px;
+    gap: 12px 8px;
+  }
+
+  .robo-title {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    text-align: left;
+  }
+
+  .robo-workspace, .robo-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .robo-workspace {
+    padding: 12px;
+  }
+
+  .robo-panel {
+    padding: 12px;
+  }
+
+  .robo-tray { padding: 8px; }
+  .robo-part-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  .robo-part {
+    min-height: 76px;
+    grid-template-rows: 36px 1fr;
+    padding: 4px;
+  }
+
+  .robo-part:not(.robo-part--axle) .robo-part-art { width: min(100%, 48px); }
+  .robo-part--axle { grid-template-rows: 40px; }
+  .robo-tray-reset { min-height: 40px; }
+
+  .robo-workbench { height: clamp(274px, calc(100vw - 36px), 384px); }
+  .robo-commands { height: 432px; }
+  .robo-map { max-height: min(72dvh, 460px); }
+  .robo-track { grid-row: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .robo-cockpit *, .robo-cockpit *::before, .robo-cockpit *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

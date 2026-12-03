@@ -1,3 +1,5 @@
+import { scheduleGameCue, type GameCue } from './gameSoundCues';
+
 /**
  * 100% Offline Web Audio API Arcade Synthesizer for CODE HEIST Grand Prix.
  * Zero external MP3 dependencies — instant playback on DS Lab speakers & PCs.
@@ -5,6 +7,8 @@
 
 class ArcadeSoundEngine {
   private ctx: AudioContext | null = null;
+  private output: GainNode | null = null;
+  private lastControlAt = -Infinity;
   private muted = false;
 
   private ensureContext(): AudioContext | null {
@@ -12,10 +16,16 @@ class ArcadeSoundEngine {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+        this.output = this.ctx.createGain();
+        this.output.connect(this.ctx.destination);
+      } catch {
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
@@ -26,10 +36,25 @@ class ArcadeSoundEngine {
 
   public setMuted(muted: boolean) {
     this.muted = muted;
+    if (this.ctx && this.output) {
+      const now = this.ctx.currentTime;
+      this.output.gain.cancelScheduledValues(now);
+      this.output.gain.setTargetAtTime(muted ? 0 : 1, now, .008);
+    }
   }
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public playGameCue(cue: GameCue) {
+    const context = this.ensureContext();
+    if (!context || !this.output) return;
+    if (cue === 'control') {
+      if (context.currentTime - this.lastControlAt < .035) return;
+      this.lastControlAt = context.currentTime;
+    }
+    scheduleGameCue(context, this.output, cue);
   }
 
   private playTone(
@@ -41,7 +66,7 @@ class ArcadeSoundEngine {
     endFreq?: number
   ) {
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || !this.output) return;
 
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
@@ -58,7 +83,11 @@ class ArcadeSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.output);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }

@@ -22,7 +22,8 @@ export type PuzzleType =
   | 'cipher_terminal'
   | 'cyber_safety'
   | 'resource_knapsack'
-  | 'vault_key_order';
+  | 'vault_key_order'
+  | 'vault_1_key';
 
 export type GlitchPower = 'RED_SHELL' | 'CODE_GLITCH' | 'NITRO';
 
@@ -100,6 +101,7 @@ export interface RaceEvent {
 }
 
 export interface PlayerPuzzle {
+  key_fragment?: string | null;
   question_id: string;
   vault: number;
   stage: number;
@@ -152,6 +154,7 @@ export interface JoinSeatResponse {
 }
 
 export interface SubmitAnswerResponse {
+  key_fragment?: string | null;
   ok: boolean;
   error?: string;
   duplicate?: boolean;

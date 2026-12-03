@@ -1,20 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUp,
+  Check,
+  CornerUpLeft,
+  CornerUpRight,
+  Flag,
   Flame,
+  MoveUp,
   Gauge,
-  Lightbulb,
   Maximize2,
   Minimize2,
+  Navigation,
+  Route,
+  Star,
+  Wrench,
   Play,
   Radio,
   RotateCcw,
   Shield,
   Sparkles,
-  Trophy,
   Volume2,
   VolumeX,
   Zap,
 } from 'lucide-react';
+import { CHASSIS_SIZE, RoboChassis } from './RoboChassis';
+import './StageRoboIgnite.css';
 import { soundEngine } from '../../lib/soundEngine';
 import { formatSeatCode, getLivery } from '../../lib/liveries';
 import type {
@@ -50,6 +60,10 @@ interface GridPos {
   y: number;
 }
 
+function gridCoordinate({ x, y }: GridPos) {
+  return `${String.fromCharCode(65 + x)}${y + 1}`;
+}
+
 interface RampPos extends GridPos {
   dir?: number;
 }
@@ -69,6 +83,14 @@ interface CircuitConfig {
   guidePath: GridPos[];
   starterProgram: CmdType[];
   optimalBlocks: number;
+}
+
+function describeCircuit(circuit: CircuitConfig) {
+  const { cols, rows, start, goal, stars, crates, barriers, cones, ramps } = circuit;
+  const landmarks = Object.entries({ stars, crates, barriers, cones, ramps })
+    .map(([name, cells]) => `${name}: ${cells.map(gridCoordinate).join(', ') || 'none'}.`)
+    .join(' ');
+  return `${cols} by ${rows} circuit. Start at ${gridCoordinate(start)}, facing ${DIRS[start.dir].label}. Finish at ${gridCoordinate(goal)}. ${landmarks}`;
 }
 
 interface BotVisualState {
@@ -98,6 +120,7 @@ export interface StageRoboIgniteProps {
   team: TeamPublic;
   rivals: RivalSummary[];
   clockFormatted: string;
+  vaultFragmentCount?: number;
   starLapRemainingSec?: number;
   latestTicker?: string;
   muted?: boolean;
@@ -109,66 +132,21 @@ export interface StageRoboIgniteProps {
 }
 
 const DIRS = [
-  { dx: 1, dy: 0, label: 'EAST →' },
-  { dx: 0, dy: 1, label: 'SOUTH ↓' },
-  { dx: -1, dy: 0, label: 'WEST ←' },
-  { dx: 0, dy: -1, label: 'NORTH ↑' },
+  { dx: 1, dy: 0, label: 'East' },
+  { dx: 0, dy: 1, label: 'South' },
+  { dx: -1, dy: 0, label: 'West' },
+  { dx: 0, dy: -1, label: 'North' },
 ];
 
-const CMD_META: Record<
-  CmdType,
-  { label: string; icon: string; codeColor: string; btnStyle: string }
-> = {
-  START: {
-    label: 'START',
-    icon: '▶',
-    codeColor: 'text-emerald-400',
-    btnStyle:
-      'bg-gradient-to-b from-emerald-500 to-emerald-600 border-emerald-300 shadow-[0_3px_0_#065f46] text-white',
-  },
-  POWER_ON: {
-    label: 'POWER ON',
-    icon: '⚡',
-    codeColor: 'text-emerald-400',
-    btnStyle:
-      'bg-gradient-to-b from-emerald-500 to-teal-600 border-emerald-300 shadow-[0_3px_0_#115e59] text-white',
-  },
-  MOVE_FORWARD: {
-    label: 'MOVE FORWARD',
-    icon: '⬆',
-    codeColor: 'text-sky-400',
-    btnStyle:
-      'bg-gradient-to-b from-sky-500 to-blue-600 border-sky-300 shadow-[0_3px_0_#1e40af] text-white',
-  },
-  TURN_LEFT: {
-    label: 'TURN LEFT',
-    icon: '↺',
-    codeColor: 'text-sky-300',
-    btnStyle:
-      'bg-gradient-to-b from-indigo-500 to-indigo-600 border-indigo-300 shadow-[0_3px_0_#3730a3] text-white',
-  },
-  TURN_RIGHT: {
-    label: 'TURN RIGHT',
-    icon: '↻',
-    codeColor: 'text-sky-300',
-    btnStyle:
-      'bg-gradient-to-b from-indigo-500 to-indigo-600 border-indigo-300 shadow-[0_3px_0_#3730a3] text-white',
-  },
-  JUMP: {
-    label: 'JUMP (2 TILES)',
-    icon: '⚡',
-    codeColor: 'text-amber-300',
-    btnStyle:
-      'bg-gradient-to-b from-amber-400 to-orange-500 border-amber-200 shadow-[0_3px_0_#9a3412] text-slate-950',
-  },
-  END: {
-    label: 'END',
-    icon: '🏁',
-    codeColor: 'text-rose-400',
-    btnStyle:
-      'bg-gradient-to-b from-rose-500 to-red-600 border-rose-300 shadow-[0_3px_0_#9f1239] text-white',
-  },
-};
+const CMD_META = {
+  START: { label: 'Start', icon: Play, codeColor: 'text-emerald-300' },
+  POWER_ON: { label: 'Power on', icon: Zap, codeColor: 'text-emerald-300' },
+  MOVE_FORWARD: { label: 'Move forward', icon: ArrowUp, codeColor: 'text-sky-200' },
+  TURN_LEFT: { label: 'Turn left', icon: CornerUpLeft, codeColor: 'text-sky-200' },
+  TURN_RIGHT: { label: 'Turn right', icon: CornerUpRight, codeColor: 'text-sky-200' },
+  JUMP: { label: 'Jump (2 tiles)', icon: MoveUp, codeColor: 'text-amber-200' },
+  END: { label: 'End', icon: Flag, codeColor: 'text-rose-300' },
+} satisfies Record<CmdType, { label: string; icon: typeof Play; codeColor: string }>;
 
 const PALETTE_ORDER: CmdType[] = [
   'START',
@@ -180,49 +158,24 @@ const PALETTE_ORDER: CmdType[] = [
   'END',
 ];
 
-const SLOT_DEFS: Array<{
+const CHASSIS_MOUNTS: Array<{
   id: PartId;
-  labelHtml: string;
-  style: React.CSSProperties;
-  isCore?: boolean;
+  label: string;
+  bounds: [left: number, top: number, width: number, height: number];
+  center: [x: number, y: number];
 }> = [
-  {
-    id: 'head',
-    labelHtml: 'HEAD',
-    style: { left: 96, top: 14, width: 108, height: 92 },
-  },
-  {
-    id: 'leftArm',
-    labelHtml: 'LEFT\nARM',
-    style: { left: 24, top: 122, width: 76, height: 98 },
-  },
-  {
-    id: 'battery',
-    labelHtml: '⚡\nCORE',
-    style: { left: 118, top: 140, width: 64, height: 66 },
-    isCore: true,
-  },
-  {
-    id: 'rightArm',
-    labelHtml: 'RIGHT\nARM',
-    style: { left: 200, top: 122, width: 76, height: 98 },
-  },
-  {
-    id: 'leftLeg',
-    labelHtml: 'LEFT\nLEG',
-    style: { left: 88, top: 236, width: 58, height: 66 },
-  },
-  {
-    id: 'rightLeg',
-    labelHtml: 'RIGHT\nLEG',
-    style: { left: 154, top: 236, width: 58, height: 66 },
-  },
-  {
-    id: 'wheels',
-    labelHtml: 'WHEELS / BASE',
-    style: { left: 92, top: 308, width: 116, height: 58 },
-  },
+  { id: 'head', label: 'Upper mount', bounds: [130, 16, 140, 118], center: [200, 115] },
+  { id: 'leftArm', label: 'Left shoulder mount', bounds: [56, 131, 96, 120], center: [124, 160] },
+  { id: 'battery', label: 'Center mount', bounds: [153, 146, 94, 92], center: [200, 192] },
+  { id: 'rightArm', label: 'Right shoulder mount', bounds: [248, 131, 96, 120], center: [276, 160] },
+  { id: 'leftLeg', label: 'Left lower mount', bounds: [131, 243, 68, 74], center: [166, 254] },
+  { id: 'rightLeg', label: 'Right lower mount', bounds: [201, 243, 68, 74], center: [234, 254] },
+  { id: 'wheels', label: 'Bottom mount', bounds: [116, 314, 168, 78], center: [200, 340] },
 ];
+
+function chassisPercent(value: number) {
+  return `${value / CHASSIS_SIZE * 100}%`;
+}
 
 const ROBOT_PARTS: Array<{ id: PartId; label: string; svg: string }> = [
   {
@@ -297,7 +250,7 @@ const ROBOT_PARTS: Array<{ id: PartId; label: string; svg: string }> = [
     label: 'Left Leg',
     svg: `<svg viewBox="0 0 70 78" class="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.28)]">
       <rect x="22" y="6" width="26" height="14" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
-      <path d="M18 18 L52 18 L56 58 L14 58 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+      <path d="M18 18 H49 L52 28 L56 58 H14 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
       <rect x="26" y="24" width="18" height="8" rx="3" fill="#e11d48"/>
       <rect x="10" y="56" width="50" height="14" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
     </svg>`,
@@ -307,7 +260,7 @@ const ROBOT_PARTS: Array<{ id: PartId; label: string; svg: string }> = [
     label: 'Right Leg',
     svg: `<svg viewBox="0 0 70 78" class="w-full h-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.28)]">
       <rect x="22" y="6" width="26" height="14" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
-      <path d="M18 18 L52 18 L56 58 L14 58 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+      <path d="M21 18 H52 L56 58 H14 L18 28 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
       <rect x="26" y="24" width="18" height="8" rx="3" fill="#e11d48"/>
       <rect x="10" y="56" width="50" height="14" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
     </svg>`,
@@ -349,13 +302,14 @@ const DEFAULT_CIRCUIT: CircuitConfig = {
   optimalBlocks: 10,
 };
 
-function shuffleArray<T>(arr: T[]): T[] {
-  const copy = [...arr];
+function shuffleTrayParts() {
+  const copy = [...ROBOT_PARTS];
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  return copy;
+  // The wider axle has its own compartment at the front of the tray.
+  return copy.sort((a, b) => Number(a.id === 'wheels') - Number(b.id === 'wheels'));
 }
 
 function parseCircuit(payload: Record<string, unknown>): CircuitConfig {
@@ -392,6 +346,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   team,
   rivals,
   clockFormatted,
+  vaultFragmentCount,
   starLapRemainingSec = 0,
   latestTicker,
   muted = false,
@@ -406,34 +361,32 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
 
   const [phase, setPhase] = useState<'assembly' | 'arena'>('assembly');
   const [flowStep, setFlowStep] = useState<number>(0);
-  const [localPoints, setLocalPoints] = useState<number>(0);
   const [toast, setToast] = useState<{ msg: string; type: 'info' | 'success' | 'error' | 'warn' } | null>(null);
+  const [savedFinish, setSavedFinish] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   // Phase 1: Assembly State
-  const [shuffledParts, setShuffledParts] = useState(() => shuffleArray(ROBOT_PARTS));
+  const [shuffledParts, setShuffledParts] = useState(shuffleTrayParts);
   const [placedParts, setPlacedParts] = useState<Partial<Record<PartId, boolean>>>({});
   const [selectedPartId, setSelectedPartId] = useState<PartId | null>(null);
   const [errorSlotId, setErrorSlotId] = useState<PartId | null>(null);
   const [hoverSlotId, setHoverSlotId] = useState<PartId | null>(null);
-  const [hintSlotId, setHintSlotId] = useState<PartId | null>(null);
   const [powerChecked, setPowerChecked] = useState<boolean>(false);
-  const [powerSurging, setPowerSurging] = useState<boolean>(false);
   const [wrongPlacements, setWrongPlacements] = useState<number>(0);
 
   const pointerDragPartRef = useRef<PartId | null>(null);
   const dragGhostRef = useRef<HTMLDivElement | null>(null);
-  const slotRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const chassisRef = useRef<HTMLDivElement | null>(null);
 
   // Phase 2: Programming & Isometric Map State
   const [programBlocks, setProgramBlocks] = useState<CmdType[]>(() => [...circuit.starterProgram]);
-  const [showPathGuide, setShowPathGuide] = useState<boolean>(true);
+  const [showPathGuide, setShowPathGuide] = useState(false);
   const [simSpeed, setSimSpeed] = useState<1 | 2>(1);
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [activeExecLine, setActiveExecLine] = useState<number>(-1);
-  const [statusPill, setStatusPill] = useState<{ text: string; cls: string }>({
-    text: 'READY ON START GRID',
-    cls: 'bg-emerald-600/90 border-emerald-300 text-white',
+  const [runStatus, setRunStatus] = useState<{ text: string; tone: 'ready' | 'active' | 'warning' | 'error' }>({
+    text: 'Ready on the grid',
+    tone: 'ready',
   });
   const [hudFacing, setHudFacing] = useState<string>(DIRS[circuit.start.dir].label);
   const [hudStars, setHudStars] = useState<number>(0);
@@ -441,7 +394,6 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const simTokenRef = useRef<number>(0);
-  const animTimeRef = useRef<number>(0);
   const particlesRef = useRef<MapParticle[]>([]);
   const botVisRef = useRef<BotVisualState>({
     x: circuit.start.x,
@@ -531,7 +483,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      void document.documentElement.requestFullscreen?.().catch(() => {});
     } else {
       document.exitFullscreen().catch(() => {});
     }
@@ -541,14 +493,17 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
     simTokenRef.current++;
     setPhase('assembly');
     setFlowStep(0);
-    setLocalPoints(0);
-    setShuffledParts(shuffleArray(ROBOT_PARTS));
+
+    setSavedFinish(false);
+    setShuffledParts(shuffleTrayParts());
     setPlacedParts({});
     setSelectedPartId(null);
+    setErrorSlotId(null);
     setPowerChecked(false);
-    setPowerSurging(false);
     setWrongPlacements(0);
     setProgramBlocks([...circuit.starterProgram]);
+    setShowPathGuide(false);
+    setRunStatus({ text: 'Ready on the grid', tone: 'ready' });
     setIsSimulating(false);
     setActiveExecLine(-1);
     botVisRef.current = {
@@ -562,6 +517,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
     };
     setHudFacing(DIRS[circuit.start.dir].label);
     setHudStars(0);
+    return () => { simTokenRef.current++; };
   }, [puzzle.question_id, circuit]);
 
   // ============================================================================
@@ -571,25 +527,23 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
     (partId: PartId, slotId: PartId) => {
       if (placedParts[slotId]) return;
       if (partId === slotId) {
-        soundEngine.playSeatJoined();
+        soundEngine.playGameCue('robot-fit');
         setPlacedParts((prev) => {
           const next = { ...prev, [partId]: true };
           const count = Object.keys(next).length;
           if (count === 7) {
-            showToast('All 7 parts locked in! Hit ⚡ RUN POWER CHECK!', 'success');
+            showToast('All seven parts fitted. Run the power check.', 'success');
           }
           return next;
         });
         setSelectedPartId(null);
-        setHintSlotId(null);
-        setLocalPoints((p) => p + 15);
+
         setFlowStep((s) => Math.max(s, 1));
       } else {
-        soundEngine.playBreakdown();
+        soundEngine.playGameCue('reject');
         setWrongPlacements((w) => w + 1);
         setErrorSlotId(slotId);
-        const partObj = ROBOT_PARTS.find((p) => p.id === partId);
-        showToast(`Wrong slot! "${partObj?.label ?? partId}" doesn't fit there.`, 'error');
+        showToast('That part doesn’t fit here', 'error');
         setTimeout(() => setErrorSlotId(null), 420);
       }
     },
@@ -597,120 +551,86 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   );
 
   useEffect(() => {
+    const mountAtPointer = (e: PointerEvent) => {
+      const mount = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>('[data-robo-mount]');
+      return mount && chassisRef.current?.contains(mount) && !mount.disabled
+        ? (mount.dataset.roboMount as PartId)
+        : null;
+    };
+
+    const cancelDrag = () => {
+      pointerDragPartRef.current = null;
+      if (dragGhostRef.current) dragGhostRef.current.style.display = 'none';
+      setHoverSlotId(null);
+    };
+
     const onPointerMove = (e: PointerEvent) => {
-      const partId = pointerDragPartRef.current;
-      if (!partId || !dragGhostRef.current) return;
+      if (!pointerDragPartRef.current || !dragGhostRef.current) return;
       dragGhostRef.current.style.left = `${e.clientX}px`;
       dragGhostRef.current.style.top = `${e.clientY}px`;
-
-      let foundHover: PartId | null = null;
-      for (const def of SLOT_DEFS) {
-        const el = slotRefs.current[def.id];
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        const over =
-          e.clientX >= rect.left - 12 &&
-          e.clientX <= rect.right + 12 &&
-          e.clientY >= rect.top - 12 &&
-          e.clientY <= rect.bottom + 12;
-        if (over && !placedParts[def.id]) {
-          foundHover = def.id;
-          break;
-        }
-      }
-      setHoverSlotId(foundHover);
+      setHoverSlotId(mountAtPointer(e));
     };
 
     const onPointerUp = (e: PointerEvent) => {
       const partId = pointerDragPartRef.current;
       if (!partId) return;
-      pointerDragPartRef.current = null;
-      if (dragGhostRef.current) {
-        dragGhostRef.current.style.display = 'none';
-      }
-      setHoverSlotId(null);
+      const mount = mountAtPointer(e);
+      cancelDrag();
 
-      let targetSlot: PartId | null = null;
-      for (const def of SLOT_DEFS) {
-        const el = slotRefs.current[def.id];
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (
-          e.clientX >= rect.left - 14 &&
-          e.clientX <= rect.right + 14 &&
-          e.clientY >= rect.top - 14 &&
-          e.clientY <= rect.bottom + 14
-        ) {
-          targetSlot = def.id;
-          break;
-        }
-      }
-
-      if (targetSlot && !placedParts[targetSlot]) {
-        attemptPlacePart(partId, targetSlot);
-      }
+      if (mount) attemptPlacePart(partId, mount);
     };
 
+    window.addEventListener('pointercancel', cancelDrag);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     return () => {
+      window.removeEventListener('pointercancel', cancelDrag);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
     };
-  }, [placedParts, attemptPlacePart]);
+  }, [attemptPlacePart]);
 
   const placedCount = Object.keys(placedParts).length;
   const hasBattery = Boolean(placedParts.battery);
   const chassisCount = placedCount - (hasBattery ? 1 : 0);
 
   const handleResetAssembly = () => {
-    soundEngine.playCountdownLight(1);
+    soundEngine.playGameCue('control');
     setPlacedParts({});
     setSelectedPartId(null);
-    setHintSlotId(null);
+    setErrorSlotId(null);
     setPowerChecked(false);
-    setPowerSurging(false);
-    setShuffledParts(shuffleArray(ROBOT_PARTS));
+    setShuffledParts(shuffleTrayParts());
     setFlowStep(0);
-    showToast('Parts scattered! Rebuild the Pit-Crew Robot.', 'info');
-  };
-
-  const handleHintSlot = () => {
-    const nextMissing = ROBOT_PARTS.find((p) => !placedParts[p.id]);
-    if (!nextMissing) return;
-    soundEngine.playCountdownLight(1);
-    setSelectedPartId(nextMissing.id);
-    setHintSlotId(nextMissing.id);
-    showToast(`Hint: Place "${nextMissing.label}" into the glowing gold slot!`, 'warn');
+    showToast('Assembly reset');
   };
 
   const handlePowerCheck = () => {
     if (placedCount < 7 || powerChecked) return;
-    soundEngine.playVaultUnlock();
+    soundEngine.playGameCue('robot-power');
     setPowerChecked(true);
-    setPowerSurging(true);
-    setLocalPoints((p) => p + 45);
+
     setFlowStep((s) => Math.max(s, 2));
-    showToast('⚡ Power Check PASSED! Deploy to the Starting Grid!', 'success');
+    showToast('Power check passed. Deploy to the track.', 'success');
   };
 
   const handleDeployToArena = () => {
-    soundEngine.playCountdownLight(5);
+    soundEngine.playGameCue('robot-deploy');
     setPhase('arena');
     setFlowStep((s) => Math.max(s, 3));
-    showToast('🏎️ Robot deployed to START grid! Program the path to GOAL!', 'info');
+    showToast('Robot on the grid. Program a route to the finish.');
   };
 
   // ============================================================================
   // PHASE 2: PROGRAMMING WORKSPACE LOGIC
   // ============================================================================
   const addCommand = (cmd: CmdType, insertAt: number | null = null) => {
-    if (isSimulating || submitting) return;
+    if (isSimulating || submitting || savedFinish) return;
     if (programBlocks.length >= 24) {
       showToast('Maximum 24 commands reached!', 'warn');
       return;
     }
-    soundEngine.playCountdownLight(1);
+    soundEngine.playGameCue('control');
     setProgramBlocks((prev) => {
       const next = [...prev];
       if (insertAt !== null && insertAt >= 0 && insertAt <= next.length) {
@@ -723,16 +643,16 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   };
 
   const removeCommand = (idx: number) => {
-    if (isSimulating || submitting) return;
-    soundEngine.playCountdownLight(1);
+    if (isSimulating || submitting || savedFinish) return;
+    soundEngine.playGameCue('control');
     setProgramBlocks((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const moveCommand = (idx: number, delta: number) => {
-    if (isSimulating || submitting) return;
+    if (isSimulating || submitting || savedFinish) return;
     const target = idx + delta;
     if (target < 0 || target >= programBlocks.length) return;
-    soundEngine.playCountdownLight(1);
+    soundEngine.playGameCue('control');
     setProgramBlocks((prev) => {
       const next = [...prev];
       const [item] = next.splice(idx, 1);
@@ -742,8 +662,8 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   };
 
   const clearProgram = () => {
-    if (isSimulating || submitting) return;
-    soundEngine.playCountdownLight(1);
+    if (isSimulating || submitting || savedFinish) return;
+    soundEngine.playGameCue('control');
     setProgramBlocks([]);
   };
 
@@ -762,11 +682,11 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
     };
     setHudFacing(DIRS[circuit.start.dir].label);
     setHudStars(0);
-    setStatusPill({
-      text: 'READY ON START GRID',
-      cls: 'bg-emerald-600/90 border-emerald-300 text-white',
+    setRunStatus({
+      text: 'Ready on the grid',
+      tone: 'ready',
     });
-    if (playSfx) soundEngine.playCountdownLight(1);
+    if (playSfx) soundEngine.playGameCue('control');
   };
 
   // ============================================================================
@@ -824,23 +744,23 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       if (st.x === bot.x && st.y === bot.y && !bot.collectedStars.has(idx)) {
         bot.collectedStars.add(idx);
         setHudStars(bot.collectedStars.size);
-        soundEngine.playStarLap();
+        soundEngine.playGameCue('robot-star');
         spawnParticles(st.x, st.y, '#facc15', 18);
         showToast('⭐ Golden Star collected! (+Bonus Pts)', 'success');
-        setStatusPill({
-          text: 'STAR COLLECTED! ⭐',
-          cls: 'bg-amber-500 border-amber-200 text-slate-950',
+        setRunStatus({
+          text: 'Star collected',
+          tone: 'active',
         });
       }
     });
   };
 
-  const triggerCrash = async (message: string, token: number) => {
-    soundEngine.playBreakdown();
+  const triggerCrash = async (message: string, token: number, programError = false) => {
+    soundEngine.playGameCue(programError ? 'reject' : 'robot-impact');
     spawnParticles(botVisRef.current.x, botVisRef.current.y, '#e11d48', 18);
-    setStatusPill({
-      text: 'CRASHED — ENGINE BREAKDOWN!',
-      cls: 'bg-rose-600 border-rose-300 text-white',
+    setRunStatus({
+      text: 'Robot stopped at an obstacle',
+      tone: 'error',
     });
     showToast(`❌ ${message}`, 'error');
 
@@ -857,14 +777,17 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   };
 
   const runSimulation = async () => {
-    if (isSimulating || submitting) return;
+    if (isSimulating || submitting || savedFinish) return;
     if (programBlocks.length === 0) {
-      soundEngine.playBreakdown();
+      soundEngine.playGameCue('reject');
       showToast('Add commands first! Begin with START and POWER ON.', 'warn');
       return;
     }
 
     const token = ++simTokenRef.current;
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      wrapRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
     botVisRef.current = {
       x: circuit.start.x,
       y: circuit.start.y,
@@ -878,9 +801,9 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
     setHudStars(0);
     setIsSimulating(true);
     setFlowStep((s) => Math.max(s, 4));
-    setStatusPill({
-      text: 'EXECUTING RACE CODE...',
-      cls: 'bg-sky-600 border-sky-300 text-white',
+    setRunStatus({
+      text: 'Running program',
+      tone: 'active',
     });
 
     let started = false;
@@ -894,13 +817,13 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       setActiveExecLine(i);
 
       if (i === 0 && cmd !== 'START') {
-        await triggerCrash('Line 1 must begin with a START block!', token);
+        await triggerCrash('Line 1 must begin with a START block!', token, true);
         return;
       }
 
       if (cmd === 'START') {
         started = true;
-        soundEngine.playCountdownLight(1);
+        soundEngine.playGameCue('robot-start');
         await tweenBot(220, () => {}, token);
         continue;
       }
@@ -908,7 +831,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       if (cmd === 'POWER_ON') {
         poweredOn = true;
         botVisRef.current.powered = true;
-        soundEngine.playSeatJoined();
+        soundEngine.playGameCue('robot-start');
         spawnParticles(botVisRef.current.x, botVisRef.current.y, '#38bdf8', 12);
         await tweenBot(300, () => {}, token);
         continue;
@@ -916,34 +839,34 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
 
       if (cmd === 'END') {
         ended = true;
-        soundEngine.playCountdownLight(1);
+        soundEngine.playGameCue('control');
         await tweenBot(200, () => {}, token);
         break;
       }
 
       if (!started || !poweredOn) {
-        await triggerCrash(`Line ${i + 1}: Insert POWER ON before moving the robot!`, token);
+        await triggerCrash(`Line ${i + 1}: Insert POWER ON before moving the robot!`, token, true);
         return;
       }
 
       const dv = DIRS[botVisRef.current.dir];
 
       if (cmd === 'TURN_LEFT') {
-        soundEngine.playCountdownLight(1);
+        soundEngine.playGameCue('robot-turn');
         botVisRef.current.dir = (botVisRef.current.dir + 3) % 4;
         setHudFacing(DIRS[botVisRef.current.dir].label);
-        setStatusPill({
-          text: 'TURNING LEFT...',
-          cls: 'bg-indigo-600 border-indigo-300 text-white',
+        setRunStatus({
+          text: 'Turning left',
+          tone: 'active',
         });
         await tweenBot(250, () => {}, token);
       } else if (cmd === 'TURN_RIGHT') {
-        soundEngine.playCountdownLight(1);
+        soundEngine.playGameCue('robot-turn');
         botVisRef.current.dir = (botVisRef.current.dir + 1) % 4;
         setHudFacing(DIRS[botVisRef.current.dir].label);
-        setStatusPill({
-          text: 'TURNING RIGHT...',
-          cls: 'bg-indigo-600 border-indigo-300 text-white',
+        setRunStatus({
+          text: 'Turning right',
+          tone: 'active',
         });
         await tweenBot(250, () => {}, token);
       } else if (cmd === 'MOVE_FORWARD') {
@@ -960,10 +883,10 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
           return;
         }
 
-        soundEngine.playSeatJoined();
-        setStatusPill({
-          text: 'DRIVING FORWARD...',
-          cls: 'bg-sky-600 border-sky-300 text-white',
+        soundEngine.playGameCue('robot-drive');
+        setRunStatus({
+          text: 'Moving forward',
+          tone: 'active',
         });
         const ok = await tweenBot(
           340,
@@ -994,11 +917,11 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
           return;
         }
 
-        soundEngine.playNitro();
+        soundEngine.playGameCue('robot-jump');
         spawnParticles(sx, sy, '#facc15', 10);
-        setStatusPill({
-          text: 'TURBO JUMP!',
-          cls: 'bg-amber-500 border-amber-200 text-slate-950',
+        setRunStatus({
+          text: 'Jumping',
+          tone: 'active',
         });
         const ok = await tweenBot(
           520,
@@ -1022,19 +945,17 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       }
     }
 
-    setIsSimulating(false);
+    if (token !== simTokenRef.current) return;
     setActiveExecLine(-1);
 
     if (reachedGoal && ended) {
-      soundEngine.playVaultUnlock();
       spawnParticles(circuit.goal.x, circuit.goal.y, '#facc15', 28);
       spawnParticles(circuit.goal.x, circuit.goal.y, '#22c55e', 22);
       setFlowStep(5);
-      setStatusPill({
-        text: 'CHECKERED FLAG! SYNCING 🏆',
-        cls: 'bg-emerald-600 border-emerald-200 text-white',
+      setRunStatus({
+        text: 'Finish reached. Saving score…',
+        tone: 'ready',
       });
-      showToast('🏁 GOAL REACHED! Syncing score with Grand Prix Leaderboard...', 'success');
 
       const res = await onSubmit({
         assembled: powerChecked,
@@ -1043,11 +964,12 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
         wrong_placements: wrongPlacements,
       });
 
+      if (token !== simTokenRef.current) return;
       if (!res || !res.ok || res.breakdown || !res.is_correct) {
-        soundEngine.playBreakdown();
-        setStatusPill({
-          text: 'SUBMISSION ERROR — CHECK TELEMETRY',
-          cls: 'bg-rose-600 border-rose-200 text-white',
+        soundEngine.playGameCue('reject');
+        setRunStatus({
+          text: 'Score pending',
+          tone: 'error',
         });
         showToast(
           res?.feedback ||
@@ -1057,28 +979,30 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
         );
       } else {
         const earnedPts = res.points_delta ?? 0;
-        setLocalPoints(earnedPts);
-        setStatusPill({
-          text: `STAGE CLEARED! +${earnedPts} PTS 🏆`,
-          cls: 'bg-emerald-600 border-emerald-200 text-white',
+        setSavedFinish(true);
+
+        setRunStatus({
+          text: `Circuit cleared · +${earnedPts} pts`,
+          tone: 'ready',
         });
         showToast(`🏆 Stage Cleared! Earned +${earnedPts} pts!`, 'success');
       }
     } else if (reachedGoal && !ended) {
-      soundEngine.playBreakdown();
-      setStatusPill({
-        text: 'MISSING END BLOCK!',
-        cls: 'bg-amber-500 border-amber-200 text-slate-950',
+      soundEngine.playGameCue('reject');
+      setRunStatus({
+        text: 'Add an End command',
+        tone: 'warning',
       });
       showToast('You reached GOAL, but forgot the 🏁 END block at the bottom!', 'warn');
     } else {
-      soundEngine.playBreakdown();
-      setStatusPill({
-        text: 'STOPPED SHORT OF GOAL',
-        cls: 'bg-rose-600 border-rose-200 text-white',
+      soundEngine.playGameCue('reject');
+      setRunStatus({
+        text: 'Stopped short of the finish',
+        tone: 'error',
       });
       showToast('Program finished before reaching GOAL! Add more commands and re-run.', 'error');
     }
+    if (token === simTokenRef.current) setIsSimulating(false);
   };
 
   // ============================================================================
@@ -1101,22 +1025,19 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    window.addEventListener('resize', resize);
+    const observer = new ResizeObserver(resize);
+    observer.observe(wrap);
 
     let rafId = 0;
     let lastNow = performance.now();
 
     const getBoardMetrics = (w: number, h: number) => {
-      const padX = 48;
-      const padTop = 50;
-      const padBot = 52;
-      const availW = Math.max(180, w - padX * 2);
-      const availH = Math.max(160, h - padTop - padBot);
-      const cell = Math.floor(Math.min(availW / circuit.cols, availH / circuit.rows, 96));
+      const pad = w < 420 ? 22 : 30;
+      const cell = Math.floor(Math.min((w - pad * 2) / circuit.cols, (h - pad * 2) / circuit.rows));
       const boardW = cell * circuit.cols;
       const boardH = cell * circuit.rows;
       const ox = Math.floor((w - boardW) / 2);
-      const oy = Math.floor(padTop + (availH - boardH) / 2);
+      const oy = Math.floor((h - boardH) / 2);
       return { cell, boardW, boardH, ox, oy };
     };
 
@@ -1134,145 +1055,102 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       rafId = requestAnimationFrame(drawFrame);
       const dt = Math.min(0.05, (now - lastNow) / 1000 || 0.016);
       lastNow = now;
-      animTimeRef.current += dt;
-      const animTime = animTimeRef.current;
-
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      if (w === 0 || h === 0) return;
-
       const m = getBoardMetrics(w, h);
       const { cell, boardW, boardH, ox, oy } = m;
+      if (cell < 4) return;
 
-      // 1. Mowed Grand Prix Stadium Turf Background (Clean Horizontal Stripes)
-      const stripeW = 34;
-      for (let x = 0; x < w; x += stripeW) {
-        ctx.fillStyle = Math.floor(x / stripeW) % 2 === 0 ? '#15803d' : '#166534';
-        ctx.fillRect(x, 0, stripeW, h);
-      }
-      // Subtle stadium vignette
-      const vig = ctx.createRadialGradient(w / 2, h / 2, boardW * 0.3, w / 2, h / 2, w * 0.8);
-      vig.addColorStop(0, 'rgba(255,255,255,0.06)');
-      vig.addColorStop(1, 'rgba(2, 6, 23, 0.42)');
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, w, h);
+      ctx.clearRect(0, 0, w, h);
 
-      // 2. Outer Pit-Wall Drop Shadow & Asphalt Apron
-      const kerb = Math.max(8, Math.round(cell * 0.14));
-      const apron = kerb + 6;
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+      // Model circuit set into a shallow steel frame.
+      ctx.fillStyle = '#141719';
       ctx.beginPath();
-      ctx.roundRect(ox - apron + 4, oy - apron + 8, boardW + apron * 2, boardH + apron * 2 + 6, 16);
+      ctx.roundRect(ox - 6, oy - 5, boardW + 12, boardH + 14, 8);
       ctx.fill();
-
-      // 2.5D Track Slab Front Lip
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#4d5557';
       ctx.beginPath();
-      ctx.roundRect(ox - apron, oy - apron, boardW + apron * 2, boardH + apron * 2 + 8, 14);
+      ctx.roundRect(ox - 6, oy - 6, boardW + 12, boardH + 12, 8);
       ctx.fill();
+      ctx.fillStyle = '#303638';
+      ctx.fillRect(ox, oy, boardW, boardH);
 
-      // Alternating Red & White F1 Racing Kerb Perimeter
-      const seg = Math.max(18, Math.round(cell * 0.34));
-      const kx = ox - kerb;
-      const ky = oy - kerb;
-      const kw = boardW + kerb * 2;
-      const kh = boardH + kerb * 2;
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(kx, ky, kw, kh, 10);
-      ctx.clip();
-      for (let d = -kh; d < kw + kh; d += seg) {
-        ctx.fillStyle = Math.floor((d + kh) / seg) % 2 === 0 ? '#e11d48' : '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(kx + d, ky);
-        ctx.lineTo(kx + d + seg, ky);
-        ctx.lineTo(kx + d + seg - kh * 0.35, ky + kh);
-        ctx.lineTo(kx + d - kh * 0.35, ky + kh);
-        ctx.closePath();
-        ctx.fill();
+      ctx.fillStyle = '#272c2e';
+      for (let x = 0; x < circuit.cols; x++) {
+        for (let y = 0; y < circuit.rows; y++) {
+          if ((x + y) % 2 === 0) ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+        }
       }
-      ctx.restore();
+      ctx.strokeStyle = '#505758';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 1; x < circuit.cols; x++) {
+        const line = ox + x * cell + .5;
+        ctx.moveTo(line, oy);
+        ctx.lineTo(line, oy + boardH);
+      }
+      for (let y = 1; y < circuit.rows; y++) {
+        const line = oy + y * cell + .5;
+        ctx.moveTo(ox, line);
+        ctx.lineTo(ox + boardW, line);
+      }
+      ctx.stroke();
 
-      // Inner Track Tarmac Base
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(ox - 2, oy - 2, boardW + 4, boardH + 4);
+      // Coordinate markings stay on the frame so props and route lines remain clear.
+      ctx.fillStyle = '#c5cdcb';
+      ctx.font = `500 ${w < 420 ? 10 : 12}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let x = 0; x < circuit.cols; x++) {
+        ctx.fillText(String.fromCharCode(65 + x), ox + (x + .5) * cell, oy - 13);
+      }
+      for (let y = 0; y < circuit.rows; y++) {
+        ctx.fillText(String(y + 1), ox - 13, oy + (y + .5) * cell);
+      }
 
-      // 3. Draw Crisp Orthogonal F1 Tarmac Grid Tiles
-      for (let gx = 0; gx < circuit.cols; gx++) {
-        for (let gy = 0; gy < circuit.rows; gy++) {
-          const tx = ox + gx * cell;
-          const ty = oy + gy * cell;
-          const isStart = gx === circuit.start.x && gy === circuit.start.y;
-          const isGoal = gx === circuit.goal.x && gy === circuit.goal.y;
+      const startX = ox + circuit.start.x * cell;
+      const startY = oy + circuit.start.y * cell;
+      ctx.fillStyle = '#2b4540';
+      ctx.fillRect(startX + 1, startY + 1, cell - 2, cell - 2);
+      ctx.strokeStyle = '#7ba99a';
+      ctx.strokeRect(startX + 3.5, startY + 3.5, cell - 7, cell - 7);
 
-          if (isStart) {
-            const sg = ctx.createLinearGradient(tx, ty, tx, ty + cell);
-            sg.addColorStop(0, '#16a34a');
-            sg.addColorStop(1, '#15803d');
-            ctx.fillStyle = sg;
-            ctx.fillRect(tx + 1, ty + 1, cell - 2, cell - 2);
-
-            // F1 Starting Grid White Bracket Box
-            ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-            ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            ctx.moveTo(tx + cell * 0.16, ty + cell * 0.25);
-            ctx.lineTo(tx + cell * 0.16, ty + cell * 0.16);
-            ctx.lineTo(tx + cell * 0.84, ty + cell * 0.16);
-            ctx.lineTo(tx + cell * 0.84, ty + cell * 0.25);
-            ctx.moveTo(tx + cell * 0.16, ty + cell * 0.75);
-            ctx.lineTo(tx + cell * 0.16, ty + cell * 0.84);
-            ctx.lineTo(tx + cell * 0.84, ty + cell * 0.84);
-            ctx.lineTo(tx + cell * 0.84, ty + cell * 0.75);
-            ctx.stroke();
-
-            ctx.fillStyle = 'rgba(255,255,255,0.92)';
-            ctx.font = `900 ${Math.max(10, Math.floor(cell * 0.17))}px "Barlow Condensed", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('START', tx + cell / 2, ty + cell * 0.87);
-          } else if (isGoal) {
-            // F1 Checkered Finish Tile
-            const sq = cell / 4;
-            for (let r = 0; r < 4; r++) {
-              for (let c = 0; c < 4; c++) {
-                ctx.fillStyle = (r + c) % 2 === 0 ? '#f8fafc' : '#0f172a';
-                ctx.fillRect(tx + c * sq, ty + r * sq, sq, sq);
-              }
-            }
-            ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
-            ctx.fillRect(tx, ty, cell, cell);
-          } else {
-            const alt = (gx + gy) % 2 === 0;
-            ctx.fillStyle = alt ? '#1e293b' : '#263347';
-            ctx.fillRect(tx + 1, ty + 1, cell - 2, cell - 2);
-
-            // Subtle asphalt highlight & inner seam
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(tx + 1.5, ty + 1.5, cell - 3, cell - 3);
+      const goalX = ox + circuit.goal.x * cell;
+      const goalY = oy + circuit.goal.y * cell;
+      ctx.fillStyle = '#dadad1';
+      ctx.fillRect(goalX + 1, goalY + 1, cell - 2, cell - 2);
+      const checker = (cell - 2) / 6;
+      ctx.fillStyle = '#313739';
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 6; col++) {
+          if ((row + col) % 2 === 0) {
+            ctx.fillRect(goalX + 1 + col * checker, goalY + 1 + row * checker, checker, checker);
           }
         }
       }
 
-      // 4. Racing Line Guide (Animated F1 Chevrons)
       if (showPathGuide && circuit.guidePath.length > 1) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-        ctx.lineWidth = Math.max(4, cell * 0.09);
+        ctx.strokeStyle = '#ef96a9';
+        ctx.lineWidth = Math.max(2, cell * .055);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.setLineDash([cell * 0.22, cell * 0.16]);
-        ctx.lineDashOffset = -animTime * 34;
+        ctx.setLineDash([cell * .12, cell * .1]);
         ctx.beginPath();
-        circuit.guidePath.forEach((pt, idx) => {
-          const { cx, cy } = cellCenter(pt.x, pt.y, 0, m);
+        circuit.guidePath.forEach((point, idx) => {
+          const { cx, cy } = cellCenter(point.x, point.y, 0, m);
           if (idx === 0) ctx.moveTo(cx, cy);
           else ctx.lineTo(cx, cy);
         });
         ctx.stroke();
         ctx.restore();
       }
+
+      ctx.font = `600 ${Math.max(9, Math.round(cell * .14))}px system-ui, sans-serif`;
+      ctx.fillStyle = '#d6e7e0';
+      ctx.fillText('Start', startX + cell / 2, startY + cell * .83);
+      ctx.fillStyle = '#292f30';
+      ctx.fillText('Finish', goalX + cell / 2, goalY + cell * .74);
 
       // 5. Render 2.5D Props Row-by-Row (y = 0..rows-1) for Natural Depth Overlap
       const drawAtCell = (gx: number, gy: number) => {
@@ -1293,27 +1171,22 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
           ctx.roundRect(bx + 3, by + 6, bw, bh, 8);
           ctx.fill();
           // Front 2.5D extrusion
-          ctx.fillStyle = '#334155';
+          ctx.fillStyle = '#41494c';
           ctx.beginPath();
-          ctx.roundRect(bx, by + 6, bw, bh, 8);
+          ctx.roundRect(bx, by + cell * .06, bw, bh, 5);
           ctx.fill();
           // Top steel pit crate face
-          ctx.fillStyle = '#94a3b8';
-          ctx.strokeStyle = '#e2e8f0';
+          ctx.fillStyle = '#8d9697';
+          ctx.strokeStyle = '#bcc2bf';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.roundRect(bx, by - 4, bw, bh, 8);
+          ctx.roundRect(bx, by - cell * .045, bw, bh, 5);
           ctx.fill();
           ctx.stroke();
-          // Cross brace & rivets
-          ctx.strokeStyle = '#475569';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(bx + 6, by + 2);
-          ctx.lineTo(bx + bw - 6, by + bh - 10);
-          ctx.moveTo(bx + bw - 6, by + 2);
-          ctx.lineTo(bx + 6, by + bh - 10);
-          ctx.stroke();
+          ctx.fillStyle = '#606b6d';
+          for (const offset of [.2, .44, .68]) {
+            ctx.fillRect(bx + bw * .15, by + bh * offset, bw * .7, Math.max(1, bh * .06));
+          }
         }
 
         // B. F1 Red-and-White Chicane Barrier (Solid)
@@ -1334,7 +1207,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
           ctx.roundRect(bx, by - 4, bw, bh, 5);
           ctx.clip();
           for (let sx = -bh; sx < bw + bh; sx += 12) {
-            ctx.fillStyle = Math.floor((sx + bh) / 12) % 2 === 0 ? '#e11d48' : '#ffffff';
+            ctx.fillStyle = Math.floor((sx + bh) / 12) % 2 === 0 ? '#a92542' : '#eae9df';
             ctx.beginPath();
             ctx.moveTo(bx + sx, by - 4);
             ctx.lineTo(bx + sx + 12, by - 4);
@@ -1384,94 +1257,58 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
           ctx.fill();
         }
 
-        // D. Turbo Boost Jump Ramp (Jumpable)
-        const ramp = circuit.ramps.find((r) => r.x === gx && r.y === gy);
-        if (ramp) {
-          const rw = cell * 0.72;
-          const rh = cell * 0.56;
-          const rx = cx - rw / 2;
-          const ry = cy - rh / 2;
-          const grad = ctx.createLinearGradient(rx, ry, rx + rw, ry);
-          grad.addColorStop(0, '#334155');
-          grad.addColorStop(0.55, '#f59e0b');
-          grad.addColorStop(1, '#fde047');
-          ctx.fillStyle = grad;
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 2;
+        // Low painted ramp and a recessed brass star token.
+        if (circuit.ramps.some((ramp) => ramp.x === gx && ramp.y === gy)) {
+          const width = cell * .67;
+          const height = cell * .45;
+          const x = cx - width / 2;
+          const y = cy - height / 2;
+          ctx.fillStyle = '#5e4526';
           ctx.beginPath();
-          ctx.roundRect(rx, ry, rw, rh, 7);
+          ctx.roundRect(x, y + 4, width, height, 4);
           ctx.fill();
-          ctx.stroke();
-
-          // Animated Boost Chevrons
-          const pulse = 0.55 + Math.sin(animTime * 6) * 0.45;
-          ctx.strokeStyle = `rgba(15, 23, 42, ${pulse})`;
-          ctx.lineWidth = 2.8;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          [-rw * 0.16, rw * 0.1].forEach((off) => {
+          ctx.fillStyle = '#d7ae65';
+          ctx.beginPath();
+          ctx.roundRect(x, y, width, height, 4);
+          ctx.fill();
+          ctx.strokeStyle = '#72572d';
+          ctx.lineWidth = Math.max(1, cell * .022);
+          for (const heightRatio of [.27, .5, .73]) {
+            const inset = width * heightRatio * .19;
             ctx.beginPath();
-            ctx.moveTo(cx + off - 5, cy - 7);
-            ctx.lineTo(cx + off + 4, cy);
-            ctx.lineTo(cx + off - 5, cy + 7);
+            ctx.moveTo(x + width * .12 + inset, y + height * heightRatio);
+            ctx.lineTo(x + width * .88 - inset, y + height * heightRatio);
             ctx.stroke();
-          });
+          }
         }
 
-        // E. Golden Championship Star
-        const starIdx = circuit.stars.findIndex((st) => st.x === gx && st.y === gy);
+        const starIdx = circuit.stars.findIndex((star) => star.x === gx && star.y === gy);
         if (starIdx >= 0 && !botVisRef.current.collectedStars.has(starIdx)) {
-          const bob = Math.sin(animTime * 4.5 + gx) * 3.5;
-          const r = cell * 0.24;
-          ctx.save();
-          ctx.fillStyle = 'rgba(2, 6, 23, 0.4)';
+          const radius = cell * .22;
+          ctx.fillStyle = '#171a1b';
           ctx.beginPath();
-          ctx.ellipse(cx, cy + r * 0.75, r * 0.7, r * 0.32, 0, 0, Math.PI * 2);
+          ctx.arc(cx, cy + 3, radius + 1, 0, Math.PI * 2);
           ctx.fill();
-
-          ctx.shadowColor = '#facc15';
-          ctx.shadowBlur = 14;
-          ctx.fillStyle = '#facc15';
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 2;
+          ctx.fillStyle = '#e3bb69';
+          ctx.strokeStyle = '#f4dca1';
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.arc(cx, cy - 3 + bob, r, 0, Math.PI * 2);
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = '#fffbeb';
+          ctx.fillStyle = '#623e18';
           ctx.beginPath();
-          for (let i = 0; i < 10; i++) {
-            const ang = (i * Math.PI) / 5 - Math.PI / 2;
-            const rad = i % 2 === 0 ? r * 0.62 : r * 0.28;
-            const px = cx + Math.cos(ang) * rad;
-            const py = cy - 3 + bob + Math.sin(ang) * rad;
-            if (i === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
+          for (let side = 0; side < 10; side++) {
+            const angle = side * Math.PI / 5 - Math.PI / 2;
+            const pointRadius = radius * (side % 2 === 0 ? .68 : .31);
+            const x = cx + Math.cos(angle) * pointRadius;
+            const y = cy + Math.sin(angle) * pointRadius;
+            if (side === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
           }
           ctx.closePath();
           ctx.fill();
-          ctx.restore();
-        }
-
-        // F. Overhead GOAL Finish Gantry Banner
-        if (gx === circuit.goal.x && gy === circuit.goal.y) {
-          ctx.save();
-          const gw = cell * 0.82;
-          const gh = cell * 0.34;
-          ctx.fillStyle = '#0f172a';
-          ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(cx - gw / 2, ty - gh * 0.55, gw, gh, 5);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#facc15';
-          ctx.font = `900 ${Math.max(10, Math.floor(cell * 0.2))}px "Barlow Condensed", sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('🏁 GOAL', cx, ty - gh * 0.55 + gh / 2 + 0.5);
-          ctx.restore();
         }
       };
 
@@ -1505,20 +1342,19 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       );
       ctx.fill();
 
-      // Green forward direction arrow on tarmac
-      const dv = DIRS[bot.dir];
-      const ahead = cellCenter(bot.x + dv.dx * 0.52, bot.y + dv.dy * 0.52, 0, m);
-      ctx.strokeStyle = '#22c55e';
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
+      const direction = DIRS[bot.dir];
+      const pointer = cellCenter(bot.x + direction.dx * .35, bot.y + direction.dy * .35, 0, m);
+      ctx.save();
+      ctx.translate(pointer.cx, pointer.cy);
+      ctx.rotate((bot.dir + 1) * Math.PI / 2);
+      ctx.fillStyle = '#f3a4b4';
       ctx.beginPath();
-      ctx.moveTo(groundPos.cx, groundPos.cy);
-      ctx.lineTo(ahead.cx, ahead.cy);
-      ctx.stroke();
-      ctx.fillStyle = '#22c55e';
-      ctx.beginPath();
-      ctx.arc(ahead.cx, ahead.cy, 4.2, 0, Math.PI * 2);
+      ctx.moveTo(0, -8 * s);
+      ctx.lineTo(-6 * s, 4 * s);
+      ctx.lineTo(6 * s, 4 * s);
+      ctx.closePath();
       ctx.fill();
+      ctx.restore();
 
       // Jump jet flame when airborne
       if (bot.z > 0.05) {
@@ -1534,8 +1370,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
         ctx.shadowBlur = 0;
       }
 
-      const idleBob = isSimulating ? 0 : Math.sin(animTime * 4.5) * 2;
-      ctx.translate(rx, ry + idleBob);
+      ctx.translate(rx, ry);
 
       // Tires
       ctx.fillStyle = '#0f172a';
@@ -1642,34 +1477,20 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
     rafId = requestAnimationFrame(drawFrame);
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      observer.disconnect();
     };
-  }, [phase, circuit, showPathGuide, isSimulating]);
+  }, [phase, circuit, showPathGuide]);
 
   // ============================================================================
   // RIGHT SIDEBAR: F1 LIVE TIMING TOWER LEADERBOARD (Matches ProjectorPage!)
   // ============================================================================
   const LeaderboardCard = (
-    <div className="rounded-2xl border-2 border-slate-900/15 bg-white shadow-lg flex flex-col flex-1 min-h-0 overflow-hidden">
-      <div className="px-3.5 py-2.5 bg-gradient-to-r from-rose-600 via-rose-500 to-orange-500 flex items-center justify-between border-b border-rose-700/30 shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="text-sm">🏁</span>
-          <span
-            className="font-display text-sm font-black italic tracking-wider text-white uppercase"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            LIVE TELEMETRY
-          </span>
-          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-black/25 text-emerald-200 font-bold">
-            ● SYNCED
-          </span>
-        </div>
-        <span className="font-mono text-xs font-black text-amber-200">
-          #{myRank} / {leaderboard.length}
-        </span>
+    <div className="robo-panel robo-standings">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="robo-section-title">Timing tower</h2>
+        <span className="font-mono text-xs text-slate-500">P{myRank} / {leaderboard.length}</span>
       </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5 bg-slate-50">
+      <div className="space-y-1.5">
         {leaderboard.map((entry, idx) => {
           const livery = getLivery(entry.livery_index);
           const rankBadge =
@@ -1731,17 +1552,17 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   // ============================================================================
   return (
     <div
-      className={`min-h-screen lg:h-screen w-full gp-sky-backdrop text-slate-900 flex flex-col lg:overflow-hidden relative ${
+      className={`min-h-screen lg:min-h-dvh w-full robo-cockpit text-slate-900 flex flex-col relative ${
         starLapRemainingSec > 0 ? 'star-lap-pulse' : ''
       }`}
     >
       {/* Top F1 Red-and-White Kerb Border */}
-      <div className="f1-kerb-stripe h-2.5 w-full shrink-0" aria-hidden="true" />
+      <div className="robo-kerb h-1.5 w-full shrink-0" aria-hidden="true" />
 
       {/* Floating Drag Ghost for Assembly */}
       <div
         ref={dragGhostRef}
-        className="fixed pointer-events-none z-50 w-24 h-24 -translate-x-1/2 -translate-y-1/2 scale-110 drop-shadow-[0_12px_24px_rgba(15,23,42,0.45)]"
+        className="fixed pointer-events-none z-50 w-24 h-24 -translate-x-1/2 -translate-y-1/2 drop-shadow-lg"
         style={{ display: 'none' }}
       />
 
@@ -1765,7 +1586,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       )}
 
       {/* PIT-WALL TELEMETRY HEADER BAR (Matches PlayerPage.tsx!) */}
-      <header className="shrink-0 bg-slate-950 px-4 py-2.5 text-white shadow-md border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <header className="robo-header">
         {/* Left: Seat, Team & Live Ticker */}
         <div className="flex items-center gap-3 min-w-0">
           <span className="font-mono text-sm font-black text-rose-500 shrink-0">
@@ -1780,26 +1601,9 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
           </div>
         </div>
 
-        {/* Center: CODE HEIST × ROBO-IGNITE POWER-UP Logo */}
-        <div className="flex flex-col items-center">
-          <div className="flex items-center gap-2 italic tracking-tight">
-            <div className="checkered-flag w-6 h-4 -skew-x-12 rounded-xs hidden sm:block" />
-            <h1
-              className="font-display text-2xl sm:text-3xl font-black italic leading-none"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              <span className="bg-gradient-to-b from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">
-                ROBO-IGNITE
-              </span>
-              <span className="ml-1.5 bg-gradient-to-b from-rose-400 via-rose-500 to-red-600 bg-clip-text text-transparent">
-                POWER-UP
-              </span>
-            </h1>
-            <div className="checkered-flag w-6 h-4 -skew-x-12 rounded-xs hidden sm:block" />
-          </div>
-          <span className="text-[9px] font-bold tracking-[0.22em] text-slate-400 uppercase">
-            Vault 1 · Stage 1 · Pit-Crew Robotics
-          </span>
+        <div className="robo-title">
+          <span>Vault 1 · Game 1{vaultFragmentCount !== undefined && ` · ${vaultFragmentCount}/5 key fragments`}</span>
+          <h1><Flag size={22} aria-hidden="true" /> Robo-Ignite <strong>Power-Up</strong></h1>
         </div>
 
         {/* Right: Buffs, Timer, Score, Rank, Audio, Fullscreen */}
@@ -1829,7 +1633,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
 
           <div className="text-right">
             <span className="block text-[9px] font-bold text-slate-400">
-              {starLapRemainingSec > 0 ? '★ STAR LAP (+25)' : 'TIME LEFT'}
+              {starLapRemainingSec > 0 ? 'Star lap (+25)' : clockFormatted === 'Practice' ? 'Mode' : 'Time left'}
             </span>
             <span
               className={`font-mono text-lg font-black tabular-nums ${
@@ -1841,12 +1645,9 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
           </div>
 
           <div className="text-right">
-            <span className="block text-[9px] font-bold text-slate-400">SCORE · #{myRank}</span>
+            <span className="block text-[9px] font-bold text-slate-400">Score · #{myRank}</span>
             <span className="font-mono text-lg font-black tabular-nums text-emerald-400">
               {team.score}
-              {localPoints > 0 && (
-                <span className="text-[10px] text-sky-300 ml-1">(+{localPoints})</span>
-              )}
             </span>
           </div>
 
@@ -1864,7 +1665,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
           <button
             type="button"
             onClick={toggleFullscreen}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
             className="rounded-lg border border-rose-500/60 bg-rose-600 hover:bg-rose-500 p-2 text-white shadow transition"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -1873,209 +1674,125 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       </header>
 
       {/* FULL-SCREEN MAIN WORKSPACE (3-PANE COCKPIT) */}
-      <div className="flex-1 min-h-0 p-2.5 sm:p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div className={`robo-workspace robo-workspace--${phase}`}>
         {phase === 'assembly' ? (
           <>
-            {/* LEFT: 01 SCATTERED PARTS */}
-            <div className="lg:col-span-4 rounded-2xl border-2 border-slate-900/15 bg-white p-3.5 shadow-lg flex flex-col min-h-0">
-              <div className="flex items-center justify-between mb-2 shrink-0">
-                <div className="inline-flex items-center gap-2">
-                  <span className="-skew-x-12 inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-xs font-black shadow-xs">
-                    <span className="skew-x-12 inline-block">01</span>
-                  </span>
-                  <h2
-                    className="font-display text-lg font-black italic tracking-tight uppercase text-slate-900"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    SCATTERED PARTS
-                  </h2>
-                </div>
-                <span className="font-mono text-xs font-black px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-300 text-slate-800">
-                  {placedCount} / 7
-                </span>
+            <section className="robo-panel robo-parts" aria-labelledby="robo-parts-title">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2">
+                <h2 id="robo-parts-title" className="robo-section-title">Parts tray</h2>
+                <span className="robo-tray-count" role="status">{placedCount} / {ROBOT_PARTS.length} fitted</span>
               </div>
 
-              <p className="text-xs text-slate-600 mb-2.5 shrink-0">
-                <strong className="text-rose-600">Drag &amp; drop</strong> each robot part into its holographic slot—or <strong className="text-slate-900">click part then slot</strong>.
-              </p>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2 flex-1 min-h-0 overflow-y-auto pr-0.5">
-                {shuffledParts.map((p) => {
-                  const isPlaced = Boolean(placedParts[p.id]);
-                  const isSelected = selectedPartId === p.id;
-                  return (
-                    <div
-                      key={p.id}
-                      onPointerDown={(e) => {
-                        if (isPlaced) return;
-                        e.preventDefault();
-                        soundEngine.playCountdownLight(1);
-                        setSelectedPartId(p.id);
-                        pointerDragPartRef.current = p.id;
-                        if (dragGhostRef.current) {
-                          dragGhostRef.current.innerHTML = p.svg;
-                          dragGhostRef.current.style.left = `${e.clientX}px`;
-                          dragGhostRef.current.style.top = `${e.clientY}px`;
-                          dragGhostRef.current.style.display = 'block';
-                        }
-                      }}
-                      className={`part-card rounded-xl border-2 p-2 flex flex-col items-center justify-center gap-1 cursor-grab ${
-                        isPlaced
-                          ? 'part-placed bg-slate-100 border-slate-200'
-                          : isSelected
-                            ? 'bg-amber-50 border-amber-500 shadow-md -translate-y-0.5'
-                            : 'bg-slate-50 border-slate-200 hover:border-rose-500 hover:bg-white'
-                      }`}
-                    >
-                      <div
-                        className="w-14 h-12 sm:w-16 sm:h-14 flex items-center justify-center pointer-events-none"
-                        dangerouslySetInnerHTML={{ __html: p.svg }}
-                      />
-                      <div className="text-[11px] font-extrabold tracking-wide text-slate-800 pointer-events-none">
-                        {p.label}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="mt-2.5 pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleHintSlot}
-                  className="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs font-extrabold flex items-center gap-1.5 transition"
-                >
-                  <Lightbulb className="w-3.5 h-3.5" /> SLOT HINT
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetAssembly}
-                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-extrabold flex items-center gap-1.5 transition"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> RESET
-                </button>
-              </div>
-            </div>
-
-            {/* CENTER: 02 PIT-GARAGE ASSEMBLY STATION */}
-            <div className="lg:col-span-5 rounded-2xl border-2 border-slate-900/15 bg-white p-3.5 shadow-lg flex flex-col min-h-[380px]">
-              <div className="flex items-center justify-between mb-2 shrink-0">
-                <div className="inline-flex items-center gap-2">
-                  <span className="-skew-x-12 inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-xs font-black shadow-xs">
-                    <span className="skew-x-12 inline-block">02</span>
-                  </span>
-                  <h2
-                    className="font-display text-lg font-black italic tracking-tight uppercase text-slate-900"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    PIT GARAGE ASSEMBLY
-                  </h2>
-                </div>
-                <span
-                  className={`font-mono text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
-                    powerChecked
-                      ? 'bg-emerald-100 border-emerald-400 text-emerald-800'
-                      : 'bg-slate-100 border-slate-300 text-slate-700'
-                  }`}
-                >
-                  {powerChecked ? '✓ BOT READY' : 'HOLOGRAM BAY'}
-                </span>
-              </div>
-
-              <div className="relative flex-1 min-h-0 flex items-center justify-center rounded-xl bg-slate-900 border-2 border-slate-800 overflow-hidden">
-                <div
-                  className="absolute inset-0 pointer-events-none opacity-25"
-                  style={{
-                    background:
-                      'repeating-linear-gradient(0deg, rgba(56,189,248,0.12) 0px, rgba(56,189,248,0.12) 1px, transparent 1px, transparent 6px)',
-                  }}
-                />
-                <div className="absolute bottom-4 w-64 h-12 rounded-[100%] border-2 border-rose-500/60 bg-rose-500/15 shadow-[0_0_30px_rgba(225,29,72,0.35)] pointer-events-none" />
-
-                <div
-                  className={`relative w-[300px] h-[380px] select-none scale-90 sm:scale-100 ${
-                    powerSurging ? 'power-surge-active float-bob' : ''
-                  }`}
-                >
-                  <svg viewBox="0 0 300 380" className="absolute inset-0 w-full h-full pointer-events-none">
-                    <line x1="150" y1="108" x2="150" y2="128" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" opacity="0.65" />
-                    <line x1="90" y1="155" x2="112" y2="155" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" opacity="0.65" />
-                    <line x1="188" y1="155" x2="210" y2="155" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" opacity="0.65" />
-                    <line x1="126" y1="224" x2="126" y2="242" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" opacity="0.65" />
-                    <line x1="174" y1="224" x2="174" y2="242" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" opacity="0.65" />
-                    <line x1="150" y1="298" x2="150" y2="314" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" opacity="0.65" />
-                    <g>
-                      <rect
-                        x="106"
-                        y="122"
-                        width="88"
-                        height="104"
-                        rx="22"
-                        fill={powerChecked ? '#f8fafc' : 'rgba(14,165,233,0.12)'}
-                        stroke={powerChecked ? '#22c55e' : '#38bdf8'}
-                        strokeWidth="2.5"
-                      />
-                      <rect x="118" y="134" width="64" height="80" rx="14" fill="rgba(15,23,42,0.75)" stroke="rgba(56,189,248,0.5)" strokeWidth="1.5" />
-                      <rect x="134" y="110" width="32" height="14" rx="5" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.5" />
-                      <path d="M114 218 L186 218 L178 236 L122 236 Z" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.5" />
-                    </g>
-                  </svg>
-
-                  {SLOT_DEFS.map((def) => {
-                    const isFilled = Boolean(placedParts[def.id]);
-                    const partObj = ROBOT_PARTS.find((p) => p.id === def.id);
-                    const isHover = hoverSlotId === def.id || hintSlotId === def.id;
-                    const isErr = errorSlotId === def.id;
-
+              <div className="robo-tray">
+                <p className="robo-tray-instruction">
+                  {placedCount === ROBOT_PARTS.length
+                    ? 'All parts fitted'
+                    : selectedPartId ? 'Choose a mount on the robot' : 'Drag or tap a part'}
+                </p>
+                <div className="robo-part-grid">
+                  {shuffledParts.map((part) => {
+                    const fitted = Boolean(placedParts[part.id]);
                     return (
-                      <div
-                        key={def.id}
-                        ref={(el) => {
-                          slotRefs.current[def.id] = el;
-                        }}
+                      <button
+                        key={part.id}
+                        type="button"
+                        disabled={fitted}
+                        aria-pressed={selectedPartId === part.id}
+                        aria-label={fitted ? `${part.label}, fitted` : part.label}
                         onClick={() => {
-                          if (selectedPartId && !isFilled) {
-                            attemptPlacePart(selectedPartId, def.id);
+                          if (selectedPartId !== part.id) soundEngine.playGameCue('control');
+                          setSelectedPartId(part.id);
+                        }}
+                        onPointerDown={(e) => {
+                          if (fitted || !e.isPrimary || e.button !== 0 || e.pointerType === 'touch') return;
+                          soundEngine.playGameCue('control');
+                          setSelectedPartId(part.id);
+                          pointerDragPartRef.current = part.id;
+                          if (dragGhostRef.current) {
+                            dragGhostRef.current.innerHTML = part.svg;
+                            dragGhostRef.current.style.left = `${e.clientX}px`;
+                            dragGhostRef.current.style.top = `${e.clientY}px`;
+                            dragGhostRef.current.style.display = 'block';
                           }
                         }}
-                        style={def.style}
-                        className={`holo-slot absolute rounded-2xl flex flex-col items-center justify-center cursor-pointer ${
-                          isFilled ? 'slot-filled' : 'slot-empty'
-                        } ${isHover && !isFilled ? 'slot-hover' : ''} ${isErr ? 'slot-error' : ''}`}
+                        className={part.id === 'wheels' ? 'robo-part robo-part--axle' : 'robo-part'}
                       >
-                        {isFilled && partObj ? (
-                          <div
-                            className="w-full h-full p-0.5"
-                            dangerouslySetInnerHTML={{ __html: partObj.svg }}
-                          />
-                        ) : (
-                          <span
-                            className={`font-mono text-[9px] font-bold tracking-wider uppercase text-center leading-tight whitespace-pre-line ${
-                              def.isCore ? 'text-amber-300' : 'text-sky-300'
-                            }`}
-                          >
-                            {def.labelHtml}
+                        {fitted ? (
+                          <span className="robo-part-art robo-part-fitted" aria-hidden="true">
+                            <Check size={16} strokeWidth={1.75} />
                           </span>
+                        ) : (
+                          <span className="robo-part-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: part.svg }} />
                         )}
-                      </div>
+                        <span className="robo-part-label">{part.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="robo-tray-actions">
+                  <button type="button" onClick={handleResetAssembly} className="robo-tray-reset">
+                    <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" /> Reset assembly
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section className="robo-panel robo-main robo-assembly" aria-labelledby="robo-assembly-title">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 id="robo-assembly-title" className="robo-section-title">Assembly bay</h2>
+                {powerChecked && <span className="text-xs font-semibold text-emerald-800">Robot ready</span>}
+              </div>
+
+              <div className="robo-workbench">
+                <div className="robo-chassis" ref={chassisRef}>
+                  <RoboChassis powered={powerChecked} />
+                  {CHASSIS_MOUNTS.map(({ id, label, bounds: [left, top, width, height], center: [x, y] }) => {
+                    const part = ROBOT_PARTS.find((item) => item.id === id)!;
+                    const fitted = Boolean(placedParts[id]);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        data-robo-mount={id}
+                        aria-label={fitted ? `${label}, part fitted` : label}
+                        disabled={fitted || !selectedPartId}
+                        className="robo-mount"
+                        data-fitted={fitted || undefined}
+                        data-active={hoverSlotId === id || undefined}
+                        data-error={errorSlotId === id || undefined}
+                        onClick={() => {
+                          if (selectedPartId) attemptPlacePart(selectedPartId, id);
+                        }}
+                        style={{
+                          left: chassisPercent(left),
+                          top: chassisPercent(top),
+                          width: chassisPercent(width),
+                          height: chassisPercent(height),
+                        }}
+                      >
+                        <span className="robo-mount-marker" style={{
+                          left: `${(x - left) / width * 100}%`,
+                          top: `${(y - top) / height * 100}%`,
+                        }} aria-hidden="true" />
+                        {fitted && (
+                          <span className="robo-fitted-part" aria-hidden="true" dangerouslySetInnerHTML={{ __html: part.svg }} />
+                        )}
+                      </button>
                     );
                   })}
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* RIGHT: 03 DIAGNOSTICS + 06 LIVE TELEMETRY LEADERBOARD */}
-            <div className="lg:col-span-3 flex flex-col gap-3 min-h-0">
-              <div className="rounded-2xl border-2 border-slate-900/15 bg-white p-3.5 shadow-lg flex flex-col gap-2.5 shrink-0">
+            {/* RIGHT: 03 Diagnostics + 06 LIVE TELEMETRY LEADERBOARD */}
+            <div className="robo-sidebar">
+              <div className="robo-panel gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="-skew-x-12 inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-xs font-black shadow-xs">
-                    <span className="skew-x-12 inline-block">03</span>
-                  </span>
                   <h2
-                    className="font-display text-lg font-black italic tracking-tight uppercase text-slate-900"
-                    style={{ fontFamily: 'var(--font-display)' }}
+                    className="robo-section-title"
                   >
-                    DIAGNOSTICS
+                    Diagnostics
                   </h2>
                 </div>
 
@@ -2131,28 +1848,22 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                   type="button"
                   disabled={placedCount < 7 || powerChecked}
                   onClick={handlePowerCheck}
-                  className={`w-full py-2.5 px-3 rounded-xl font-display text-base font-black italic tracking-wide uppercase transition flex items-center justify-center gap-1.5 ${
-                    powerChecked
-                      ? 'bg-emerald-100 text-emerald-800 border-2 border-emerald-400 cursor-default'
-                      : placedCount === 7
-                        ? 'bg-gradient-to-b from-amber-400 to-orange-500 hover:brightness-105 text-slate-950 shadow-[0_4px_0_#9a3412] animate-pulse cursor-pointer'
-                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  }`}
+                  className="robo-primary w-full"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   <Zap className="w-4 h-4" />
-                  <span>{powerChecked ? 'POWER NOMINAL ✓' : 'RUN POWER CHECK'}</span>
+                  <span>{powerChecked ? 'Power check passed' : 'Run power check'}</span>
                 </button>
 
                 {powerChecked && (
                   <button
                     type="button"
                     onClick={handleDeployToArena}
-                    className="w-full py-2.5 px-3 rounded-xl font-display text-base font-black italic tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white shadow-[0_4px_0_#9f1239] cursor-pointer"
+                    className="robo-primary w-full"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
-                    <span>🏎️</span>
-                    <span>DEPLOY TO START GRID</span>
+                    <Flag size={16} aria-hidden="true" />
+                    <span>Deploy to track</span>
                   </button>
                 )}
               </div>
@@ -2163,17 +1874,13 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
         ) : (
           <>
             {/* LEFT: 04 COMMAND PROGRAMMING */}
-            <div className="lg:col-span-4 rounded-2xl border-2 border-slate-900/15 bg-white p-3.5 shadow-lg flex flex-col gap-2.5 min-h-0">
+            <div className="robo-panel robo-commands">
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <div className="inline-flex items-center gap-2">
-                  <span className="-skew-x-12 inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-xs font-black shadow-xs">
-                    <span className="skew-x-12 inline-block">04</span>
-                  </span>
                   <h2
-                    className="font-display text-lg font-black italic tracking-tight uppercase text-slate-900"
-                    style={{ fontFamily: 'var(--font-display)' }}
+                    className="robo-section-title"
                   >
-                    RACE COMMANDS
+                    Race commands
                   </h2>
                 </div>
 
@@ -2184,6 +1891,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                   <button
                     type="button"
                     onClick={() => setSimSpeed((s) => (s === 1 ? 2 : 1))}
+                    aria-label={`Simulation speed ${simSpeed} times`}
                     className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-[11px] font-mono font-bold text-amber-300 flex items-center gap-1"
                   >
                     <Gauge className="w-3 h-3" /> {simSpeed}×
@@ -2195,7 +1903,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                 {/* Palette */}
                 <div className="col-span-5 flex flex-col gap-1.5 min-h-0 overflow-y-auto pr-0.5">
                   <div className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase shrink-0">
-                    CLICK OR DRAG
+                    Add commands
                   </div>
                   {PALETTE_ORDER.map((cmd) => {
                     const meta = CMD_META[cmd];
@@ -2203,14 +1911,15 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                       <button
                         key={cmd}
                         type="button"
-                        draggable={!isSimulating}
+                        disabled={isSimulating || submitting || savedFinish}
+                        draggable={!isSimulating && !submitting && !savedFinish}
                         onDragStart={(e) => {
                           e.dataTransfer.setData('text/plain', `PALETTE:${cmd}`);
                         }}
                         onClick={() => addCommand(cmd)}
-                        className={`rounded-xl border px-2.5 py-2 text-left text-[11px] font-extrabold tracking-wide flex items-center gap-1.5 shrink-0 transition active:translate-y-0.5 ${meta.btnStyle}`}
+                        className="robo-command-button"
                       >
-                        <span className="text-xs">{meta.icon}</span>
+                        <meta.icon size={16} aria-hidden="true" />
                         <span className="truncate">{meta.label}</span>
                       </button>
                     );
@@ -2226,7 +1935,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                 <div className="col-span-7 flex flex-col bg-slate-950 border-2 border-slate-800 rounded-xl overflow-hidden min-h-0">
                   <div className="px-2.5 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0">
                     <span className="font-mono text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-                      &lt;/&gt; RACE SEQUENCE
+                      &lt;/&gt; Program
                     </span>
                     <button
                       type="button"
@@ -2260,9 +1969,8 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                   >
                     {programBlocks.length === 0 ? (
                       <div className="h-full flex flex-col items-center justify-center text-center p-3 border-2 border-dashed border-slate-700 rounded-xl text-slate-400">
-                        <div className="text-xl mb-1">🏎️</div>
                         <div className="text-[11px] font-bold text-slate-300">
-                          DROP OR CLICK BLOCKS
+                          Add a command to begin
                         </div>
                       </div>
                     ) : (
@@ -2309,7 +2017,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                             >
                               {isActive ? '▶' : idx + 1}
                             </span>
-                            <span className="text-xs">{meta.icon}</span>
+                            <meta.icon size={16} aria-hidden="true" />
                             <span className={`flex-1 font-bold truncate ${meta.codeColor}`}>
                               {meta.label}
                             </span>
@@ -2320,6 +2028,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                             >
                               <button
                                 type="button"
+                                aria-label={`Move line ${idx + 1} up`}
                                 onClick={() => moveCommand(idx, -1)}
                                 className="w-4 h-4 rounded hover:bg-slate-700 text-slate-400 hover:text-white text-[9px]"
                               >
@@ -2327,6 +2036,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                               </button>
                               <button
                                 type="button"
+                                aria-label={`Move line ${idx + 1} down`}
                                 onClick={() => moveCommand(idx, 1)}
                                 className="w-4 h-4 rounded hover:bg-slate-700 text-slate-400 hover:text-white text-[9px]"
                               >
@@ -2334,6 +2044,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                               </button>
                               <button
                                 type="button"
+                                aria-label={`Remove line ${idx + 1}`}
                                 onClick={() => removeCommand(idx)}
                                 className="w-4 h-4 rounded hover:bg-rose-600 text-slate-400 hover:text-white text-[9px]"
                               >
@@ -2349,17 +2060,19 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                   <div className="p-2 bg-slate-900 border-t border-slate-800 flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      disabled={isSimulating || submitting}
+                      disabled={isSimulating || submitting || savedFinish}
                       onClick={() => void runSimulation()}
-                      className="flex-1 py-2 px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 disabled:opacity-50 text-white font-display text-sm font-black italic tracking-wide shadow-[0_3px_0_#065f46] transition flex items-center justify-center gap-1 cursor-pointer"
+                      className="robo-primary flex-1"
                       style={{ fontFamily: 'var(--font-display)' }}
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>{submitting ? 'SYNCING...' : 'LIGHTS OUT & RUN'}</span>
+                      <span>{submitting ? 'Saving score…' : savedFinish ? 'Score saved' : isSimulating ? 'Running…' : 'Run program'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => resetRobotPosition(true)}
+                      disabled={isSimulating || submitting || savedFinish}
+                      aria-label="Reset robot position"
                       className="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold transition"
                     >
                       ↺
@@ -2369,103 +2082,63 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
               </div>
             </div>
 
-            {/* CENTER: 05 GRAND PRIX 3D CIRCUIT MAP */}
-            <div className="lg:col-span-5 rounded-2xl border-2 border-slate-900/15 bg-white p-3.5 shadow-lg flex flex-col gap-2 min-h-[380px]">
-              <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <div className="inline-flex items-center gap-2 min-w-0">
-                  <span className="-skew-x-12 inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-xs font-black shadow-xs">
-                    <span className="skew-x-12 inline-block">05</span>
-                  </span>
-                  <div className="min-w-0">
-                    <h2
-                      className="font-display text-base sm:text-lg font-black italic tracking-tight uppercase text-slate-900 truncate leading-none"
-                      style={{ fontFamily: 'var(--font-display)' }}
+            <section className="robo-panel robo-main robo-track" aria-labelledby="robo-circuit-title">
+              <div className="robo-track-heading">
+                <div>
+                  <h2 id="robo-circuit-title" className="robo-section-title">
+                    {circuit.title.replace(/^GAME MAP • /, '').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                  </h2>
+                  <p>{circuit.subtitle}</p>
+                </div>
+                <div className="robo-track-actions">
+                  {circuit.guidePath.length > 1 && (
+                    <button
+                      type="button"
+                      aria-pressed={showPathGuide}
+                      onClick={() => setShowPathGuide((visible) => !visible)}
                     >
-                      {circuit.title}
-                    </h2>
-                    <div className="text-[11px] text-slate-500 truncate mt-0.5">{circuit.subtitle}</div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playCountdownLight(1);
-                      setShowPathGuide((v) => !v);
-                    }}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition ${
-                      showPathGuide
-                        ? 'bg-sky-100 border-sky-400 text-sky-900'
-                        : 'bg-slate-100 border-slate-300 text-slate-600'
-                    }`}
-                  >
-                    💡 GUIDE: {showPathGuide ? 'ON' : 'OFF'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isSimulating}
-                    onClick={() => setPhase('assembly')}
-                    className="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 transition"
-                  >
-                    🔧 BOT
+                      <Route size={15} aria-hidden="true" /> Route guide
+                    </button>
+                  )}
+                  <button type="button" disabled={isSimulating} onClick={() => setPhase('assembly')}>
+                    <Wrench size={15} aria-hidden="true" /> Assembly
                   </button>
                 </div>
               </div>
 
-              <div
-                ref={wrapRef}
-                className="relative flex-1 min-h-0 rounded-xl overflow-hidden bg-slate-900 border-2 border-slate-800 shadow-inner"
-              >
-                <canvas ref={canvasRef} className="block w-full h-full" />
-
-                <div className="absolute top-2.5 left-2.5 pointer-events-none flex flex-wrap items-center gap-1.5">
-                  <div className="px-2 py-1 rounded-lg bg-slate-950/85 border border-slate-700 text-[10px] font-mono text-slate-200">
-                    FACING: <span className="font-extrabold text-white">{hudFacing}</span>
-                  </div>
-                  <div className="px-2 py-1 rounded-lg bg-slate-950/85 border border-amber-400/60 text-[10px] font-mono text-amber-200">
-                    STARS:{' '}
-                    <span className="font-extrabold text-amber-300">
-                      {hudStars} / {circuit.stars.length}
-                    </span>
-                  </div>
+              <div className="robo-circuit-frame">
+                <div className="robo-circuit-readout">
+                  <span><Navigation size={15} aria-hidden="true" /> Heading <strong>{hudFacing}</strong></span>
+                  <span><Star size={15} aria-hidden="true" /> Stars <strong>{hudStars} / {circuit.stars.length}</strong></span>
                 </div>
-
-                <div className="absolute bottom-2 left-2 right-2 pointer-events-none flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
-                  <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-white/15 text-slate-100">
-                    <span>
-                      🟨/🔺 = <strong className="text-amber-300">JUMP</strong>
-                    </span>
-                    <span className="text-slate-500">|</span>
-                    <span>
-                      📦/🚧 = <strong className="text-rose-400">SOLID</strong>
-                    </span>
-                    <span className="text-slate-500">|</span>
-                    <span>
-                      ⭐ = <strong className="text-amber-300">BONUS</strong>
-                    </span>
-                  </div>
-                  <div className={`px-2.5 py-1 rounded-lg border font-extrabold ${statusPill.cls}`}>
-                    {statusPill.text}
-                  </div>
+                <div ref={wrapRef} className="robo-map" style={{ aspectRatio: `${circuit.cols} / ${circuit.rows}` }}>
+                  <canvas
+                    ref={canvasRef}
+                    role="img"
+                    aria-label={describeCircuit(circuit)}
+                  />
+                </div>
+                <div className="robo-circuit-footer">
+                  <span>Jump cones and ramps</span>
+                  <span className="robo-run-status" data-tone={runStatus.tone} role="status">{runStatus.text}</span>
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* RIGHT: CIRCUIT TELEMETRY + 06 LIVE TELEMETRY LEADERBOARD */}
-            <div className="lg:col-span-3 flex flex-col gap-3 min-h-0">
-              <div className="rounded-2xl border-2 border-slate-900/15 bg-white p-3 shadow-lg shrink-0">
+            {/* RIGHT: Circuit telemetry + 06 LIVE TELEMETRY LEADERBOARD */}
+            <div className="robo-sidebar">
+              <div className="robo-panel">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] font-extrabold tracking-wider text-rose-600 uppercase">
-                    CIRCUIT TELEMETRY
+                    Circuit telemetry
                   </span>
                   <span className="font-mono text-[10px] font-bold text-slate-500">
-                    Attempt {puzzle.attempts + 1} / {puzzle.max_attempts}
+                    Run {puzzle.attempts + 1}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5 text-center">
                   <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[9px] font-bold text-slate-500">MAX PTS</div>
+                    <div className="text-[9px] font-bold text-slate-500">Max points</div>
                     <div className="font-mono text-sm font-black text-emerald-700">
                       {puzzle.max_points}
                     </div>
@@ -2491,26 +2164,23 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
         )}
       </div>
 
-      {/* COMPACT BOTTOM CORE RACE FLOW BAR + KERB */}
-      <footer className="shrink-0 px-2.5 sm:px-3 pb-2">
-        <div className="rounded-xl border-2 border-slate-900/15 bg-white px-3 py-1.5 shadow flex flex-wrap items-center gap-2">
+      {/* COMPACT BOTTOM CORE Race flow BAR + KERB */}
+      <footer className="robo-footer">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-1.5 mr-2 shrink-0">
-            <span className="-skew-x-12 inline-block px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-black">
-              <span className="skew-x-12 inline-block">07</span>
-            </span>
             <span className="text-[11px] font-extrabold tracking-wider uppercase text-slate-800">
-              RACE FLOW
+              Race flow
             </span>
           </div>
 
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 flex-1">
             {[
-              { icon: '🔧', label: 'Scatter Parts' },
-              { icon: '⚙️', label: 'Assemble Bot' },
-              { icon: '🏎️', label: 'Deploy Grid' },
-              { icon: '</>', label: 'Commands' },
-              { icon: '▶', label: 'Run Sim' },
-              { icon: '🏁', label: 'Reach Goal' },
+              { label: 'Parts' },
+              { label: 'Assembly' },
+              { label: 'Grid' },
+              { label: 'Program' },
+              { label: 'Run' },
+              { label: 'Finish' },
             ].map((st, idx) => (
               <div
                 key={st.label}
@@ -2522,7 +2192,6 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
                       : 'bg-slate-100 border-slate-200 text-slate-500'
                 }`}
               >
-                <span>{st.icon}</span>
                 <span className="truncate">{st.label}</span>
               </div>
             ))}
@@ -2530,7 +2199,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
         </div>
       </footer>
 
-      <div className="f1-kerb-stripe h-2.5 w-full shrink-0" aria-hidden="true" />
+      <div className="robo-kerb h-1.5 w-full shrink-0" aria-hidden="true" />
     </div>
   );
 };

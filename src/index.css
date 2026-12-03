@@ -120,3 +120,150 @@
     animation: none;
   }
 }
+
+/* ============================================================================ */
+/* 3D GRAND PRIX PROJECTOR DISPLAY STYLES                                       */
+/* ============================================================================ */
+.font-racing {
+  font-family: 'Russo One', sans-serif;
+}
+.font-hud {
+  font-family: 'Chakra Petch', sans-serif;
+}
+.font-mono-code {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.car-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  transition: opacity 0.12s ease;
+  will-change: transform, left, top;
+  white-space: nowrap;
+}
+
+.glass-panel {
+  background: linear-gradient(155deg, rgba(11, 18, 34, 0.84), rgba(15, 23, 42, 0.72));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.logo-code {
+  background: linear-gradient(180deg, #ffffff 15%, #cbd5e1 85%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(15, 23, 42, 0.9));
+}
+.logo-heist {
+  background: linear-gradient(180deg, #ff546e 10%, #e11d48 85%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(69, 10, 10, 0.95));
+}
+
+.checkered-strip {
+  background-image:
+    linear-gradient(45deg, #fff 25%, transparent 25%),
+    linear-gradient(-45deg, #fff 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #fff 75%),
+    linear-gradient(-45deg, transparent 75%, #fff 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+  background-color: #0f172a;
+}
+
+@keyframes bannerPop {
+  0% { transform: translate(-50%, -30px) scale(0.86) skewX(-8deg); opacity: 0; }
+  14% { transform: translate(-50%, 0) scale(1.03) skewX(-8deg); opacity: 1; }
+  22% { transform: translate(-50%, 0) scale(1) skewX(-8deg); opacity: 1; }
+  85% { transform: translate(-50%, 0) scale(1) skewX(-8deg); opacity: 1; }
+  100% { transform: translate(-50%, -18px) scale(0.95) skewX(-8deg); opacity: 0; }
+}
+.banner-active {
+  animation: bannerPop 3.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes starPulse {
+  0%, 100% { box-shadow: inset 0 0 36px rgba(250, 204, 21, 0.55); }
+  50% { box-shadow: inset 0 0 72px rgba(245, 158, 11, 0.85); }
+}
+.star-lap-frame {
+  animation: starPulse 1.2s ease-in-out infinite;
+}
+
+.timing-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.timing-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+}
+.timing-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+}
+
+.f1-light-on {
+  background: radial-gradient(circle at 35% 35%, #ff8597, #ff1e38 60%, #990014 100%);
+  box-shadow: 0 0 28px #ff1e38, 0 0 55px rgba(255, 30, 56, 0.8);
+}
+.f1-light-go {
+  background: radial-gradient(circle at 35% 35%, #86efac, #10b981 60%, #047857 100%);
+  box-shadow: 0 0 32px #10b981, 0 0 65px rgba(16, 185, 129, 0.9);
+}
+
+/* F1 Scratch Pass Ticket & 3D Flip Utilities */
+.font-ticket-display {
+  font-family: 'Chakra Petch', sans-serif;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  transform: skewX(-8deg);
+}
+
+.ticket-paper-texture {
+  background-image:
+    radial-gradient(rgba(0, 0, 0, 0.04) 1px, transparent 0),
+    radial-gradient(rgba(255, 255, 255, 0.15) 1px, transparent 0);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
+}
+
+.scratch-foil {
+  background: linear-gradient(
+    135deg,
+    #c5c3bc 0%,
+    #dfddd6 25%,
+    #b8b5ad 50%,
+    #dbd9d2 75%,
+    #c2c0b8 100%
+  );
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.ticket-flip-scene {
+  perspective: 1200px;
+}
+
+.ticket-flip-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ticket-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.ticket-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.ticket-face-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}

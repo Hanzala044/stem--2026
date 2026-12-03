@@ -1253,6 +1253,8 @@ DECLARE
   v_action TEXT := UPPER(TRIM(COALESCE(p_action, '')));
   v_paused_interval INTERVAL;
   v_announce TEXT;
+  v_wipe_teams BOOLEAN := COALESCE((p_meta->>'wipe_teams')::BOOLEAN, false);
+  v_team_rec RECORD;
 BEGIN
   IF NOT public.is_admin() THEN
     RETURN jsonb_build_object('ok', false, 'error', 'Unauthorized: Admin authentication required.');
@@ -1359,6 +1361,57 @@ BEGIN
 
       INSERT INTO public.race_events (batch_id, event_type, message)
       VALUES (p_batch_id, 'RACE_FINISH', 'CHECKERED FLAG! Official Grand Prix Podium Locked!');
+
+    WHEN 'RESET_BATCH' THEN
+      UPDATE public.batches
+      SET
+        status = 'LOBBY',
+        starts_at = NULL,
+        ends_at = NULL,
+        paused_at = NULL,
+        star_lap_until = NULL,
+        vault1_first_team_id = NULL,
+        vault2_first_team_id = NULL
+      WHERE id = p_batch_id
+      RETURNING * INTO v_batch;
+
+      DELETE FROM public.race_events WHERE batch_id = p_batch_id;
+
+      IF v_wipe_teams THEN
+        DELETE FROM public.teams WHERE batch_id = p_batch_id;
+      ELSE
+        DELETE FROM public.submissions
+        WHERE team_id IN (SELECT id FROM public.teams WHERE batch_id = p_batch_id);
+
+        UPDATE public.teams
+        SET
+          status = CASE WHEN session_token IS NOT NULL THEN 'SEATED' ELSE 'REGISTERED' END,
+          puzzle_seed = floor(random() * 900000 + 100000)::INT,
+          current_vault = 1,
+          current_stage = 0,
+          score = 0,
+          streak = 0,
+          breakdowns = 0,
+          shield_until_vault = 0,
+          pending_glitch_cards = 0,
+          nitro_active = FALSE,
+          frozen_until = NULL,
+          freeze_reason = NULL,
+          freeze_by = NULL,
+          glitch_until = NULL,
+          immunity_until = NULL,
+          finished_at = NULL
+        WHERE batch_id = p_batch_id;
+
+        FOR v_team_rec IN
+          SELECT id, puzzle_seed FROM public.teams WHERE batch_id = p_batch_id
+        LOOP
+          PERFORM public.internal_assign_team_puzzles(v_team_rec.id, v_team_rec.puzzle_seed);
+        END LOOP;
+      END IF;
+
+      INSERT INTO public.race_events (batch_id, event_type, message)
+      VALUES (p_batch_id, 'ANNOUNCEMENT', 'Race Director reset the game back to LOBBY.');
 
     ELSE
       RETURN jsonb_build_object('ok', false, 'error', 'Unsupported admin action: ' || v_action);

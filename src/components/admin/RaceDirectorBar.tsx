@@ -6,6 +6,7 @@ import {
   Megaphone,
   Pause,
   Play,
+  RotateCcw,
   SlidersHorizontal,
   Star,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // Steward score ruling controls
   const [adjustTeamId, setAdjustTeamId] = useState<string>('');
@@ -265,6 +267,16 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
 
             <button
               type="button"
+              disabled={busyAction !== null}
+              onClick={() => setConfirmReset((prev) => !prev)}
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-45 whitespace-nowrap"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset Game</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleExportCsv}
               disabled={teams.length === 0}
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-45 whitespace-nowrap"
@@ -274,6 +286,46 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
             </button>
           </div>
         </div>
+
+        {confirmReset && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3">
+            <p className="text-xs font-semibold text-rose-900">
+              Reset <span className="font-bold">{batch.label}</span> back to LOBBY? All scores, progress, timers, and race events will be cleared.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => {
+                  setConfirmReset(false);
+                  void invokeBatchAction('RESET_BATCH', { wipe_teams: false });
+                }}
+                className="inline-flex h-8 items-center rounded-lg bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-45 whitespace-nowrap"
+              >
+                Reset (Keep Teams)
+              </button>
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => {
+                  setConfirmReset(false);
+                  void invokeBatchAction('RESET_BATCH', { wipe_teams: true });
+                }}
+                className="inline-flex h-8 items-center rounded-lg bg-rose-600 px-3 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-45 whitespace-nowrap"
+              >
+                Reset &amp; Wipe Teams
+              </button>
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => setConfirmReset(false)}
+                className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {canStart && seatedCount === 0 && teams.length > 0 && (
           <p className="mt-3 text-xs font-semibold text-amber-700">

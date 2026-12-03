@@ -176,3 +176,26 @@ export interface GlitchCardResponse {
   power?: GlitchPower;
   message?: string;
 }
+
+export type RegistrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface TeamRegistration {
+  id: string;
+  email: string;
+  phone_number?: string;
+  team_name: string;
+  college_name: string;
+  player1_name: string;
+  player2_name: string | null;
+  encrypted_ref: string;
+  status: RegistrationStatus;
+  is_paid: boolean;
+  payment_amount?: number;
+  join_code?: string | null;
+  seat_no?: number | null;
+  batch_label?: string | null;
+  batch_id?: string | null;
+  team_id?: string | null;
+  approved_at?: string | null;
+  created_at: string;
+}

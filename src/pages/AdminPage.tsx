@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CheckInDesk } from '../components/admin/CheckInDesk';
+import { PendingRegistrations } from '../components/admin/PendingRegistrations';
 import { SeatGridMonitor } from '../components/admin/SeatGridMonitor';
 import { RaceDirectorBar } from '../components/admin/RaceDirectorBar';
 import {
@@ -164,6 +165,9 @@ export const AdminPage: React.FC = () => {
         </span>
 
         <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600">
+          <Link to="/register" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
+            Team Registration
+          </Link>
           <Link to="/play" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
             Player Kiosk
           </Link>
@@ -335,6 +339,17 @@ export const AdminPage: React.FC = () => {
                     </p>
                   </div>
                 </li>
+                <li className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">
+                      04. Run <code className="font-mono text-xs">supabase/migrations/004_team_registrations.sql</code>
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      Enables the public <code className="font-mono">/register</code> page with unique-email checks, encrypted reference codes, and Admin payment approvals.
+                    </p>
+                  </div>
+                </li>
               </ol>
             </section>
           </div>
@@ -371,7 +386,13 @@ export const AdminPage: React.FC = () => {
               teamCount={teams.length}
             />
 
-            {/* 2. Race Director Master Controls, Telemetry & CSV Export */}
+            {/* 2. Self-Service Registrations & Payment Approvals */}
+            <PendingRegistrations
+              activeBatch={activeBatch}
+              onApproved={() => void loadTeams()}
+            />
+
+            {/* 3. Race Director Master Controls, Telemetry & CSV Export */}
             <RaceDirectorBar
               batch={activeBatch}
               teams={teams}

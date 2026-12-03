@@ -15,7 +15,7 @@ import { formatSeatCode, getLivery } from '../../lib/liveries';
 import './VaultOneKey.css';
 
 export const VAULT_ONE_GAMES = 5;
-export const PREVIEW_KEY_FRAGMENTS = ['D', 'R'];
+export const PREVIEW_KEY_FRAGMENTS = ['D', 'R', 'I'];
 
 export interface ScoreboardStanding {
   id: string;

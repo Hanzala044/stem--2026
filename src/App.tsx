@@ -5,6 +5,7 @@ import { AdminPage } from './pages/AdminPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { RoboIgnitePage } from './pages/RoboIgnitePage';
 import { GravityRushPage } from './pages/GravityRushPage';
+import { MarsRoverPage } from './pages/MarsRoverPage';
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
         <Route path="/play" element={<PlayerPage />} />
         <Route path="/robo-ignite" element={<RoboIgnitePage />} />
         <Route path="/gravity-rush" element={<GravityRushPage />} />
+        <Route path="/mars-rover-crew" element={<MarsRoverPage />} />
         <Route path="/projector" element={<ProjectorPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<Navigate to="/play" replace />} />

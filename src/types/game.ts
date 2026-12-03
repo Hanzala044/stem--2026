@@ -11,6 +11,7 @@ export type TeamStatus = 'REGISTERED' | 'SEATED' | 'RACING' | 'FINISHED';
 export type PuzzleType =
   | 'robo_ignite'
   | 'gravity_rush'
+  | 'mars_rover_crew'
   | 'number_sequence'
   | 'binary_injector'
   | 'logic_gate'

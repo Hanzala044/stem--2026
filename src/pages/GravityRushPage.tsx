@@ -50,16 +50,13 @@ export function GravityRushPage() {
         total={team.score}
         rank={rank}
         earnedIndex={1}
-        fragments={[hasFirstFragment ? PREVIEW_KEY_FRAGMENTS[0] : null, PREVIEW_KEY_FRAGMENTS[1]]}
+        fragments={[hasFirstFragment ? PREVIEW_KEY_FRAGMENTS[0] : null, PREVIEW_KEY_FRAGMENTS[1], results.mars_rover_crew === undefined ? null : PREVIEW_KEY_FRAGMENTS[2]]}
         seatNo={team.seat_no}
         teamName={team.team_name}
         liveryIndex={team.livery_index}
         standings={standings}
       >
-        <p className="race-result-notice">Games 3–5 are pending in this practice route.</p>
-        <StageContinue onClick={() => navigate(hasFirstFragment ? '/play' : '/robo-ignite')}>
-          {hasFirstFragment ? 'Go to live race' : 'Play Robo-Ignite'}
-        </StageContinue>
+        <StageContinue onClick={() => navigate('/mars-rover-crew')}>Continue to Mars Rover Crew</StageContinue>
         {hasFirstFragment && (
           <button
             type="button"

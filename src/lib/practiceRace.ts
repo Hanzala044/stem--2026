@@ -102,7 +102,7 @@ export function usePracticeRace() {
     puzzle_seed: 1,
     status: 'RACING',
     current_vault: 1,
-    current_stage: results.robo_circuit_1 === undefined ? 0 : results.gravity_rush === undefined ? 1 : 2,
+    current_stage: results.robo_circuit_1 === undefined ? 0 : results.gravity_rush === undefined ? 1 : results.mars_rover_crew === undefined ? 2 : 3,
     score,
     streak: 0,
     breakdowns: 0,

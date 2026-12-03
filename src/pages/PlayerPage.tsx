@@ -24,6 +24,7 @@ import { StageLaserMaze } from '../components/games/StageLaserMaze';
 import { StageCastleLocks } from '../components/games/StageCastleLocks';
 import { StageRoboIgnite } from '../components/games/StageRoboIgnite';
 import { StageGravityRush } from '../components/games/StageGravityRush';
+import { StageMarsRover } from '../components/games/StageMarsRover';
 import { F1CarSvg } from '../components/shared/F1CarSvg';
 import {
   isSupabaseConfigured,
@@ -58,6 +59,7 @@ const VAULT_META: Record<number, { label: string; color: string }> = {
 const GAME_NAMES: Record<string, string> = {
   robo_ignite: 'Robo-Ignite Power-Up',
   gravity_rush: 'Gravity Rush',
+  mars_rover_crew: 'Mars Rover Crew',
   vault_1_key: 'Vault 1 opened',
   number_sequence: 'Telemetry Sequence',
   binary_injector: 'Binary Fuel Injector',
@@ -88,8 +90,12 @@ function getKeyFragments(puzzles: PlayerPuzzle[]) {
   );
 }
 
-function isRetiredGameTwo(puzzle: PlayerPuzzle | null) {
-  return puzzle?.vault === 1 && puzzle.stage === 1 && puzzle.puzzle_type !== 'gravity_rush';
+const VAULT_ONE_NEW_GAMES = { 1: 'gravity_rush', 2: 'mars_rover_crew' } as const;
+
+function retiredGame(puzzle: PlayerPuzzle | null) {
+  if (puzzle?.vault !== 1 || (puzzle.stage !== 1 && puzzle.stage !== 2)) return null;
+  const expected = VAULT_ONE_NEW_GAMES[puzzle.stage];
+  return puzzle.puzzle_type === expected ? null : { title: GAME_NAMES[expected], game: puzzle.stage + 1 };
 }
 
 function getResultProgress(result: RaceStageResult, puzzles: PlayerPuzzle[], finished: boolean) {
@@ -97,10 +103,11 @@ function getResultProgress(result: RaceStageResult, puzzles: PlayerPuzzle[], fin
   const syncedFragments = getKeyFragments(puzzles);
   const fragments = result.fragments?.map((fragment, index) => syncedFragments[index] ?? fragment);
   const fragmentPending = result.earnedIndex !== undefined && !fragments?.[result.earnedIndex];
-  const retiredStage = isRetiredGameTwo(nextPuzzle) || (
-    result.earnedIndex === 0 && nextPuzzle?.vault === 1 &&
-    puzzles.find((puzzle) => puzzle.vault === 1 && puzzle.stage === 1)?.puzzle_type !== 'gravity_rush'
-  );
+  const requiredStage = result.earnedIndex === 0 ? 1 : result.earnedIndex === 1 ? 2 : null;
+  const requiredGame = requiredStage === null ? null : VAULT_ONE_NEW_GAMES[requiredStage];
+  const missingNext = nextPuzzle?.vault === 1 && requiredGame &&
+    puzzles.find((puzzle) => puzzle.vault === 1 && puzzle.stage === requiredStage)?.puzzle_type !== requiredGame;
+  const retiredStage = retiredGame(nextPuzzle)?.title ?? (missingNext ? GAME_NAMES[requiredGame] : null);
   const ready = finished || (
     !fragmentPending && !retiredStage && nextPuzzle !== null && nextPuzzle.question_id !== result.questionId
   );
@@ -305,7 +312,7 @@ export const PlayerPage: React.FC = () => {
   ): Promise<SubmitAnswerResponse | null> => {
     if (!supabase || !sessionToken || !activePuzzle || submitInFlight.current) return null;
     if (raceExpired) return { ok: false, error: 'Race time expired' };
-    if (isRetiredGameTwo(activePuzzle)) return { ok: false, error: 'Gravity Rush is awaiting activation' };
+    if (retiredGame(activePuzzle)) return { ok: false, error: 'The next game is awaiting activation' };
     submitInFlight.current = true;
     soundEngine.unlock();
     setSubmitting(true);
@@ -346,7 +353,7 @@ export const PlayerPage: React.FC = () => {
       }
 
       const miniGameFinishCue = activePuzzle.puzzle_type === 'robo_ignite' ? 'robot-finish'
-        : activePuzzle.puzzle_type === 'gravity_rush' ? 'lander-finish' : null;
+        : ['gravity_rush', 'mars_rover_crew'].includes(activePuzzle.puzzle_type) ? 'lander-finish' : null;
 
       if (res.is_correct) {
         if (res.finish_bonus && res.finish_bonus > 0) {
@@ -602,7 +609,7 @@ export const PlayerPage: React.FC = () => {
         {stageTransition.firstUnlock && <p className="race-result-notice">First to open the vault. Glitch card and shield awarded.</p>}
         {stageTransition.streakCard && <p className="race-result-notice">Hot streak. Glitch card awarded.</p>}
         {!syncing && !isFinished && progress.retiredStage && (
-          <p className="race-result-notice" role="status">Gravity Rush is Game 2. The race server still has the previous game assigned to this seat.</p>
+          <p className="race-result-notice" role="status">{progress.retiredStage} is next. The race server still has the previous game assigned to this seat.</p>
         )}
         {continueError && <p role="alert" className="race-result-notice">The server hasn’t confirmed the next game or key progress. Try syncing again.</p>}
         <StageContinue disabled={syncing} onClick={() => void continueRace()}>{continueLabel}</StageContinue>
@@ -610,19 +617,20 @@ export const PlayerPage: React.FC = () => {
     );
   }
 
-  if (isRetiredGameTwo(activePuzzle)) {
+  const pendingGame = retiredGame(activePuzzle);
+  if (pendingGame) {
     return (
-      <RaceResultFrame title="Gravity Rush" label="Vault 1 · Game 2" seatNo={team.seat_no} teamName={team.team_name}>
+      <RaceResultFrame title={pendingGame.title} label={`Vault 1 · Game ${pendingGame.game}`} seatNo={team.seat_no} teamName={team.team_name}>
         <VaultOneKey fragments={keyFragments} />
         <div className="race-result-actions">
           <p className="race-result-notice" role="status">The race server still has the previous game assigned to this seat. Your race score is saved.</p>
-          {continueError && <p className="race-result-notice" role="alert">Gravity Rush is still awaiting activation.</p>}
+          {continueError && <p className="race-result-notice" role="alert">{pendingGame.title} is still awaiting activation.</p>}
           <StageContinue disabled={continuing} onClick={async () => {
             if (!sessionToken) return;
             setContinueError(false);
             setContinuing(true);
             const state = await hydrateState(sessionToken, true);
-            setContinueError(!state || isRetiredGameTwo(state.puzzles?.find((puzzle) => puzzle.status === 'OPEN') ?? null));
+            setContinueError(!state || Boolean(retiredGame(state.puzzles?.find((puzzle) => puzzle.status === 'OPEN') ?? null)));
             setContinuing(false);
           }}>{continuing ? 'Syncing race progress…' : 'Retry progress sync'}</StageContinue>
         </div>
@@ -686,8 +694,7 @@ export const PlayerPage: React.FC = () => {
       />
 
       {/* Floating Telemetry Banner for Full-Screen Mini-Games */}
-      {(activePuzzle?.puzzle_type === 'robo_ignite' ||
-        activePuzzle?.puzzle_type === 'gravity_rush') &&
+      {(['robo_ignite', 'gravity_rush', 'mars_rover_crew'].includes(activePuzzle?.puzzle_type ?? '')) &&
         resultBanner && (
           <div
             className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border-2 px-4 py-2.5 text-sm font-bold shadow-2xl ${
@@ -759,6 +766,23 @@ export const PlayerPage: React.FC = () => {
             muted={muted}
             onToggleMute={toggleMute}
             hasShield={hasShield}
+            onOpenGlitchModal={() => setGlitchModalOpen(true)}
+            submitting={submitting}
+            onSubmit={handleSubmitAnswer}
+          />
+        </div>
+      ) : activePuzzle?.puzzle_type === 'mars_rover_crew' ? (
+        <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
+          {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
+          <StageMarsRover key={activePuzzle.question_id}
+            puzzle={activePuzzle}
+            team={team}
+            rivals={rivals}
+            batchId={batch.id}
+            clockFormatted={clock.formatted}
+            locked={batch.status !== 'RUNNING' || freezeRemainingSec > 0 || (glitchModalOpen && team.pending_glitch_cards > 0)}
+            muted={muted}
+            onToggleMute={toggleMute}
             onOpenGlitchModal={() => setGlitchModalOpen(true)}
             submitting={submitting}
             onSubmit={handleSubmitAnswer}

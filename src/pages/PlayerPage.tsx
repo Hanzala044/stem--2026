@@ -18,6 +18,7 @@ import { BreakdownOverlay } from '../components/player/BreakdownOverlay';
 import { GlitchCardModal } from '../components/player/GlitchCardModal';
 import { LightsOutOverlay } from '../components/projector/LightsOutOverlay';
 import { StageTurboPatterns } from '../components/games/StageTurboPatterns';
+import { StageLapDoku } from '../components/games/StageLapDoku';
 import { StageNetworkRoute } from '../components/games/StageNetworkRoute';
 import { StagePitCrewBot } from '../components/games/StagePitCrewBot';
 import { StageLaserMaze } from '../components/games/StageLaserMaze';
@@ -60,6 +61,7 @@ const GAME_NAMES: Record<string, string> = {
   robo_ignite: 'Robo-Ignite Power-Up',
   gravity_rush: 'Gravity Rush',
   mars_rover_crew: 'Mars Rover Crew',
+  lapdoku: 'LapDoku',
   vault_1_key: 'Vault 1 opened',
   number_sequence: 'Telemetry Sequence',
   binary_injector: 'Binary Fuel Injector',
@@ -90,12 +92,12 @@ function getKeyFragments(puzzles: PlayerPuzzle[]) {
   );
 }
 
-const VAULT_ONE_NEW_GAMES = { 1: 'gravity_rush', 2: 'mars_rover_crew' } as const;
+const VAULT_ONE_NEW_GAMES: Partial<Record<number, string>> = { 1: 'gravity_rush', 2: 'mars_rover_crew', 3: 'lapdoku' };
 
 function retiredGame(puzzle: PlayerPuzzle | null) {
-  if (puzzle?.vault !== 1 || (puzzle.stage !== 1 && puzzle.stage !== 2)) return null;
+  if (puzzle?.vault !== 1) return null;
   const expected = VAULT_ONE_NEW_GAMES[puzzle.stage];
-  return puzzle.puzzle_type === expected ? null : { title: GAME_NAMES[expected], game: puzzle.stage + 1 };
+  return !expected || puzzle.puzzle_type === expected ? null : { title: GAME_NAMES[expected], game: puzzle.stage + 1 };
 }
 
 function getResultProgress(result: RaceStageResult, puzzles: PlayerPuzzle[], finished: boolean) {
@@ -103,7 +105,7 @@ function getResultProgress(result: RaceStageResult, puzzles: PlayerPuzzle[], fin
   const syncedFragments = getKeyFragments(puzzles);
   const fragments = result.fragments?.map((fragment, index) => syncedFragments[index] ?? fragment);
   const fragmentPending = result.earnedIndex !== undefined && !fragments?.[result.earnedIndex];
-  const requiredStage = result.earnedIndex === 0 ? 1 : result.earnedIndex === 1 ? 2 : null;
+  const requiredStage = result.earnedIndex === undefined ? null : result.earnedIndex + 1;
   const requiredGame = requiredStage === null ? null : VAULT_ONE_NEW_GAMES[requiredStage];
   const missingNext = nextPuzzle?.vault === 1 && requiredGame &&
     puzzles.find((puzzle) => puzzle.vault === 1 && puzzle.stage === requiredStage)?.puzzle_type !== requiredGame;
@@ -960,6 +962,14 @@ export const PlayerPage: React.FC = () => {
             <div className="py-12 text-center text-sm font-semibold text-slate-500">
               Loading next Vault challenge from race server...
             </div>
+          ) : activePuzzle.puzzle_type === 'lapdoku' ? (
+            <StageLapDoku
+              key={activePuzzle.question_id}
+              boards={String(activePuzzle.public_payload.boards)}
+              maxPoints={activePuzzle.max_points}
+              locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
+              onSubmit={handleSubmitAnswer}
+            />
           ) : ['number_sequence', 'binary_injector', 'logic_gate', 'symbol_matrix'].includes(
               activePuzzle.puzzle_type
             ) ? (

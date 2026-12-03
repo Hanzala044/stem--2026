@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { StageMarsRover } from '../components/games/StageMarsRover';
-import { buildStageStandings, PREVIEW_KEY_FRAGMENTS, StageContinue, StageResult } from '../components/player/VaultOneKey';
+import { buildStageStandings, practiceKeyFragments, StageContinue, StageResult } from '../components/player/VaultOneKey';
 import { createRover, roverScore, stepRover } from '../lib/marsRover';
 import { usePracticeRace } from '../lib/practiceRace';
 import { soundEngine } from '../lib/soundEngine';
@@ -17,12 +17,8 @@ export function MarsRoverPage() {
       <StageResult title="Mars Rover Crew" earned={earned} total={team.score} rank={rank} earnedIndex={2}
         teamName={team.team_name} seatNo={team.seat_no} liveryIndex={team.livery_index}
         standings={buildStageStandings(team, rivals)}
-        fragments={[
-          results.robo_circuit_1 === undefined ? null : PREVIEW_KEY_FRAGMENTS[0],
-          results.gravity_rush === undefined ? null : PREVIEW_KEY_FRAGMENTS[1],
-          PREVIEW_KEY_FRAGMENTS[2],
-        ]}>
-        <StageContinue onClick={() => navigate('/play')}>Go to live race</StageContinue>
+        fragments={practiceKeyFragments(results)}>
+        <StageContinue onClick={() => navigate('/lapdoku')}>Continue to LapDoku</StageContinue>
       </StageResult>
     );
   }

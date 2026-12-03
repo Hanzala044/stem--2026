@@ -1,0 +1,2413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LapDoku — Code Heist Edition | AITM STEM 26</title>
+
+    <!-- Google Fonts: Fredoka for playful display, Plus Jakarta Sans for crisp UI, JetBrains Mono for code/timers -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Bundled Tailwind utilities keep the standalone game playable offline. -->
+    <style>
+/*! MIT License
+
+Copyright (c) Tailwind Labs, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
+*, ::before, ::after{--tw-border-spacing-x: 0;--tw-border-spacing-y: 0;--tw-translate-x: 0;--tw-translate-y: 0;--tw-rotate: 0;--tw-skew-x: 0;--tw-skew-y: 0;--tw-scale-x: 1;--tw-scale-y: 1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness: proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width: 0px;--tw-ring-offset-color: #fff;--tw-ring-color: rgb(59 130 246 / 0.5);--tw-ring-offset-shadow: 0 0 #0000;--tw-ring-shadow: 0 0 #0000;--tw-shadow: 0 0 #0000;--tw-shadow-colored: 0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: ;}::backdrop{--tw-border-spacing-x: 0;--tw-border-spacing-y: 0;--tw-translate-x: 0;--tw-translate-y: 0;--tw-rotate: 0;--tw-skew-x: 0;--tw-skew-y: 0;--tw-scale-x: 1;--tw-scale-y: 1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness: proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width: 0px;--tw-ring-offset-color: #fff;--tw-ring-color: rgb(59 130 246 / 0.5);--tw-ring-offset-shadow: 0 0 #0000;--tw-ring-shadow: 0 0 #0000;--tw-shadow: 0 0 #0000;--tw-shadow-colored: 0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: ;}*, ::before, ::after{box-sizing: border-box;border-width: 0;border-style: solid;border-color: #e5e7eb;}::before, ::after{--tw-content: '';}html, :host{line-height: 1.5;-webkit-text-size-adjust: 100%;-moz-tab-size: 4;tab-size: 4;font-family: Plus Jakarta Sans, sans-serif;font-feature-settings: normal;font-variation-settings: normal;-webkit-tap-highlight-color: transparent;}body{margin: 0;line-height: inherit;}hr{height: 0;color: inherit;border-top-width: 1px;}abbr:where([title]){text-decoration: underline dotted;}h1, h2, h3, h4, h5, h6{font-size: inherit;font-weight: inherit;}a{color: inherit;text-decoration: inherit;}b, strong{font-weight: bolder;}code, kbd, samp, pre{font-family: JetBrains Mono, monospace;font-feature-settings: normal;font-variation-settings: normal;font-size: 1em;}small{font-size: 80%;}sub, sup{font-size: 75%;line-height: 0;position: relative;vertical-align: baseline;}sub{bottom: -0.25em;}sup{top: -0.5em;}table{text-indent: 0;border-color: inherit;border-collapse: collapse;}button, input, optgroup, select, textarea{font-family: inherit;font-feature-settings: inherit;font-variation-settings: inherit;font-size: 100%;font-weight: inherit;line-height: inherit;letter-spacing: inherit;color: inherit;margin: 0;padding: 0;}button, select{text-transform: none;}button, input:where([type='button']), input:where([type='reset']), input:where([type='submit']){-webkit-appearance: button;appearance: button;background-color: transparent;background-image: none;}:-moz-focusring{outline: auto;}:-moz-ui-invalid{box-shadow: none;}progress{vertical-align: baseline;}::-webkit-inner-spin-button, ::-webkit-outer-spin-button{height: auto;}[type='search']{-webkit-appearance: textfield;appearance: textfield;outline-offset: -2px;}::-webkit-search-decoration{-webkit-appearance: none;}::-webkit-file-upload-button{-webkit-appearance: button;appearance: button;font: inherit;}summary{display: list-item;}blockquote, dl, dd, h1, h2, h3, h4, h5, h6, hr, figure, p, pre{margin: 0;}fieldset{margin: 0;padding: 0;}legend{padding: 0;}ol, ul, menu{list-style: none;margin: 0;padding: 0;}dialog{padding: 0;}textarea{resize: vertical;}input::placeholder, textarea::placeholder{opacity: 1;color: #9ca3af;}button, [role="button"]{cursor: pointer;}:disabled{cursor: default;}img, svg, video, canvas, audio, iframe, embed, object{display: block;}img, video{max-width: 100%;height: auto;}[hidden]:where(:not([hidden="until-found"])){display: none;}.pointer-events-none{pointer-events: none;}.fixed{position: fixed;}.absolute{position: absolute;}.relative{position: relative;}.sticky{position: sticky;}.inset-0{inset: 0px;}.-top-24{top: -6rem;}.bottom-0{bottom: 0px;}.left-0{left: 0px;}.left-3{left: 0.75rem;}.right-0{right: 0px;}.right-10{right: 2.5rem;}.right-3{right: 0.75rem;}.top-0{top: 0px;}.top-1\/2{top: 50%;}.top-12{top: 3rem;}.top-24{top: 6rem;}.top-6{top: 1.5rem;}.z-0{z-index: 0;}.z-10{z-index: 10;}.z-20{z-index: 20;}.z-40{z-index: 40;}.z-50{z-index: 50;}.mb-1{margin-bottom: 0.25rem;}.mb-2{margin-bottom: 0.5rem;}.mb-2\.5{margin-bottom: 0.625rem;}.mt-0\.5{margin-top: 0.125rem;}.mt-1{margin-top: 0.25rem;}.mt-2{margin-top: 0.5rem;}.block{display: block;}.inline-block{display: inline-block;}.flex{display: flex;}.inline-flex{display: inline-flex;}.table{display: table;}.\!grid{display: grid !important;}.grid{display: grid;}.hidden{display: none;}.h-14{height: 3.5rem;}.h-2{height: 0.5rem;}.h-2\.5{height: 0.625rem;}.h-3{height: 0.75rem;}.h-3\.5{height: 0.875rem;}.h-40{height: 10rem;}.h-6{height: 1.5rem;}.h-7{height: 1.75rem;}.h-8{height: 2rem;}.h-80{height: 20rem;}.h-9{height: 2.25rem;}.h-\[100dvh\]{height: 100dvh;}.h-\[42\%\]{height: 42%;}.h-\[70\%\]{height: 70%;}.h-full{height: 100%;}.max-h-\[600px\]{max-height: 600px;}.max-h-\[82dvh\]{max-height: 82dvh;}.max-h-full{max-height: 100%;}.min-h-0{min-height: 0px;}.w-14{width: 3.5rem;}.w-24{width: 6rem;}.w-28{width: 7rem;}.w-3\.5{width: 0.875rem;}.w-36{width: 9rem;}.w-6{width: 1.5rem;}.w-7{width: 1.75rem;}.w-8{width: 2rem;}.w-80{width: 20rem;}.w-9{width: 2.25rem;}.w-\[42\%\]{width: 42%;}.w-\[70\%\]{width: 70%;}.w-full{width: 100%;}.w-screen{width: 100vw;}.min-w-0{min-width: 0px;}.max-w-4xl{max-width: 56rem;}.max-w-5xl{max-width: 64rem;}.max-w-6xl{max-width: 72rem;}.max-w-\[100px\]{max-width: 100px;}.max-w-\[115px\]{max-width: 115px;}.max-w-\[130px\]{max-width: 130px;}.max-w-full{max-width: 100%;}.max-w-md{max-width: 28rem;}.max-w-sm{max-width: 24rem;}.max-w-xl{max-width: 36rem;}.flex-1{flex: 1 1 0%;}.shrink-0{flex-shrink: 0;}.-translate-y-1\/2{--tw-translate-y: -50%;transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));}.scale-105{--tw-scale-x: 1.05;--tw-scale-y: 1.05;transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));}.scale-110{--tw-scale-x: 1.1;--tw-scale-y: 1.1;transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));}.transform{transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));}.cursor-pointer{cursor: pointer;}.resize{resize: both;}.grid-cols-1{grid-template-columns: repeat(1, minmax(0, 1fr));}.grid-cols-2{grid-template-columns: repeat(2, minmax(0, 1fr));}.flex-col{flex-direction: column;}.flex-wrap{flex-wrap: wrap;}.items-center{align-items: center;}.justify-end{justify-content: flex-end;}.justify-center{justify-content: center;}.justify-between{justify-content: space-between;}.justify-around{justify-content: space-around;}.gap-0\.5{gap: 0.125rem;}.gap-1{gap: 0.25rem;}.gap-1\.5{gap: 0.375rem;}.gap-2{gap: 0.5rem;}.gap-2\.5{gap: 0.625rem;}.gap-3{gap: 0.75rem;}.gap-4{gap: 1rem;}.gap-5{gap: 1.25rem;}.gap-6{gap: 1.5rem;}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse: 0;margin-top: calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom: calc(0.375rem * var(--tw-space-y-reverse));}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse: 0;margin-top: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom: calc(0.5rem * var(--tw-space-y-reverse));}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse: 0;margin-top: calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom: calc(0.625rem * var(--tw-space-y-reverse));}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse: 0;margin-top: calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom: calc(0.75rem * var(--tw-space-y-reverse));}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse: 0;margin-top: calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom: calc(0.875rem * var(--tw-space-y-reverse));}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse: 0;margin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom: calc(1rem * var(--tw-space-y-reverse));}.divide-y > :not([hidden]) ~ :not([hidden]){--tw-divide-y-reverse: 0;border-top-width: calc(1px * calc(1 - var(--tw-divide-y-reverse)));border-bottom-width: calc(1px * var(--tw-divide-y-reverse));}.divide-slate-100 > :not([hidden]) ~ :not([hidden]){--tw-divide-opacity: 1;border-color: rgb(241 245 249 / var(--tw-divide-opacity, 1));}.overflow-hidden{overflow: hidden;}.overflow-y-auto{overflow-y: auto;}.truncate{overflow: hidden;text-overflow: ellipsis;white-space: nowrap;}.rounded{border-radius: 0.25rem;}.rounded-2xl{border-radius: 1rem;}.rounded-full{border-radius: 9999px;}.rounded-lg{border-radius: 0.5rem;}.rounded-md{border-radius: 0.375rem;}.rounded-xl{border-radius: 0.75rem;}.rounded-l-lg{border-top-left-radius: 0.5rem;border-bottom-left-radius: 0.5rem;}.rounded-r-lg{border-top-right-radius: 0.5rem;border-bottom-right-radius: 0.5rem;}.border{border-width: 1px;}.border-2{border-width: 2px;}.border-b{border-bottom-width: 1px;}.border-b-2{border-bottom-width: 2px;}.border-b-4{border-bottom-width: 4px;}.border-t{border-top-width: 1px;}.border-t-2{border-top-width: 2px;}.border-amber-200{--tw-border-opacity: 1;border-color: rgb(253 230 138 / var(--tw-border-opacity, 1));}.border-amber-300{--tw-border-opacity: 1;border-color: rgb(252 211 77 / var(--tw-border-opacity, 1));}.border-amber-400{--tw-border-opacity: 1;border-color: rgb(251 191 36 / var(--tw-border-opacity, 1));}.border-amber-600{--tw-border-opacity: 1;border-color: rgb(217 119 6 / var(--tw-border-opacity, 1));}.border-blue-700{--tw-border-opacity: 1;border-color: rgb(29 78 216 / var(--tw-border-opacity, 1));}.border-emerald-200{--tw-border-opacity: 1;border-color: rgb(167 243 208 / var(--tw-border-opacity, 1));}.border-emerald-400{--tw-border-opacity: 1;border-color: rgb(52 211 153 / var(--tw-border-opacity, 1));}.border-emerald-700{--tw-border-opacity: 1;border-color: rgb(4 120 87 / var(--tw-border-opacity, 1));}.border-red-200{--tw-border-opacity: 1;border-color: rgb(254 202 202 / var(--tw-border-opacity, 1));}.border-red-300{--tw-border-opacity: 1;border-color: rgb(252 165 165 / var(--tw-border-opacity, 1));}.border-red-400{--tw-border-opacity: 1;border-color: rgb(248 113 113 / var(--tw-border-opacity, 1));}.border-red-700{--tw-border-opacity: 1;border-color: rgb(185 28 28 / var(--tw-border-opacity, 1));}.border-rose-200{--tw-border-opacity: 1;border-color: rgb(254 205 211 / var(--tw-border-opacity, 1));}.border-sky-200{--tw-border-opacity: 1;border-color: rgb(186 230 253 / var(--tw-border-opacity, 1));}.border-sky-300{--tw-border-opacity: 1;border-color: rgb(125 211 252 / var(--tw-border-opacity, 1));}.border-slate-100{--tw-border-opacity: 1;border-color: rgb(241 245 249 / var(--tw-border-opacity, 1));}.border-slate-200{--tw-border-opacity: 1;border-color: rgb(226 232 240 / var(--tw-border-opacity, 1));}.border-slate-300{--tw-border-opacity: 1;border-color: rgb(203 213 225 / var(--tw-border-opacity, 1));}.border-slate-400{--tw-border-opacity: 1;border-color: rgb(148 163 184 / var(--tw-border-opacity, 1));}.border-white{--tw-border-opacity: 1;border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));}.bg-amber-100{--tw-bg-opacity: 1;background-color: rgb(254 243 199 / var(--tw-bg-opacity, 1));}.bg-amber-400{--tw-bg-opacity: 1;background-color: rgb(251 191 36 / var(--tw-bg-opacity, 1));}.bg-amber-50{--tw-bg-opacity: 1;background-color: rgb(255 251 235 / var(--tw-bg-opacity, 1));}.bg-emerald-100{--tw-bg-opacity: 1;background-color: rgb(209 250 229 / var(--tw-bg-opacity, 1));}.bg-emerald-50{--tw-bg-opacity: 1;background-color: rgb(236 253 245 / var(--tw-bg-opacity, 1));}.bg-emerald-500{--tw-bg-opacity: 1;background-color: rgb(16 185 129 / var(--tw-bg-opacity, 1));}.bg-red-100{--tw-bg-opacity: 1;background-color: rgb(254 226 226 / var(--tw-bg-opacity, 1));}.bg-red-50{--tw-bg-opacity: 1;background-color: rgb(254 242 242 / var(--tw-bg-opacity, 1));}.bg-red-500{--tw-bg-opacity: 1;background-color: rgb(239 68 68 / var(--tw-bg-opacity, 1));}.bg-rose-100{--tw-bg-opacity: 1;background-color: rgb(255 228 230 / var(--tw-bg-opacity, 1));}.bg-rose-50{--tw-bg-opacity: 1;background-color: rgb(255 241 242 / var(--tw-bg-opacity, 1));}.bg-sky-100{--tw-bg-opacity: 1;background-color: rgb(224 242 254 / var(--tw-bg-opacity, 1));}.bg-sky-400{--tw-bg-opacity: 1;background-color: rgb(56 189 248 / var(--tw-bg-opacity, 1));}.bg-sky-50{--tw-bg-opacity: 1;background-color: rgb(240 249 255 / var(--tw-bg-opacity, 1));}.bg-slate-100{--tw-bg-opacity: 1;background-color: rgb(241 245 249 / var(--tw-bg-opacity, 1));}.bg-slate-100\/90{background-color: rgb(241 245 249 / 0.9);}.bg-slate-200{--tw-bg-opacity: 1;background-color: rgb(226 232 240 / var(--tw-bg-opacity, 1));}.bg-slate-300{--tw-bg-opacity: 1;background-color: rgb(203 213 225 / var(--tw-bg-opacity, 1));}.bg-slate-50{--tw-bg-opacity: 1;background-color: rgb(248 250 252 / var(--tw-bg-opacity, 1));}.bg-slate-800{--tw-bg-opacity: 1;background-color: rgb(30 41 59 / var(--tw-bg-opacity, 1));}.bg-slate-900\/45{background-color: rgb(15 23 42 / 0.45);}.bg-slate-900\/50{background-color: rgb(15 23 42 / 0.5);}.bg-white{--tw-bg-opacity: 1;background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));}.bg-white\/20{background-color: rgb(255 255 255 / 0.2);}.bg-white\/80{background-color: rgb(255 255 255 / 0.8);}.bg-white\/85{background-color: rgb(255 255 255 / 0.85);}.bg-white\/95{background-color: rgb(255 255 255 / 0.95);}.bg-gradient-to-br{background-image: linear-gradient(to bottom right, var(--tw-gradient-stops));}.bg-gradient-to-r{background-image: linear-gradient(to right, var(--tw-gradient-stops));}.from-amber-300{--tw-gradient-from: #fcd34d var(--tw-gradient-from-position);--tw-gradient-to: rgb(252 211 77 / 0) var(--tw-gradient-to-position);--tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);}.from-amber-50{--tw-gradient-from: #fffbeb var(--tw-gradient-from-position);--tw-gradient-to: rgb(255 251 235 / 0) var(--tw-gradient-to-position);--tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);}.from-emerald-400{--tw-gradient-from: #34d399 var(--tw-gradient-from-position);--tw-gradient-to: rgb(52 211 153 / 0) var(--tw-gradient-to-position);--tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);}.from-red-500{--tw-gradient-from: #ef4444 var(--tw-gradient-from-position);--tw-gradient-to: rgb(239 68 68 / 0) var(--tw-gradient-to-position);--tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);}.from-sky-50{--tw-gradient-from: #f0f9ff var(--tw-gradient-from-position);--tw-gradient-to: rgb(240 249 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);}.from-sky-500{--tw-gradient-from: #0ea5e9 var(--tw-gradient-from-position);--tw-gradient-to: rgb(14 165 233 / 0) var(--tw-gradient-to-position);--tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);}.via-sky-400{--tw-gradient-to: rgb(56 189 248 / 0) var(--tw-gradient-to-position);--tw-gradient-stops: var(--tw-gradient-from), #38bdf8 var(--tw-gradient-via-position), var(--tw-gradient-to);}.via-white{--tw-gradient-to: rgb(255 255 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops: var(--tw-gradient-from), #fff var(--tw-gradient-via-position), var(--tw-gradient-to);}.to-amber-50{--tw-gradient-to: #fffbeb var(--tw-gradient-to-position);}.to-amber-500{--tw-gradient-to: #f59e0b var(--tw-gradient-to-position);}.to-blue-600{--tw-gradient-to: #2563eb var(--tw-gradient-to-position);}.to-red-500{--tw-gradient-to: #ef4444 var(--tw-gradient-to-position);}.to-rose-600{--tw-gradient-to: #e11d48 var(--tw-gradient-to-position);}.to-yellow-100{--tw-gradient-to: #fef9c3 var(--tw-gradient-to-position);}.p-1{padding: 0.25rem;}.p-2{padding: 0.5rem;}.p-2\.5{padding: 0.625rem;}.p-3{padding: 0.75rem;}.p-3\.5{padding: 0.875rem;}.p-4{padding: 1rem;}.p-5{padding: 1.25rem;}.p-6{padding: 1.5rem;}.px-2{padding-left: 0.5rem;padding-right: 0.5rem;}.px-2\.5{padding-left: 0.625rem;padding-right: 0.625rem;}.px-3{padding-left: 0.75rem;padding-right: 0.75rem;}.px-3\.5{padding-left: 0.875rem;padding-right: 0.875rem;}.px-4{padding-left: 1rem;padding-right: 1rem;}.px-5{padding-left: 1.25rem;padding-right: 1.25rem;}.py-0\.5{padding-top: 0.125rem;padding-bottom: 0.125rem;}.py-1{padding-top: 0.25rem;padding-bottom: 0.25rem;}.py-1\.5{padding-top: 0.375rem;padding-bottom: 0.375rem;}.py-2{padding-top: 0.5rem;padding-bottom: 0.5rem;}.py-2\.5{padding-top: 0.625rem;padding-bottom: 0.625rem;}.py-3{padding-top: 0.75rem;padding-bottom: 0.75rem;}.py-8{padding-top: 2rem;padding-bottom: 2rem;}.pb-1\.5{padding-bottom: 0.375rem;}.pb-2{padding-bottom: 0.5rem;}.pb-3{padding-bottom: 0.75rem;}.pt-1{padding-top: 0.25rem;}.pt-2{padding-top: 0.5rem;}.text-left{text-align: left;}.text-center{text-align: center;}.text-right{text-align: right;}.font-display{font-family: Fredoka, sans-serif;}.font-mono{font-family: JetBrains Mono, monospace;}.text-2xl{font-size: 1.5rem;line-height: 2rem;}.text-3xl{font-size: 1.875rem;line-height: 2.25rem;}.text-4xl{font-size: 2.25rem;line-height: 2.5rem;}.text-5xl{font-size: 3rem;line-height: 1;}.text-\[10px\]{font-size: 10px;}.text-\[11px\]{font-size: 11px;}.text-base{font-size: 1rem;line-height: 1.5rem;}.text-lg{font-size: 1.125rem;line-height: 1.75rem;}.text-sm{font-size: 0.875rem;line-height: 1.25rem;}.text-xl{font-size: 1.25rem;line-height: 1.75rem;}.text-xs{font-size: 0.75rem;line-height: 1rem;}.font-bold{font-weight: 700;}.font-extrabold{font-weight: 800;}.font-semibold{font-weight: 600;}.uppercase{text-transform: uppercase;}.leading-none{line-height: 1;}.leading-tight{line-height: 1.25;}.tracking-tight{letter-spacing: -0.025em;}.tracking-wide{letter-spacing: 0.025em;}.tracking-wider{letter-spacing: 0.05em;}.tracking-widest{letter-spacing: 0.1em;}.text-amber-600{--tw-text-opacity: 1;color: rgb(217 119 6 / var(--tw-text-opacity, 1));}.text-amber-700{--tw-text-opacity: 1;color: rgb(180 83 9 / var(--tw-text-opacity, 1));}.text-emerald-600{--tw-text-opacity: 1;color: rgb(5 150 105 / var(--tw-text-opacity, 1));}.text-emerald-700{--tw-text-opacity: 1;color: rgb(4 120 87 / var(--tw-text-opacity, 1));}.text-emerald-800{--tw-text-opacity: 1;color: rgb(6 95 70 / var(--tw-text-opacity, 1));}.text-red-500{--tw-text-opacity: 1;color: rgb(239 68 68 / var(--tw-text-opacity, 1));}.text-red-600{--tw-text-opacity: 1;color: rgb(220 38 38 / var(--tw-text-opacity, 1));}.text-red-700{--tw-text-opacity: 1;color: rgb(185 28 28 / var(--tw-text-opacity, 1));}.text-rose-700{--tw-text-opacity: 1;color: rgb(190 18 60 / var(--tw-text-opacity, 1));}.text-sky-100{--tw-text-opacity: 1;color: rgb(224 242 254 / var(--tw-text-opacity, 1));}.text-sky-600{--tw-text-opacity: 1;color: rgb(2 132 199 / var(--tw-text-opacity, 1));}.text-sky-700{--tw-text-opacity: 1;color: rgb(3 105 161 / var(--tw-text-opacity, 1));}.text-sky-800{--tw-text-opacity: 1;color: rgb(7 89 133 / var(--tw-text-opacity, 1));}.text-sky-900{--tw-text-opacity: 1;color: rgb(12 74 110 / var(--tw-text-opacity, 1));}.text-slate-400{--tw-text-opacity: 1;color: rgb(148 163 184 / var(--tw-text-opacity, 1));}.text-slate-500{--tw-text-opacity: 1;color: rgb(100 116 139 / var(--tw-text-opacity, 1));}.text-slate-600{--tw-text-opacity: 1;color: rgb(71 85 105 / var(--tw-text-opacity, 1));}.text-slate-700{--tw-text-opacity: 1;color: rgb(51 65 85 / var(--tw-text-opacity, 1));}.text-slate-800{--tw-text-opacity: 1;color: rgb(30 41 59 / var(--tw-text-opacity, 1));}.text-slate-900{--tw-text-opacity: 1;color: rgb(15 23 42 / var(--tw-text-opacity, 1));}.text-white{--tw-text-opacity: 1;color: rgb(255 255 255 / var(--tw-text-opacity, 1));}.underline{text-decoration-line: underline;}.underline-offset-2{text-underline-offset: 2px;}.opacity-45{opacity: 0.45;}.opacity-55{opacity: 0.55;}.opacity-65{opacity: 0.65;}.opacity-75{opacity: 0.75;}.opacity-80{opacity: 0.8;}.opacity-85{opacity: 0.85;}.opacity-90{opacity: 0.9;}.shadow-inner{--tw-shadow: inset 0 2px 4px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored: inset 0 2px 4px 0 var(--tw-shadow-color);box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);}.shadow-md{--tw-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored: 0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);}.shadow-sm{--tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored: 0 1px 2px 0 var(--tw-shadow-color);box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);}.blur{--tw-blur: blur(8px);filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);}.drop-shadow-sm{--tw-drop-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 0.05));filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);}.grayscale{--tw-grayscale: grayscale(100%);filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);}.filter{filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);}.backdrop-blur-md{--tw-backdrop-blur: blur(12px);-webkit-backdrop-filter: var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter: var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);}.backdrop-blur-sm{--tw-backdrop-blur: blur(4px);-webkit-backdrop-filter: var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter: var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);}.backdrop-filter{-webkit-backdrop-filter: var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter: var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);}.transition{transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);transition-duration: 150ms;}.transition-all{transition-property: all;transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);transition-duration: 150ms;}.transition-colors{transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);transition-duration: 150ms;}.duration-500{transition-duration: 500ms;}.ease-in-out{transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);}.ease-out{transition-timing-function: cubic-bezier(0, 0, 0.2, 1);}.hover\:bg-slate-200:hover{--tw-bg-opacity: 1;background-color: rgb(226 232 240 / var(--tw-bg-opacity, 1));}.hover\:bg-slate-50:hover{--tw-bg-opacity: 1;background-color: rgb(248 250 252 / var(--tw-bg-opacity, 1));}.hover\:text-sky-800:hover{--tw-text-opacity: 1;color: rgb(7 89 133 / var(--tw-text-opacity, 1));}.hover\:text-slate-800:hover{--tw-text-opacity: 1;color: rgb(30 41 59 / var(--tw-text-opacity, 1));}.focus\:border-sky-500:focus{--tw-border-opacity: 1;border-color: rgb(14 165 233 / var(--tw-border-opacity, 1));}.focus\:outline-none:focus{outline: 2px solid transparent;outline-offset: 2px;}@media (min-width: 640px){.sm\:inline{display: inline;}.sm\:flex{display: flex;}.sm\:w-28{width: 7rem;}.sm\:flex-row{flex-direction: row;}.sm\:p-3{padding: 0.75rem;}.sm\:p-5{padding: 1.25rem;}.sm\:p-6{padding: 1.5rem;}.sm\:text-left{text-align: left;}.sm\:text-3xl{font-size: 1.875rem;line-height: 2.25rem;}.sm\:text-5xl{font-size: 3rem;line-height: 1;}.sm\:text-base{font-size: 1rem;line-height: 1.5rem;}.sm\:text-lg{font-size: 1.125rem;line-height: 1.75rem;}.sm\:text-sm{font-size: 0.875rem;line-height: 1.25rem;}.sm\:text-xs{font-size: 0.75rem;line-height: 1rem;}}@media (min-width: 768px){.md\:col-span-5{grid-column: span 5 / span 5;}.md\:col-span-7{grid-column: span 7 / span 7;}.md\:block{display: block;}.md\:flex{display: flex;}.md\:h-48{height: 12rem;}.md\:grid-cols-12{grid-template-columns: repeat(12, minmax(0, 1fr));}.md\:items-start{align-items: flex-start;}.md\:justify-start{justify-content: flex-start;}.md\:gap-4{gap: 1rem;}.md\:p-4{padding: 1rem;}.md\:p-7{padding: 1.75rem;}.md\:px-6{padding-left: 1.5rem;padding-right: 1.5rem;}.md\:text-left{text-align: left;}.md\:text-6xl{font-size: 3.75rem;line-height: 1;}.md\:text-base{font-size: 1rem;line-height: 1.5rem;}}@media (min-width: 1024px){.lg\:col-span-3{grid-column: span 3 / span 3;}.lg\:col-span-6{grid-column: span 6 / span 6;}.lg\:inline-block{display: inline-block;}.lg\:flex{display: flex;}.lg\:grid{display: grid;}.lg\:hidden{display: none;}.lg\:grid-cols-12{grid-template-columns: repeat(12, minmax(0, 1fr));}}
+    </style>
+
+    <!-- Tone.js for playful synthesized sound effects (no external audio URLs) -->
+    <script async src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        /* =========================================================
+           PLAYFUL LIGHT GRAND PRIX THEME (Inspired by Code Heist)
+           ========================================================= */
+        :root {
+            --sky-top: #7dd3fc;
+            --sky-mid: #bae6fd;
+            --sky-bottom: #f0f9ff;
+            --ink: #0f172a;
+            --racing-red: #ef4444;
+            --racing-red-dark: #b91c1c;
+            --turbo-cyan: #06b6d4;
+            --trophy-gold: #f59e0b;
+            --pipe-green: #22c55e;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: var(--ink);
+            background: linear-gradient(180deg, #60c5fa 0%, #bae6fd 42%, #e0f2fe 76%, #fefce8 100%);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Screen visibility and scrolling on short viewports */
+        main > section.hidden {
+            display: none;
+        }
+
+        #screen-start > .playful-card-blue {
+            max-height: 100%;
+            overflow-y: auto;
+        }
+
+        @media (max-height: 640px) {
+            main:has(#screen-play:not(.hidden)) {
+                overflow-y: auto;
+                align-items: flex-start;
+            }
+
+            #screen-play {
+                min-height: 420px;
+            }
+        }
+
+        @media (min-width: 1024px) and (max-height: 700px) {
+            main:has(#screen-play:not(.hidden)) {
+                overflow-y: auto;
+                align-items: flex-start;
+            }
+
+            #screen-play {
+                min-height: 600px;
+            }
+        }
+
+        @media (max-height: 460px) {
+            [id^="modal-"] > .playful-card-blue,
+            [id^="modal-"] > .playful-card {
+                max-height: 100%;
+                overflow-y: auto;
+            }
+        }
+
+        /* Red & White Racing Curb Pattern */
+        .racing-curb {
+            background: repeating-linear-gradient(
+                -45deg,
+                #ef4444 0px,
+                #ef4444 16px,
+                #ffffff 16px,
+                #ffffff 32px
+            );
+        }
+
+        /* Checkered Flag Pattern */
+        .checkered-strip {
+            background-image:
+                linear-gradient(45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1e293b 75%),
+                linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+            background-size: 12px 12px;
+            background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+            background-color: #ffffff;
+        }
+
+        /* Playful Toy / Arcade Card Surface */
+        .playful-card {
+            background: rgba(255, 255, 255, 0.94);
+            border: 3px solid #cbd5e1;
+            border-radius: 22px;
+            box-shadow: 0 7px 0 #cbd5e1, 0 12px 24px rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(8px);
+        }
+
+        .playful-card-blue {
+            background: rgba(255, 255, 255, 0.96);
+            border: 3px solid #38bdf8;
+            border-radius: 22px;
+            box-shadow: 0 7px 0 #0284c7, 0 14px 28px rgba(2, 132, 199, 0.16);
+        }
+
+        /* 3D Bouncy Arcade Buttons */
+        .btn-arcade {
+            position: relative;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 600;
+            border-radius: 16px;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+        }
+
+        .btn-arcade:active:not(:disabled) {
+            transform: translateY(4px);
+        }
+
+        .btn-arcade:disabled {
+            opacity: 0.52;
+            cursor: not-allowed;
+            filter: grayscale(0.35);
+        }
+
+        .btn-red {
+            background: linear-gradient(180deg, #ff5b5b 0%, #ef4444 100%);
+            color: #ffffff;
+            border: 2.5px solid #b91c1c;
+            box-shadow: 0 5px 0 #b91c1c, 0 8px 16px rgba(239, 68, 68, 0.28);
+        }
+        .btn-red:hover:not(:disabled) { filter: brightness(1.06); }
+        .btn-red:active:not(:disabled) { box-shadow: 0 1px 0 #b91c1c; }
+
+        .btn-gold {
+            background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+            color: #451a03;
+            border: 2.5px solid #b45309;
+            box-shadow: 0 5px 0 #b45309, 0 8px 16px rgba(245, 158, 11, 0.25);
+        }
+        .btn-gold:hover:not(:disabled) { filter: brightness(1.05); }
+        .btn-gold:active:not(:disabled) { box-shadow: 0 1px 0 #b45309; }
+
+        .btn-sky {
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            color: #ffffff;
+            border: 2.5px solid #0369a1;
+            box-shadow: 0 5px 0 #0369a1, 0 8px 16px rgba(2, 132, 199, 0.25);
+        }
+        .btn-sky:hover:not(:disabled) { filter: brightness(1.06); }
+        .btn-sky:active:not(:disabled) { box-shadow: 0 1px 0 #0369a1; }
+
+        .btn-green {
+            background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+            color: #ffffff;
+            border: 2.5px solid #15803d;
+            box-shadow: 0 5px 0 #15803d, 0 8px 16px rgba(22, 163, 74, 0.26);
+        }
+        .btn-green:hover:not(:disabled) { filter: brightness(1.06); }
+        .btn-green:active:not(:disabled) { box-shadow: 0 1px 0 #15803d; }
+
+        .btn-white {
+            background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+            color: #1e293b;
+            border: 2.5px solid #94a3b8;
+            box-shadow: 0 4px 0 #94a3b8;
+        }
+        .btn-white:hover:not(:disabled) { background: #ffffff; }
+        .btn-white:active:not(:disabled) { box-shadow: 0 1px 0 #94a3b8; }
+
+        /* Floating Drifting Clouds */
+        @keyframes driftCloudSlow {
+            0% { transform: translateX(-10vw); }
+            100% { transform: translateX(112vw); }
+        }
+        .cloud-drift-1 { animation: driftCloudSlow 52s linear infinite; }
+        .cloud-drift-2 { animation: driftCloudSlow 74s linear infinite; animation-delay: -26s; }
+        .cloud-drift-3 { animation: driftCloudSlow 62s linear infinite; animation-delay: -44s; }
+
+        /* Cell Animations */
+        @keyframes popIn {
+            0% { transform: scale(0.35) rotate(-8deg); opacity: 0; }
+            65% { transform: scale(1.16) rotate(3deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes xDrop {
+            0% { transform: scale(1.45); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-x-drop {
+            animation: xDrop 0.16s ease-out forwards;
+        }
+
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px) rotate(-2deg); }
+            40% { transform: translateX(6px) rotate(2deg); }
+            60% { transform: translateX(-5px) rotate(-1deg); }
+            80% { transform: translateX(4px) rotate(1deg); }
+        }
+        .animate-shake {
+            animation: shakeError 0.42s ease-in-out;
+        }
+
+        @keyframes heartBreak {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.35) rotate(-12deg); }
+            100% { transform: scale(0.85); opacity: 0.25; }
+        }
+        .heart-lost {
+            animation: heartBreak 0.35s ease forwards;
+            filter: grayscale(1);
+            opacity: 0.28;
+        }
+
+        @keyframes floatScore {
+            0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
+            20% { transform: translate(-50%, -14px) scale(1.15); opacity: 1; }
+            100% { transform: translate(-50%, -52px) scale(1); opacity: 0; }
+        }
+        .floating-score {
+            position: fixed;
+            pointer-events: none;
+            z-index: 80;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            font-size: 1.35rem;
+            text-shadow: 0 2px 0 #ffffff, 0 -2px 0 #ffffff, 2px 0 0 #ffffff, -2px 0 0 #ffffff;
+            animation: floatScore 0.9s ease-out forwards;
+        }
+
+        @keyframes pulseUrgent {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .timer-urgent {
+            animation: pulseUrgent 0.6s ease-in-out infinite;
+        }
+
+        /* Puzzle Cell Styling */
+        .puzzle-cell {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: filter 0.12s ease, transform 0.08s ease;
+            box-sizing: border-box;
+        }
+
+        .puzzle-cell:hover {
+            filter: brightness(1.06);
+        }
+
+        .puzzle-cell.highlight-guide::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.28);
+            pointer-events: none;
+        }
+
+        .puzzle-cell.cell-conflict {
+            box-shadow: inset 0 0 0 4px #ef4444 !important;
+            background-color: #fecaca !important;
+        }
+
+        .puzzle-cell.cell-locked {
+            cursor: default;
+        }
+
+        /* Board Racing Frame */
+        .board-frame {
+            background: #ffffff;
+            padding: 10px;
+            border-radius: 24px;
+            border: 4px solid #1e293b;
+            box-shadow: 0 10px 0 #1e293b, 0 18px 36px rgba(15, 23, 42, 0.16);
+        }
+
+        /* Custom subtle scrollbar for modal tables only */
+        .nice-scroll::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        .nice-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 999px;
+        }
+        .nice-scroll::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col relative">
+
+    <!-- =========================================================
+         SUNNY PLAYFUL GRAND PRIX BACKGROUND (Inspired by Poster)
+         ========================================================= -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
+        <!-- Sunny Radial Glow -->
+        <div class="absolute -top-24 right-10 w-80 h-80 rounded-full opacity-55"
+             style="background: radial-gradient(circle, #fef08a 0%, rgba(254,240,138,0) 70%);"></div>
+
+        <!-- Drifting Cartoon Clouds -->
+        <svg class="cloud-drift-1 absolute top-12 left-0 w-36 opacity-85" viewBox="0 0 180 70" fill="none">
+            <path d="M35 58H145C160 58 170 48 170 36C170 25 160 17 148 17C144 7 132 2 119 4C110 1 95 2 86 11C77 5 60 7 54 19C40 19 26 28 26 42C26 51 30 58 35 58Z" fill="#FFFFFF"/>
+        </svg>
+        <svg class="cloud-drift-2 absolute top-24 left-0 w-28 opacity-75" viewBox="0 0 180 70" fill="none">
+            <path d="M35 58H145C160 58 170 48 170 36C170 25 160 17 148 17C144 7 132 2 119 4C110 1 95 2 86 11C77 5 60 7 54 19C40 19 26 28 26 42C26 51 30 58 35 58Z" fill="#FFFFFF"/>
+        </svg>
+        <svg class="cloud-drift-3 absolute top-6 left-0 w-24 opacity-65" viewBox="0 0 180 70" fill="none">
+            <path d="M35 58H145C160 58 170 48 170 36C170 25 160 17 148 17C144 7 132 2 119 4C110 1 95 2 86 11C77 5 60 7 54 19C40 19 26 28 26 42C26 51 30 58 35 58Z" fill="#FFFFFF"/>
+        </svg>
+
+        <!-- Distant Playful Horizon: Green Hills, Ferris Wheel, Storybook Castle & Warp Pipe (Subtle Light Art) -->
+        <svg class="absolute bottom-0 left-0 w-full h-40 md:h-48 opacity-85" viewBox="0 0 1440 220" preserveAspectRatio="none">
+            <!-- Distant Ferris Wheel -->
+            <g opacity="0.32" stroke="#38bdf8" stroke-width="3" fill="none" transform="translate(650, 26)">
+                <circle cx="55" cy="55" r="46"/>
+                <circle cx="55" cy="55" r="30"/>
+                <line x1="55" y1="9" x2="55" y2="101"/>
+                <line x1="9" y1="55" x2="101" y2="55"/>
+                <line x1="22" y1="22" x2="88" y2="88"/>
+                <line x1="88" y1="22" x2="22" y2="88"/>
+                <line x1="55" y1="55" x2="32" y2="128" stroke-width="4"/>
+                <line x1="55" y1="55" x2="78" y2="128" stroke-width="4"/>
+            </g>
+
+            <!-- Soft Far Meadow Hills -->
+            <path d="M0 165 Q 240 90 520 145 T 1040 132 T 1440 150 L 1440 220 L 0 220 Z" fill="#bbf7d0"/>
+            <!-- Storybook Castle Silhouette (Right, inspired by Poster!) -->
+            <g transform="translate(1160, 56)" opacity="0.65">
+                <!-- Main Tower -->
+                <rect x="44" y="34" width="32" height="70" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+                <polygon points="40,36 60,4 80,36" fill="#f97316"/>
+                <line x1="60" y1="4" x2="60" y2="-8" stroke="#ea580c" stroke-width="2.5"/>
+                <polygon points="60,-8 76,-3 60,2" fill="#ef4444"/>
+                <!-- Side Towers -->
+                <rect x="14" y="58" width="24" height="48" rx="3" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+                <polygon points="10,60 26,34 42,60" fill="#fb7185"/>
+                <rect x="82" y="58" width="24" height="48" rx="3" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+                <polygon points="78,60 94,34 110,60" fill="#fb7185"/>
+                <!-- Arch -->
+                <path d="M51 104 V82 A9 9 0 0 1 69 82 V104 Z" fill="#38bdf8"/>
+            </g>
+            <!-- Cute Green Warp Pipe & Red Mushroom (Left, inspired by Poster!) -->
+            <g transform="translate(74, 118)" opacity="0.72">
+                <rect x="10" y="14" width="38" height="58" rx="4" fill="#22c55e" stroke="#15803d" stroke-width="2.5"/>
+                <rect x="4" y="4" width="50" height="16" rx="5" fill="#4ade80" stroke="#15803d" stroke-width="2.5"/>
+                <!-- Spotted Mushroom -->
+                <rect x="82" y="46" width="16" height="24" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+                <path d="M68 48 C68 24 112 24 112 48 Z" fill="#ef4444" stroke="#b91c1c" stroke-width="2"/>
+                <circle cx="82" cy="36" r="5" fill="#ffffff"/>
+                <circle cx="98" cy="39" r="4" fill="#ffffff"/>
+            </g>
+            <!-- Foreground Rolling Lawn -->
+            <path d="M0 182 Q 360 142 740 176 T 1440 162 L 1440 220 L 0 220 Z" fill="#86efac"/>
+        </svg>
+
+        <!-- Bottom Racing Curb Accent -->
+        <div class="racing-curb absolute bottom-0 left-0 right-0 h-2.5 opacity-90"></div>
+    </div>
+
+    <!-- Celebration Confetti Canvas Overlay -->
+    <canvas id="confetti-canvas" class="pointer-events-none fixed inset-0 z-50"></canvas>
+
+    <!-- =========================================================
+         TOP HEADER BAR (Full-View Event Banner + Race Progress)
+         ========================================================= -->
+    <header class="relative z-20 shrink-0 w-full px-3 md:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 bg-white/85 backdrop-blur-md border-b-4 border-sky-300 shadow-sm">
+        <!-- Left: College & Event Branding -->
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 text-white font-mono font-extrabold text-sm shadow-md border-2 border-red-700 shrink-0">
+                &lt;/&gt;
+            </div>
+            <div class="min-w-0 leading-tight">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-display font-bold text-slate-900 text-sm md:text-base tracking-tight truncate">
+                        ANJUMAN ITM
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider bg-red-100 text-red-700 border border-red-300 uppercase">
+                        CODE HEIST
+                    </span>
+                    <span class="hidden lg:inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider bg-sky-100 text-sky-700 border border-sky-300 uppercase">
+                        STEM 26 • DS LAB
+                    </span>
+                </div>
+                <p class="text-[11px] font-semibold text-slate-500 truncate hidden md:block">
+                    Anjuman Institute of Technology and Management • LapDoku Logic Grand Prix
+                </p>
+            </div>
+        </div>
+
+        <!-- Center: Mini Grand Prix Track Progress (Hidden on tiny screens, shown during game) -->
+        <div id="header-track-wrap" class="hidden md:flex items-center gap-2 bg-slate-100/90 px-3.5 py-1.5 rounded-full border-2 border-slate-300">
+            <div class="relative flex items-center gap-6 px-2">
+                <!-- Track Line -->
+                <div class="absolute left-3 right-3 top-1/2 -translate-y-1/2 h-2 bg-slate-300 rounded-full overflow-hidden">
+                    <div id="track-fill" class="h-full bg-gradient-to-r from-emerald-400 via-sky-400 to-red-500 transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <!-- Checkpoints -->
+                <div id="cp-0" class="relative z-10 w-6 h-6 rounded-full bg-white border-2 border-slate-400 flex items-center justify-center text-[10px] font-extrabold text-slate-600 transition-all" title="Practice (4×4)">P</div>
+                <div id="cp-1" class="relative z-10 w-6 h-6 rounded-full bg-white border-2 border-slate-400 flex items-center justify-center text-[10px] font-extrabold text-slate-600 transition-all" title="Level 1: Computer Lab (5×5)">1</div>
+                <div id="cp-2" class="relative z-10 w-6 h-6 rounded-full bg-white border-2 border-slate-400 flex items-center justify-center text-[10px] font-extrabold text-slate-600 transition-all" title="Level 2: Server Room (6×6)">2</div>
+                <div id="cp-3" class="relative z-10 w-6 h-6 rounded-full bg-white border-2 border-slate-400 flex items-center justify-center text-[10px] font-extrabold text-slate-600 transition-all" title="Level 3: Cyber Command (7×7)">3</div>
+                <div id="cp-4" class="relative z-10 w-6 h-6 rounded-full bg-amber-100 border-2 border-amber-400 flex items-center justify-center text-xs transition-all" title="Finish Line">🏁</div>
+            </div>
+        </div>
+
+        <!-- Right: Utility Buttons -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-sound" onclick="SoundEngine.toggle()" class="btn-arcade btn-white px-2.5 py-1.5 text-xs" title="Toggle Sound FX">
+                <span id="sound-icon">🔊</span>
+                <span class="hidden sm:inline">SFX</span>
+            </button>
+            <button onclick="GameController.openLeaderboardModal()" class="btn-arcade btn-gold px-2.5 py-1.5 text-xs" title="Leaderboard">
+                <span>🏆</span>
+                <span class="hidden sm:inline">Top Racers</span>
+            </button>
+            <button onclick="GameController.openAdminModal()" class="btn-arcade btn-white px-2.5 py-1.5 text-xs" title="Admin & CSV Export">
+                <span>⚙️</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         MAIN FULL-VIEW STAGE (Swaps between Start, Play, Final)
+         ========================================================= -->
+    <main class="relative z-10 flex-1 w-full overflow-hidden flex items-center justify-center p-2 sm:p-3 md:p-4">
+
+        <!-- *******************************************************
+             SCREEN 1: REGISTRATION & START HERO (Full-View)
+             ******************************************************* -->
+        <section id="screen-start" class="w-full max-w-5xl h-full flex items-center justify-center">
+            <div class="playful-card-blue w-full max-w-4xl p-4 sm:p-6 md:p-7 relative overflow-hidden">
+                <!-- Decorative Checkered Corner Strip -->
+                <div class="checkered-strip absolute top-0 left-0 right-0 h-3 opacity-85"></div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center pt-2">
+                    <!-- Left Hero Showcase (Poster-Inspired!) -->
+                    <div class="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-left space-y-3">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-100 border-2 border-sky-300 text-sky-800 text-xs font-extrabold tracking-wide">
+                            <span>🏁</span>
+                            <span>STEM 26 • VENUE: DS LAB</span>
+                        </div>
+
+                        <!-- Game Title -->
+                        <div>
+                            <div class="flex items-center justify-center md:justify-start gap-2.5">
+                                <span class="text-2xl sm:text-3xl">🏁</span>
+                                <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl tracking-tight leading-none">
+                                    <span class="text-slate-900">Lap</span><span class="text-red-500 drop-shadow-sm">Doku</span>
+                                </h1>
+                                <span class="text-2xl sm:text-3xl">🏁</span>
+                            </div>
+                            <p class="mt-1 font-display font-semibold text-sky-700 text-sm sm:text-base tracking-wide uppercase">
+                                Laptop Logic Puzzle • Code Heist Grand Prix
+                            </p>
+                        </div>
+
+                        <!-- Playful Mini Racing Karts Illustration (Inspired by Poster's </> and {} Karts!) -->
+                        <div class="w-full bg-gradient-to-r from-sky-50 via-white to-amber-50 border-2 border-sky-200 rounded-2xl p-3 flex items-center justify-around gap-2">
+                            <!-- White/Cyan </> Kart -->
+                            <svg class="w-24 sm:w-28 h-14 drop-shadow-sm" viewBox="0 0 140 70" fill="none">
+                                <ellipse cx="70" cy="62" rx="56" ry="6" fill="#cbd5e1"/>
+                                <!-- Wheels -->
+                                <rect x="18" y="42" width="22" height="18" rx="6" fill="#1e293b"/>
+                                <rect x="100" y="42" width="22" height="18" rx="6" fill="#1e293b"/>
+                                <!-- Body -->
+                                <path d="M22 46 L42 26 L98 26 L124 44 L118 52 L22 52 Z" fill="#ffffff" stroke="#06b6d4" stroke-width="3"/>
+                                <path d="M46 28 L94 28 L108 42 L34 42 Z" fill="#cffafe"/>
+                                <!-- Helmet -->
+                                <circle cx="66" cy="22" r="12" fill="#ef4444" stroke="#1e293b" stroke-width="2.5"/>
+                                <path d="M64 16 H78 V24 H64 Z" rx="3" fill="#0f172a"/>
+                                <!-- </> Decal -->
+                                <text x="86" y="47" font-family="JetBrains Mono" font-size="11" font-weight="800" fill="#0f172a">&lt;/&gt;</text>
+                            </svg>
+
+                            <div class="text-center">
+                                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">3 Levels + Practice</div>
+                                <div class="font-display font-bold text-lg text-slate-800">Find 18 Laptops!</div>
+                                <div class="text-[11px] font-bold text-emerald-600">5×5 • 6×6 • 7×7 Grids</div>
+                            </div>
+
+                            <!-- Red {} Kart -->
+                            <svg class="w-24 sm:w-28 h-14 drop-shadow-sm" viewBox="0 0 140 70" fill="none">
+                                <ellipse cx="70" cy="62" rx="56" ry="6" fill="#cbd5e1"/>
+                                <rect x="18" y="42" width="22" height="18" rx="6" fill="#1e293b"/>
+                                <rect x="100" y="42" width="22" height="18" rx="6" fill="#1e293b"/>
+                                <path d="M16 44 L42 26 L98 26 L118 46 L118 52 L22 52 Z" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+                                <path d="M46 28 L94 28 L104 42 L32 42 Z" fill="#fca5a5"/>
+                                <circle cx="74" cy="22" r="12" fill="#facc15" stroke="#1e293b" stroke-width="2.5"/>
+                                <path d="M62 16 H76 V24 H62 Z" rx="3" fill="#0f172a"/>
+                                <text x="40" y="47" font-family="JetBrains Mono" font-size="12" font-weight="800" fill="#ffffff">{}</text>
+                            </svg>
+                        </div>
+
+                        <!-- 4 Golden Rules Compact Grid -->
+                        <div class="grid grid-cols-2 gap-2 w-full text-left">
+                            <div class="flex items-center gap-2 bg-sky-50 border border-sky-200 rounded-xl px-2.5 py-1.5">
+                                <span class="text-base">↔️</span>
+                                <span class="text-xs font-bold text-slate-700">1 laptop per Row</span>
+                            </div>
+                            <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5">
+                                <span class="text-base">↕️</span>
+                                <span class="text-xs font-bold text-slate-700">1 laptop per Column</span>
+                            </div>
+                            <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5">
+                                <span class="text-base">🎨</span>
+                                <span class="text-xs font-bold text-slate-700">1 per Color Zone</span>
+                            </div>
+                            <div class="flex items-center gap-2 bg-rose-50 border border-rose-200 rounded-xl px-2.5 py-1.5">
+                                <span class="text-base">🚫</span>
+                                <span class="text-xs font-bold text-slate-700">Never touch (even diag!)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Registration Form -->
+                    <div class="md:col-span-5 bg-slate-50 border-3 border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-3.5 shadow-inner">
+                        <div class="flex items-center justify-between">
+                            <h2 class="font-display font-bold text-xl text-slate-800">Racer Check-In</h2>
+                            <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">FREE PLAY</span>
+                        </div>
+
+                        <form id="register-form" class="space-y-3" onsubmit="GameController.handleRegister(event)">
+                            <div>
+                                <label for="input-name" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                                    Player Name *
+                                </label>
+                                <input id="input-name" type="text" required maxlength="24" placeholder="e.g. Ayaan / Priya"
+                                       class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-sky-500 focus:outline-none font-bold text-slate-800 text-sm shadow-sm transition">
+                            </div>
+                            <div>
+                                <label for="input-class" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                                    Class / Branch *
+                                </label>
+                                <input id="input-class" type="text" required maxlength="24" placeholder="e.g. 5th Sem CSE"
+                                       class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-sky-500 focus:outline-none font-bold text-slate-800 text-sm shadow-sm transition">
+                            </div>
+
+                            <!-- Scoring Preview Pill -->
+                            <div class="bg-white rounded-xl border border-slate-200 p-2.5 text-[11px] font-semibold text-slate-600 grid grid-cols-2 gap-1">
+                                <span>✅ Laptop: <b class="text-emerald-600">+100</b></span>
+                                <span>❌ Wrong: <b class="text-red-500">-50</b></span>
+                                <span>🏆 Level Clear: <b class="text-sky-600">+200</b></span>
+                                <span>⏱️ Time Left: <b class="text-amber-600">+5/s</b></span>
+                            </div>
+
+                            <button type="submit" class="btn-arcade btn-red w-full py-3 text-base sm:text-lg tracking-wide">
+                                <span>🏎️</span>
+                                <span>START PRACTICE (4×4)</span>
+                            </button>
+
+                            <button type="button" onclick="GameController.startDirectlyOfficial()" class="w-full text-center text-xs font-bold text-sky-600 hover:text-sky-800 underline underline-offset-2 py-0.5 cursor-pointer">
+                                Already know the rules? Jump straight to Level 1 →
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- *******************************************************
+             SCREEN 2: FULL-VIEW GAMEPLAY ARENA
+             ******************************************************* -->
+        <section id="screen-play" class="hidden w-full max-w-6xl h-full flex flex-col lg:grid lg:grid-cols-12 gap-2.5 md:gap-4 items-center justify-between overflow-hidden">
+
+            <!-- MOBILE COMPACT TOP HUD (< lg) -->
+            <div class="lg:hidden w-full shrink-0 playful-card px-3 py-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="mob-level-badge" class="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800 font-display font-bold text-xs shrink-0">PRACTICE</span>
+                    <div id="mob-lives" class="flex items-center gap-0.5 text-base"></div>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <div class="font-mono font-extrabold text-sm text-amber-600 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
+                        <span id="mob-score">0</span> pts
+                    </div>
+                    <div id="mob-timer" class="font-mono font-extrabold text-sm text-slate-800 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-300">
+                        ∞
+                    </div>
+                    <button onclick="GameController.openRulesModal()" class="w-7 h-7 rounded-lg bg-sky-100 text-sky-700 font-bold text-xs border border-sky-300 flex items-center justify-center" title="Rules">?</button>
+                </div>
+            </div>
+
+            <!-- DESKTOP LEFT PANEL (Level, Lives, Score, Controls) -->
+            <aside class="hidden lg:flex lg:col-span-3 h-full max-h-[600px] w-full flex-col justify-between playful-card p-4">
+                <!-- Brand & Level Header -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="font-display font-bold text-2xl leading-none">
+                            <span class="text-slate-900">Lap</span><span class="text-red-500">Doku</span>
+                        </div>
+                        <span id="desk-player-tag" class="text-xs font-extrabold text-sky-700 bg-sky-100 px-2.5 py-1 rounded-full truncate max-w-[115px]">Racer</span>
+                    </div>
+
+                    <!-- Level Banner -->
+                    <div class="bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-2xl p-3.5 shadow-md border-2 border-blue-700 relative overflow-hidden">
+                        <div class="flex items-center justify-between">
+                            <span id="desk-level-num" class="text-xs font-extrabold uppercase tracking-widest text-sky-100">PRACTICE</span>
+                            <span id="desk-grid-size" class="px-2 py-0.5 rounded-md bg-white/20 font-mono font-bold text-xs">4 × 4</span>
+                        </div>
+                        <div id="desk-level-name" class="font-display font-bold text-xl mt-0.5 leading-tight">Training Track</div>
+                    </div>
+
+                    <!-- Score & Lives Row -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-amber-50 border-2 border-amber-200 rounded-xl p-2.5 text-center">
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Score</div>
+                            <div id="desk-score" class="font-mono font-extrabold text-xl text-amber-600 leading-tight">0</div>
+                        </div>
+                        <div class="bg-rose-50 border-2 border-rose-200 rounded-xl p-2.5 text-center">
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Lives</div>
+                            <div id="desk-lives" class="flex items-center justify-center gap-1 mt-0.5 text-lg"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Control Buttons -->
+                <div class="space-y-2.5">
+                    <!-- Click Mode Switch -->
+                    <div class="bg-slate-100 rounded-xl p-1 grid grid-cols-2 gap-1 border border-slate-200">
+                        <button id="mode-cycle-btn" onclick="GameController.setInputMode('cycle')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition bg-white text-sky-700 shadow-sm">
+                            Cycle (✕/💻)
+                        </button>
+                        <button id="mode-x-btn" onclick="GameController.setInputMode('x')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition text-slate-500 hover:text-slate-800">
+                            Mark ✕ Only
+                        </button>
+                    </div>
+
+                    <button id="btn-hint-desk" onclick="GameController.useHint()" class="btn-arcade btn-gold w-full py-2.5 text-sm">
+                        <span>💡</span>
+                        <span id="hint-label-desk">HINT (1) • -30 pts</span>
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-undo-desk" onclick="GameController.undo()" class="btn-arcade btn-white py-2.5 text-sm">
+                            <span>↩️</span>
+                            <span>UNDO</span>
+                        </button>
+                        <button onclick="GameController.requestRestart()" class="btn-arcade btn-white py-2.5 text-sm">
+                            <span>🔄</span>
+                            <span>RESTART</span>
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- CENTER PUZZLE STAGE (Dynamically Sized to Fit Full View!) -->
+            <div id="board-stage" class="flex-1 lg:col-span-6 w-full h-full flex flex-col items-center justify-center gap-2 min-h-0 overflow-hidden">
+                <!-- Live Feedback Toast Bar -->
+                <div id="status-banner" class="px-4 py-1.5 rounded-full bg-white/95 border-2 border-sky-300 shadow-sm text-xs sm:text-sm font-bold text-slate-700 text-center transition-all max-w-full truncate">
+                    Click a cell to cycle: Empty → ✕ → 💻 Laptop
+                </div>
+
+                <!-- The Responsive Square Board Wrapper -->
+                <div class="board-frame shrink-0 flex items-center justify-center">
+                    <div id="puzzle-grid" class="grid rounded-xl overflow-hidden bg-slate-800" role="grid" aria-label="LapDoku Puzzle Grid">
+                        <!-- Cells generated dynamically by JS -->
+                    </div>
+                </div>
+
+                <!-- Legend / Quick Control Tip -->
+                <div class="flex items-center justify-center flex-wrap gap-3 text-[11px] sm:text-xs font-bold text-slate-700 bg-white/80 backdrop-blur-sm px-3.5 py-1 rounded-full border border-slate-200">
+                    <span class="flex items-center gap-1"><span class="inline-block w-3.5 h-3.5 rounded bg-slate-200 border border-slate-400"></span> Empty</span>
+                    <span>→</span>
+                    <span class="flex items-center gap-1 font-extrabold text-slate-800">✕ Not here</span>
+                    <span>→</span>
+                    <span class="flex items-center gap-1 text-sky-700">💻 Laptop</span>
+                    <span class="hidden sm:inline text-slate-400">|</span>
+                    <span class="hidden sm:inline text-slate-500">Right-click = fast ✕</span>
+                </div>
+            </div>
+
+            <!-- DESKTOP RIGHT PANEL (Timer, Laptops Progress, Rules Quick View) -->
+            <aside class="hidden lg:flex lg:col-span-3 h-full max-h-[600px] w-full flex-col justify-between playful-card p-4">
+                <div class="space-y-3">
+                    <!-- Stopwatch Timer Card -->
+                    <div id="timer-card" class="rounded-2xl p-3.5 border-2 border-slate-300 bg-slate-50 text-center transition-colors">
+                        <div class="flex items-center justify-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                            <span>⏱️</span>
+                            <span id="timer-subtitle">LEVEL TIMER</span>
+                        </div>
+                        <div id="desk-timer" class="font-mono font-extrabold text-3xl text-slate-900 mt-0.5 tracking-tight">01:20</div>
+                        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mt-2">
+                            <div id="timer-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 100%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Laptops Found Tracker -->
+                    <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3">
+                        <div class="flex items-center justify-between text-xs font-extrabold text-sky-800 mb-2">
+                            <span>💻 LAPTOPS FOUND</span>
+                            <span id="laptops-count-text" class="font-mono">0 / 4</span>
+                        </div>
+                        <div id="laptops-dots" class="flex items-center justify-center gap-1.5 flex-wrap">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rules Quick View Card -->
+                <div class="bg-white border-2 border-slate-200 rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                        <span class="font-display font-bold text-sm text-slate-800">RULES (Quick View)</span>
+                        <span class="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">LOGIC</span>
+                    </div>
+                    <ul class="space-y-1.5 text-xs font-semibold text-slate-600">
+                        <li class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-bold shrink-0">↔</span>
+                            <span>1 laptop per <b>row</b></span>
+                        </li>
+                        <li class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold shrink-0">↕</span>
+                            <span>1 laptop per <b>column</b></span>
+                        </li>
+                        <li class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold shrink-0">🎨</span>
+                            <span>1 laptop per <b>color region</b></span>
+                        </li>
+                        <li class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center text-xs font-bold shrink-0">✕</span>
+                            <span><b>No two laptops touch</b> (even diagonally)</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Practice Skip / Info Footer -->
+                <div id="practice-skip-box" class="hidden">
+                    <button onclick="GameController.advanceFromPractice()" class="btn-arcade btn-green w-full py-2 text-xs">
+                        <span>🚀</span>
+                        <span>Ready! Go to Level 1</span>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- MOBILE COMPACT BOTTOM ACTION BAR (< lg) -->
+            <div class="lg:hidden w-full shrink-0 playful-card px-2.5 py-2 flex items-center justify-between gap-1.5">
+                <button id="mob-mode-btn" onclick="GameController.toggleInputMode()" class="btn-arcade btn-sky px-2.5 py-2 text-xs">
+                    <span id="mob-mode-label">Cycle</span>
+                </button>
+                <button id="btn-hint-mob" onclick="GameController.useHint()" class="btn-arcade btn-gold flex-1 py-2 text-xs">
+                    <span>💡</span>
+                    <span id="hint-label-mob">Hint (1)</span>
+                </button>
+                <button id="btn-undo-mob" onclick="GameController.undo()" class="btn-arcade btn-white px-3 py-2 text-xs">
+                    <span>↩️</span>
+                </button>
+                <button onclick="GameController.requestRestart()" class="btn-arcade btn-white px-3 py-2 text-xs">
+                    <span>🔄</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- *******************************************************
+             SCREEN 3: FINAL GRAND PRIX PODIUM & LEADERBOARD
+             ******************************************************* -->
+        <section id="screen-final" class="hidden w-full max-w-5xl h-full flex items-center justify-center">
+            <div class="playful-card-blue w-full max-w-4xl max-h-full p-4 sm:p-6 flex flex-col gap-4 overflow-hidden relative">
+                <div class="checkered-strip absolute top-0 left-0 right-0 h-3 opacity-85"></div>
+
+                <!-- Banner -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-b-2 border-slate-100 pb-3 shrink-0">
+                    <div class="flex items-center gap-3 text-center sm:text-left">
+                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 border-2 border-amber-600 flex items-center justify-center text-3xl shadow-md shrink-0">
+                            🏆
+                        </div>
+                        <div>
+                            <h2 id="final-title" class="font-display font-bold text-2xl sm:text-3xl text-slate-900 leading-tight">
+                                Grand Prix Complete!
+                            </h2>
+                            <p id="final-subtitle" class="text-xs sm:text-sm font-bold text-sky-700">
+                                Amazing deduction, Racer!
+                            </p>
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-r from-amber-50 to-yellow-100 border-2 border-amber-300 rounded-2xl px-5 py-2 text-center shrink-0">
+                        <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-700">Final Score</div>
+                        <div id="final-total-score" class="font-mono font-extrabold text-3xl text-amber-600 leading-none mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <!-- Content Split: Breakdown + Live Leaderboard -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1 min-h-0 overflow-hidden">
+                    <!-- Score Breakdown -->
+                    <div class="md:col-span-5 bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3 overflow-y-auto nice-scroll">
+                        <div>
+                            <h3 class="font-display font-bold text-base text-slate-800 mb-2.5">Race Telemetry</h3>
+                            <div id="final-breakdown" class="space-y-1.5 text-xs font-bold text-slate-600">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 pt-2 border-t border-slate-200">
+                            <button onclick="GameController.playAgain()" class="btn-arcade btn-red w-full py-2.5 text-sm">
+                                <span>🏎️</span>
+                                <span>NEW RACE / NEXT PLAYER</span>
+                            </button>
+                            <button onclick="LeaderboardStore.exportCSV()" class="btn-arcade btn-white w-full py-2 text-xs">
+                                <span>📥</span>
+                                <span>Export Leaderboard CSV</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Leaderboard -->
+                    <div class="md:col-span-7 bg-white border-2 border-sky-200 rounded-2xl p-3.5 flex flex-col min-h-0 overflow-hidden">
+                        <div class="flex items-center justify-between mb-2 shrink-0">
+                            <h3 class="font-display font-bold text-base text-slate-800 flex items-center gap-1.5">
+                                <span>🏁</span>
+                                <span>DS Lab Live Leaderboard</span>
+                            </h3>
+                            <span class="text-[11px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">LOCAL SYNC</span>
+                        </div>
+                        <div class="flex-1 overflow-y-auto nice-scroll">
+                            <table class="w-full text-left text-xs">
+                                <thead class="sticky top-0 bg-sky-50 text-sky-900 font-extrabold uppercase text-[10px]">
+                                    <tr>
+                                        <th class="py-2 px-2 rounded-l-lg">#</th>
+                                        <th class="py-2 px-2">Racer</th>
+                                        <th class="py-2 px-2">Class</th>
+                                        <th class="py-2 px-2 text-right">Time</th>
+                                        <th class="py-2 px-2 text-right rounded-r-lg">Score</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="final-leaderboard-body" class="divide-y divide-slate-100 font-semibold text-slate-700">
+                                    <!-- Filled dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- =========================================================
+         MODALS (No browser alert/confirm — Playful In-App Modals!)
+         ========================================================= -->
+
+    <!-- 1. Level Complete Modal -->
+    <div id="modal-level-complete" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="playful-card-blue w-full max-w-md p-6 text-center space-y-4 animate-pop-in relative overflow-hidden">
+            <div class="checkered-strip absolute top-0 left-0 right-0 h-2.5"></div>
+            <div class="text-5xl pt-1" id="lc-emoji">🎉</div>
+            <div>
+                <h3 id="lc-title" class="font-display font-bold text-2xl sm:text-3xl text-slate-900">Level Clear!</h3>
+                <p id="lc-subtitle" class="text-xs sm:text-sm font-bold text-sky-700 mt-0.5">Every hidden laptop found!</p>
+            </div>
+            <div id="lc-stats" class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3.5 space-y-1.5 text-sm font-bold text-slate-700">
+                <!-- Dynamic breakdown -->
+            </div>
+            <button id="lc-next-btn" onclick="GameController.nextLevel()" class="btn-arcade btn-green w-full py-3 text-base">
+                <span>NEXT LEVEL</span>
+                <span>→</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. Level Failed / Pit Stop Modal -->
+    <div id="modal-level-failed" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="playful-card w-full max-w-md p-6 text-center space-y-4 animate-pop-in border-red-400">
+            <div class="text-5xl" id="lf-emoji">⛽</div>
+            <div>
+                <h3 id="lf-title" class="font-display font-bold text-2xl text-red-600">Pit Stop Needed!</h3>
+                <p id="lf-reason" class="text-sm font-bold text-slate-600 mt-1">You ran out of lives on this track.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                <button onclick="GameController.retryCurrentLevel()" class="btn-arcade btn-sky flex-1 py-2.5 text-sm">
+                    <span>🔄</span>
+                    <span>Retry Track</span>
+                </button>
+                <button id="lf-finish-btn" onclick="GameController.finishEarly()" class="btn-arcade btn-white flex-1 py-2.5 text-sm">
+                    <span>🏁</span>
+                    <span>Submit Score</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Restart Confirmation Modal -->
+    <div id="modal-restart" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="playful-card w-full max-w-sm p-5 text-center space-y-4 animate-pop-in">
+            <div class="text-4xl">🔄</div>
+            <div>
+                <h3 class="font-display font-bold text-xl text-slate-900">Restart This Level?</h3>
+                <p class="text-xs font-semibold text-slate-600 mt-1">
+                    Your board, lives, and timer for this level will reset with a fresh puzzle.
+                </p>
+            </div>
+            <div class="flex gap-2.5">
+                <button onclick="GameController.closeModal('modal-restart')" class="btn-arcade btn-white flex-1 py-2 text-sm">Cancel</button>
+                <button onclick="GameController.confirmRestart()" class="btn-arcade btn-red flex-1 py-2 text-sm">Yes, Restart</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Quick Rules Modal (for Mobile) -->
+    <div id="modal-rules" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="playful-card w-full max-w-sm p-5 space-y-3 animate-pop-in">
+            <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-xl text-slate-900">LapDoku Rules</h3>
+                <button onclick="GameController.closeModal('modal-rules')" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600">✕</button>
+            </div>
+            <ul class="space-y-2 text-sm font-semibold text-slate-700">
+                <li class="flex items-center gap-2.5 bg-sky-50 p-2 rounded-xl"><span>↔️</span><span>Exactly <b>1 laptop per row</b>.</span></li>
+                <li class="flex items-center gap-2.5 bg-emerald-50 p-2 rounded-xl"><span>↕️</span><span>Exactly <b>1 laptop per column</b>.</span></li>
+                <li class="flex items-center gap-2.5 bg-amber-50 p-2 rounded-xl"><span>🎨</span><span>Exactly <b>1 laptop per color zone</b>.</span></li>
+                <li class="flex items-center gap-2.5 bg-rose-50 p-2 rounded-xl"><span>🚫</span><span><b>No two laptops can touch</b> horizontally, vertically, or diagonally.</span></li>
+            </ul>
+            <p class="text-xs font-bold text-slate-500 text-center">Tap a cell to cycle: Empty → ✕ → 💻 Laptop</p>
+            <button onclick="GameController.closeModal('modal-rules')" class="btn-arcade btn-sky w-full py-2.5 text-sm">Got It!</button>
+        </div>
+    </div>
+
+    <!-- 5. Leaderboard Modal (Accessible Anytime) -->
+    <div id="modal-leaderboard" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="playful-card-blue w-full max-w-xl max-h-[82dvh] p-5 flex flex-col gap-3 animate-pop-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 class="font-display font-bold text-xl text-slate-900 flex items-center gap-2">
+                    <span>🏆</span>
+                    <span>Code Heist Top Racers</span>
+                </h3>
+                <button onclick="GameController.closeModal('modal-leaderboard')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600 cursor-pointer">✕</button>
+            </div>
+            <div class="flex-1 overflow-y-auto nice-scroll">
+                <table class="w-full text-left text-xs">
+                    <thead class="sticky top-0 bg-sky-50 text-sky-900 font-extrabold uppercase text-[10px]">
+                        <tr>
+                            <th class="py-2 px-2 rounded-l-lg">Rank</th>
+                            <th class="py-2 px-2">Player</th>
+                            <th class="py-2 px-2">Class</th>
+                            <th class="py-2 px-2 text-right">Time</th>
+                            <th class="py-2 px-2 text-right rounded-r-lg">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modal-leaderboard-body" class="divide-y divide-slate-100 font-semibold text-slate-700"></tbody>
+                </table>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="LeaderboardStore.exportCSV()" class="btn-arcade btn-white px-4 py-2 text-xs">📥 Export CSV</button>
+                <button onclick="GameController.closeModal('modal-leaderboard')" class="btn-arcade btn-sky px-4 py-2 text-xs">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Admin Panel Modal (CSV Export & Reset Leaderboard) -->
+    <div id="modal-admin" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="playful-card w-full max-w-sm p-5 space-y-4 animate-pop-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 class="font-display font-bold text-lg text-slate-900">⚙️ Event Admin Panel</h3>
+                <button onclick="GameController.closeModal('modal-admin')" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600 cursor-pointer">✕</button>
+            </div>
+            <p class="text-xs font-semibold text-slate-600">
+                Manage the STEM 26 DS Lab leaderboard stored on this kiosk browser.
+            </p>
+            <div class="space-y-2.5">
+                <button onclick="LeaderboardStore.exportCSV()" class="btn-arcade btn-sky w-full py-2.5 text-sm">
+                    <span>📥</span>
+                    <span>Download Leaderboard CSV</span>
+                </button>
+                <div id="admin-reset-step1">
+                    <button onclick="GameController.showResetConfirm(true)" class="btn-arcade btn-white w-full py-2.5 text-sm text-red-600 border-red-300">
+                        <span>🗑️</span>
+                        <span>Reset All Scores</span>
+                    </button>
+                </div>
+                <div id="admin-reset-step2" class="hidden bg-red-50 border-2 border-red-200 rounded-xl p-3 text-center space-y-2">
+                    <p class="text-xs font-extrabold text-red-700">Clear all saved leaderboard records?</p>
+                    <div class="flex gap-2">
+                        <button onclick="GameController.showResetConfirm(false)" class="btn-arcade btn-white flex-1 py-1.5 text-xs">Cancel</button>
+                        <button onclick="GameController.confirmClearLeaderboard()" class="btn-arcade btn-red flex-1 py-1.5 text-xs">Confirm Clear</button>
+                    </div>
+                </div>
+            </div>
+            <div id="admin-toast" class="hidden text-center text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl py-1.5">
+                Action completed!
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         GAME ENGINE & LOGIC SCRIPT
+         ========================================================= -->
+    <script>
+        /* =========================================================
+           1. PLAYFUL SOUND ENGINE (Tone.js, Safe Try/Catch Wrapper)
+           ========================================================= */
+        const SoundEngine = {
+            enabled: true,
+            initialized: false,
+            synth: null,
+            poly: null,
+
+            async init() {
+                if (this.initialized) return;
+                try {
+                    if (typeof Tone !== 'undefined') {
+                        await Tone.start();
+                        this.synth = new Tone.Synth({
+                            oscillator: { type: 'triangle' },
+                            envelope: { attack: 0.01, decay: 0.14, sustain: 0.05, release: 0.2 }
+                        }).toDestination();
+                        this.synth.volume.value = -10;
+
+                        this.poly = new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: 'sine' },
+                            envelope: { attack: 0.01, decay: 0.2, sustain: 0.08, release: 0.35 }
+                        }).toDestination();
+                        this.poly.volume.value = -10;
+                        this.initialized = true;
+                    }
+                } catch (e) {
+                    // Fail silently if audio context is blocked
+                }
+            },
+
+            toggle() {
+                this.enabled = !this.enabled;
+                const icon = document.getElementById('sound-icon');
+                if (icon) icon.textContent = this.enabled ? '🔊' : '🔇';
+                if (this.enabled) this.playMarkX();
+            },
+
+            playMarkX() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.synth) this.synth.triggerAttackRelease('C5', '32n');
+                } catch (e) {}
+            },
+
+            playClear() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.synth) this.synth.triggerAttackRelease('G4', '32n');
+                } catch (e) {}
+            },
+
+            playCorrectLaptop() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.poly) {
+                        const now = Tone.now();
+                        this.poly.triggerAttackRelease('E5', '16n', now);
+                        this.poly.triggerAttackRelease('G5', '16n', now + 0.07);
+                        this.poly.triggerAttackRelease('C6', '8n', now + 0.14);
+                    }
+                } catch (e) {}
+            },
+
+            playWrong() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.synth) {
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E3', '16n', now);
+                        this.synth.triggerAttackRelease('C3', '8n', now + 0.09);
+                    }
+                } catch (e) {}
+            },
+
+            playHint() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.poly) {
+                        const now = Tone.now();
+                        this.poly.triggerAttackRelease(['A5', 'C#6', 'E6'], '8n', now);
+                    }
+                } catch (e) {}
+            },
+
+            playLevelWin() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.poly) {
+                        const now = Tone.now();
+                        this.poly.triggerAttackRelease('C5', '16n', now);
+                        this.poly.triggerAttackRelease('E5', '16n', now + 0.1);
+                        this.poly.triggerAttackRelease('G5', '16n', now + 0.2);
+                        this.poly.triggerAttackRelease(['C6', 'E6', 'G6'], '4n', now + 0.32);
+                    }
+                } catch (e) {}
+            },
+
+            playTick() {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.synth) this.synth.triggerAttackRelease('A5', '64n');
+                } catch (e) {}
+            }
+        };
+
+        /* =========================================================
+           2. CONFETTI PARTICLE ENGINE (Responsive Canvas Overlay)
+           ========================================================= */
+        const ConfettiEngine = {
+            canvas: null,
+            ctx: null,
+            particles: [],
+            animating: false,
+
+            init() {
+                this.canvas = document.getElementById('confetti-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            },
+
+            resize() {
+                if (!this.canvas) return;
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            },
+
+            burst(count = 75) {
+                const colors = ['#ef4444', '#38bdf8', '#facc15', '#22c55e', '#a855f7', '#fb923c'];
+                const cx = window.innerWidth / 2;
+                const cy = window.innerHeight * 0.42;
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 4 + Math.random() * 10;
+                    this.particles.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 4,
+                        size: 6 + Math.random() * 6,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        rot: Math.random() * 360,
+                        vrot: (Math.random() - 0.5) * 14,
+                        life: 1
+                    });
+                }
+                if (!this.animating) {
+                    this.animating = true;
+                    this.loop();
+                }
+            },
+
+            loop() {
+                if (!this.ctx) return;
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.28; // gravity
+                    p.vx *= 0.985;
+                    p.rot += p.vrot;
+                    p.life -= 0.014;
+                    if (p.life <= 0) {
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+                    this.ctx.save();
+                    this.ctx.globalAlpha = Math.max(0, p.life);
+                    this.ctx.translate(p.x, p.y);
+                    this.ctx.rotate((p.rot * Math.PI) / 180);
+                    this.ctx.fillStyle = p.color;
+                    this.ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+                    this.ctx.restore();
+                }
+                if (this.particles.length > 0) {
+                    requestAnimationFrame(() => this.loop());
+                } else {
+                    this.animating = false;
+                }
+            }
+        };
+
+        /* =========================================================
+           3. PUZZLE GENERATOR & MATHEMATICAL UNIQUENESS VERIFIER
+              Guarantees 100% single-solution contiguous-region grids!
+           ========================================================= */
+        const PuzzleEngine = {
+            // Cache of all valid non-touching column permutations for each N
+            permCache: {},
+
+            // Playful vibrant-pastel light theme palette (7 distinct zones)
+            regionPalette: [
+                { name: 'Sky Blue',      bg: '#93c5fd', hover: '#7db7fc' },
+                { name: 'Sunny Yellow',  bg: '#fde047', hover: '#facc15' },
+                { name: 'Coral Rose',    bg: '#fda4af', hover: '#fb7185' },
+                { name: 'Meadow Green',  bg: '#86efac', hover: '#4ade80' },
+                { name: 'Berry Purple',  bg: '#d8b4fe', hover: '#c084fc' },
+                { name: 'Tangerine',     bg: '#fdba74', hover: '#fb923c' },
+                { name: 'Aqua Mint',     bg: '#5eead4', hover: '#2dd4bf' }
+            ],
+
+            // Compute all permutations p[0..n-1] where no two rows touch (|p[r] - p[r-1]| > 1)
+            getValidPermutations(n) {
+                if (this.permCache[n]) return this.permCache[n];
+                const results = [];
+                const used = new Array(n).fill(false);
+                const current = new Array(n);
+
+                const backtrack = (row) => {
+                    if (row === n) {
+                        results.push(current.slice());
+                        return;
+                    }
+                    for (let col = 0; col < n; col++) {
+                        if (used[col]) continue;
+                        if (row > 0 && Math.abs(col - current[row - 1]) <= 1) continue;
+                        used[col] = true;
+                        current[row] = col;
+                        backtrack(row + 1);
+                        used[col] = false;
+                    }
+                };
+                backtrack(0);
+                this.permCache[n] = results;
+                return results;
+            },
+
+            // Exact bitmask solution counter: returns 0, 1, or 2 (stops at 2 for speed)
+            countSolutions(regions, n) {
+                const perms = this.getValidPermutations(n);
+                const fullMask = (1 << n) - 1;
+                let count = 0;
+                for (let i = 0; i < perms.length; i++) {
+                    const p = perms[i];
+                    let mask = 0;
+                    for (let r = 0; r < n; r++) {
+                        mask |= (1 << regions[r][p[r]]);
+                    }
+                    if (mask === fullMask) {
+                        count++;
+                        if (count > 1) return count;
+                    }
+                }
+                return count;
+            },
+
+            // Generate a balanced, contiguous-region puzzle with strictly ONE unique solution
+            generateUniquePuzzle(n) {
+                const perms = this.getValidPermutations(n);
+                const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                const maxAttempts = 80;
+
+                for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                    const sol = perms[Math.floor(Math.random() * perms.length)];
+                    const regions = Array.from({ length: n }, () => new Array(n).fill(-1));
+                    const sizes = new Array(n).fill(1);
+                    const regionCells = Array.from({ length: n }, () => []);
+
+                    // Seed each region at its unique solution laptop coordinate
+                    for (let r = 0; r < n; r++) {
+                        regions[r][sol[r]] = r;
+                        regionCells[r].push([r, sol[r]]);
+                    }
+
+                    let filled = n;
+                    const totalCells = n * n;
+
+                    // Grow contiguous regions with preference for balanced shapes
+                    while (filled < totalCells) {
+                        const candidates = [];
+                        let totalWeight = 0;
+
+                        for (let reg = 0; reg < n; reg++) {
+                            const neighbors = [];
+                            const cells = regionCells[reg];
+                            for (let k = 0; k < cells.length; k++) {
+                                const [cr, cc] = cells[k];
+                                for (let d = 0; d < 4; d++) {
+                                    const nr = cr + dirs[d][0];
+                                    const nc = cc + dirs[d][1];
+                                    if (nr >= 0 && nr < n && nc >= 0 && nc < n && regions[nr][nc] === -1) {
+                                        neighbors.push([nr, nc]);
+                                    }
+                                }
+                            }
+                            if (neighbors.length > 0) {
+                                // Start with balanced zones, then vary their sizes to find a unique layout.
+                                const weight = attempt < 10 ? 1 / sizes[reg] : sizes[reg];
+                                candidates.push({ reg, neighbors, weight });
+                                totalWeight += weight;
+                            }
+                        }
+
+                        if (candidates.length === 0) break;
+
+                        let pick = Math.random() * totalWeight;
+                        let chosen = candidates[candidates.length - 1];
+                        for (let i = 0; i < candidates.length; i++) {
+                            pick -= candidates[i].weight;
+                            if (pick <= 0) {
+                                chosen = candidates[i];
+                                break;
+                            }
+                        }
+
+                        const [nr, nc] = chosen.neighbors[Math.floor(Math.random() * chosen.neighbors.length)];
+                        regions[nr][nc] = chosen.reg;
+                        regionCells[chosen.reg].push([nr, nc]);
+                        sizes[chosen.reg]++;
+                        filled++;
+                    }
+
+                    // Prefer multi-cell regions before allowing a single-cell clue.
+                    const minSize = Math.min(...sizes);
+                    const minRequired = attempt < 60 ? 2 : 1;
+                    if (minSize < minRequired) continue;
+
+                    // Mathematically prove strictly 1 unique solution
+                    if (this.countSolutions(regions, n) === 1) {
+                        // Shuffle visual palette assignment so colors feel lively every game
+                        const colorOrder = [0, 1, 2, 3, 4, 5, 6].sort(() => Math.random() - 0.5);
+                        return { n, regions, solution: sol, colorOrder };
+                    }
+                }
+
+                // Mathematically verified fallback (guaranteed unique!)
+                return this.getVerifiedFallback(n);
+            },
+
+            getVerifiedFallback(n) {
+                const fallbacks = {
+                    4: {
+                        regions: [
+                            [0, 0, 1, 1],
+                            [0, 2, 2, 1],
+                            [2, 2, 3, 1],
+                            [3, 3, 3, 3]
+                        ],
+                        solution: [1, 3, 0, 2]
+                    },
+                    5: {
+                        regions: [
+                            [0, 0, 1, 1, 2],
+                            [0, 3, 1, 2, 2],
+                            [3, 3, 1, 4, 2],
+                            [3, 4, 4, 4, 2],
+                            [3, 3, 4, 4, 4]
+                        ],
+                        solution: [1, 4, 2, 0, 3]
+                    },
+                    6: {
+                        regions: [
+                            [1, 1, 1, 1, 0, 0],
+                            [1, 1, 1, 1, 1, 1],
+                            [3, 1, 1, 2, 2, 1],
+                            [3, 1, 1, 1, 2, 1],
+                            [3, 3, 1, 1, 5, 4],
+                            [5, 5, 5, 5, 5, 4]
+                        ],
+                        solution: [4, 1, 3, 0, 5, 2]
+                    },
+                    7: {
+                        regions: [
+                            [0, 0, 1, 1, 1, 1, 1],
+                            [0, 0, 1, 1, 1, 1, 1],
+                            [3, 2, 2, 1, 4, 4, 4],
+                            [3, 3, 3, 3, 5, 4, 4],
+                            [3, 3, 6, 6, 5, 4, 4],
+                            [3, 6, 6, 4, 5, 5, 4],
+                            [6, 6, 6, 4, 4, 4, 4]
+                        ],
+                        solution: [0, 5, 1, 3, 6, 4, 2]
+                    }
+                };
+                return { n, ...fallbacks[n], colorOrder: [0, 1, 2, 3, 4, 5, 6] };
+            }
+        };
+
+        /* =========================================================
+           4. LEADERBOARD STORE (LocalStorage + CSV Export)
+           ========================================================= */
+        const LeaderboardStore = {
+            STORAGE_KEY: 'lapdoku_code_heist_lb_v1',
+
+            seedData() {
+                return [
+                    { name: 'Zoya Khan',   cls: '6th Sem CSE', score: 3180, timeSec: 124, levels: 3, date: '2026-12-03' },
+                    { name: 'Rohan Naik',  cls: '4th Sem ISE', score: 2895, timeSec: 151, levels: 3, date: '2026-12-03' },
+                    { name: 'Amina Patel', cls: '5th Sem AI',  score: 2640, timeSec: 178, levels: 3, date: '2026-12-03' }
+                ];
+            },
+
+            getAll() {
+                try {
+                    const raw = localStorage.getItem(this.STORAGE_KEY);
+                    if (!raw) {
+                        const seeded = this.seedData();
+                        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(seeded));
+                        return seeded;
+                    }
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    return this.seedData();
+                }
+            },
+
+            addEntry(entry) {
+                const list = this.getAll();
+                list.push(entry);
+                list.sort((a, b) => b.score - a.score || a.timeSec - b.timeSec);
+                try {
+                    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(list.slice(0, 50)));
+                } catch (e) {}
+                return list;
+            },
+
+            clearAll() {
+                try {
+                    localStorage.setItem(this.STORAGE_KEY, JSON.stringify([]));
+                } catch (e) {}
+            },
+
+            exportCSV() {
+                const list = this.getAll();
+                const headers = ['Rank', 'Player Name', 'Class', 'Score', 'Time Used (sec)', 'Levels Cleared', 'Date'];
+                const rows = list.map((item, idx) => [
+                    idx + 1,
+                    `"${String(item.name).replace(/"/g, '""')}"`,
+                    `"${String(item.cls).replace(/"/g, '""')}"`,
+                    item.score,
+                    item.timeSec,
+                    item.levels,
+                    item.date || ''
+                ].join(','));
+                const csv = [headers.join(','), ...rows].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'LapDoku_CodeHeist_Leaderboard.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        };
+
+        /* =========================================================
+           5. LEVEL CONFIGURATION (Matches Poster & LapDoku Sheet)
+           ========================================================= */
+        const LEVELS = [
+            { id: 0, badge: 'PRACTICE', name: 'Training Track',       size: 4, timeLimit: 0,   isPractice: true  },
+            { id: 1, badge: 'LEVEL 1',  name: 'Computer Lab',         size: 5, timeLimit: 80,  isPractice: false },
+            { id: 2, badge: 'LEVEL 2',  name: 'Server Room',          size: 6, timeLimit: 100, isPractice: false },
+            { id: 3, badge: 'LEVEL 3',  name: 'Cyber Command Centre', size: 7, timeLimit: 120, isPractice: false }
+        ];
+
+        /* =========================================================
+           6. MAIN GAME CONTROLLER
+           ========================================================= */
+        const GameController = {
+            // The race assigns three fixed boards. Standalone play generates its own.
+            raceBoards: new URLSearchParams(location.hash.slice(1)).get('boards')?.split('/'),
+            clearedBoards: [],
+            // Player & Session State
+            player: { name: 'Racer', cls: 'DS Lab' },
+            levelIndex: 0,
+            inputMode: 'cycle', // 'cycle' (Empty -> X -> Laptop) or 'x' (Mark X only)
+
+            // Current Level Board State
+            puzzle: null,
+            // Cell states: 0 = Empty, 1 = Marked X, 2 = Locked Correct Laptop
+            board: [],
+            history: [],
+            lives: 3,
+            hintsLeft: 1,
+            timeLeft: 0,
+            timerInterval: null,
+            levelActive: false,
+
+            // Cumulative Official Scoring Telemetry (Levels 1-3)
+            totalScore: 0,
+            levelScoreStart: 0,
+            totalTimeUsed: 0,
+            levelsCleared: 0,
+            stats: {
+                correctLaptops: 0,
+                wrongPlacements: 0,
+                hintsUsed: 0,
+                levelBonuses: 0,
+                timeBonuses: 0,
+                grandBonus: 0
+            },
+
+            init() {
+                ConfettiEngine.init();
+                // Pre-warm permutations (takes < 3ms total)
+                [4, 5, 6, 7].forEach(n => PuzzleEngine.getValidPermutations(n));
+
+                // Dynamically resize puzzle board whenever viewport changes
+                window.addEventListener('resize', () => this.fitBoardToViewport());
+                this.updateTrackProgress(-1);
+            },
+
+            /* ---------- Registration & Screen Navigation ---------- */
+            handleRegister(e) {
+                e.preventDefault();
+                SoundEngine.init();
+                const nameVal = document.getElementById('input-name').value.trim();
+                const clsVal = document.getElementById('input-class').value.trim();
+                if (!nameVal || !clsVal) return;
+
+                this.player = { name: nameVal, cls: clsVal };
+                this.resetSessionStats();
+                this.showScreen('play');
+                this.startLevel(0); // Practice (4x4)
+            },
+
+            startDirectlyOfficial() {
+                SoundEngine.init();
+                const nameInput = document.getElementById('input-name');
+                const clsInput = document.getElementById('input-class');
+                const nameVal = nameInput.value.trim() || 'Speed Racer';
+                const clsVal = clsInput.value.trim() || 'DS Lab';
+                nameInput.value = nameVal;
+                clsInput.value = clsVal;
+
+                this.player = { name: nameVal, cls: clsVal };
+                this.resetSessionStats();
+                this.showScreen('play');
+                this.startLevel(1); // Level 1 (5x5)
+            },
+
+            resetSessionStats() {
+                this.clearedBoards = [];
+                this.setInputMode('cycle');
+                this.totalScore = 0;
+                this.levelScoreStart = 0;
+                this.totalTimeUsed = 0;
+                this.levelsCleared = 0;
+                this.stats = {
+                    correctLaptops: 0,
+                    wrongPlacements: 0,
+                    hintsUsed: 0,
+                    wrongPointsLost: 0,
+                    hintPointsLost: 0,
+                    levelBonuses: 0,
+                    timeBonuses: 0,
+                    grandBonus: 0
+                };
+            },
+
+            showScreen(name) {
+                ['screen-start', 'screen-play', 'screen-final'].forEach(id => {
+                    document.getElementById(id).classList.add('hidden');
+                });
+                document.getElementById(`screen-${name}`).classList.remove('hidden');
+                if (name === 'play') {
+                    requestAnimationFrame(() => this.fitBoardToViewport());
+                }
+            },
+
+            /* ---------- Level Lifecycle ---------- */
+            startLevel(idx) {
+                this.stopTimer();
+                this.levelIndex = idx;
+                const cfg = LEVELS[idx];
+
+                this.levelScoreStart = this.totalScore;
+                this.levelStatsStart = { ...this.stats };
+                const assigned = this.raceBoards?.[idx - 1];
+                if (assigned) {
+                    const n = cfg.size;
+                    const regions = Array.from({ length: n }, (_, r) =>
+                        Array.from(assigned.slice(r * n, (r + 1) * n), Number));
+                    const solution = PuzzleEngine.getValidPermutations(n).find(cols =>
+                        new Set(cols.map((c, r) => regions[r][c])).size === n);
+                    this.puzzle = { n, regions, solution, colorOrder: [0, 1, 2, 3, 4, 5, 6] };
+                } else {
+                    this.puzzle = PuzzleEngine.generateUniquePuzzle(cfg.size);
+                }
+                this.board = Array.from({ length: cfg.size }, () => new Array(cfg.size).fill(0));
+                this.history = [];
+                this.lives = 3;
+                this.hintsLeft = 1;
+                this.timeLeft = cfg.timeLimit;
+                this.levelActive = true;
+
+                this.updateTrackProgress(idx);
+                this.renderHUD();
+                this.renderBoard();
+                this.fitBoardToViewport();
+
+                if (cfg.isPractice) {
+                    this.setStatus('Practice Mode (No Timer): Click any cell to cycle Empty → ✕ → 💻!', 'info');
+                } else {
+                    this.setStatus(`${cfg.badge}: ${cfg.name} — Find all ${cfg.size} hidden laptops!`, 'info');
+                    this.startTimer();
+                }
+            },
+
+            startTimer() {
+                this.stopTimer();
+                this.renderTimer();
+                this.timerInterval = setInterval(() => {
+                    if (!this.levelActive) return;
+                    this.timeLeft--;
+                    this.renderTimer();
+
+                    if (this.timeLeft <= 10 && this.timeLeft > 0) {
+                        SoundEngine.playTick();
+                    }
+                    if (this.timeLeft <= 0) {
+                        this.stopTimer();
+                        this.handleLevelFail('Time ran out on the track!');
+                    }
+                }, 1000);
+            },
+
+            stopTimer() {
+                if (this.timerInterval) {
+                    clearInterval(this.timerInterval);
+                    this.timerInterval = null;
+                }
+            },
+
+            /* ---------- Board Rendering & Responsive Full-View Sizing ---------- */
+            renderBoard() {
+                const gridEl = document.getElementById('puzzle-grid');
+                const { n, regions, colorOrder } = this.puzzle;
+
+                gridEl.innerHTML = '';
+                gridEl.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+                gridEl.style.gridTemplateRows = `repeat(${n}, 1fr)`;
+
+                for (let r = 0; r < n; r++) {
+                    for (let c = 0; c < n; c++) {
+                        const cell = document.createElement('div');
+                        const regId = regions[r][c];
+                        const palette = PuzzleEngine.regionPalette[colorOrder[regId]];
+
+                        cell.id = `cell-${r}-${c}`;
+                        cell.className = 'puzzle-cell';
+                        cell.style.backgroundColor = palette.bg;
+                        cell.dataset.r = r;
+                        cell.dataset.c = c;
+
+                        // Crisp thick dark borders between different color regions; subtle lines within same region
+                        const borderTop    = (r === 0 || regions[r - 1][c] !== regId) ? '3px solid #1e293b' : '1px solid rgba(30,41,59,0.22)';
+                        const borderBottom = (r === n - 1 || regions[r + 1][c] !== regId) ? '3px solid #1e293b' : '1px solid rgba(30,41,59,0.22)';
+                        const borderLeft   = (c === 0 || regions[r][c - 1] !== regId) ? '3px solid #1e293b' : '1px solid rgba(30,41,59,0.22)';
+                        const borderRight  = (c === n - 1 || regions[r][c + 1] !== regId) ? '3px solid #1e293b' : '1px solid rgba(30,41,59,0.22)';
+
+                        cell.style.borderTop = borderTop;
+                        cell.style.borderBottom = borderBottom;
+                        cell.style.borderLeft = borderLeft;
+                        cell.style.borderRight = borderRight;
+
+                        // Mouse / Touch Interaction
+                        cell.addEventListener('click', (e) => this.handleCellClick(r, c, e));
+                        cell.addEventListener('contextmenu', (e) => {
+                            e.preventDefault();
+                            this.handleRightClick(r, c);
+                        });
+
+                        // Subtle Row/Col Hover Deduction Guide
+                        cell.addEventListener('mouseenter', () => this.highlightGuides(r, c, true));
+                        cell.addEventListener('mouseleave', () => this.highlightGuides(r, c, false));
+
+                        gridEl.appendChild(cell);
+                    }
+                }
+            },
+
+            fitBoardToViewport() {
+                const stage = document.getElementById('board-stage');
+                const grid = document.getElementById('puzzle-grid');
+                if (!stage || !grid || stage.offsetParent === null) return;
+
+                const stageRect = stage.getBoundingClientRect();
+                // Reserve comfortable vertical room for toast banner + bottom legend + board frame border
+                const availW = stageRect.width - 34;
+                const availH = stageRect.height - 96;
+                const size = Math.max(220, Math.min(availW, availH, 510));
+
+                grid.style.width = `${Math.floor(size)}px`;
+                grid.style.height = `${Math.floor(size)}px`;
+            },
+
+            highlightGuides(row, col, active) {
+                if (!this.puzzle) return;
+                const n = this.puzzle.n;
+                for (let i = 0; i < n; i++) {
+                    const rCell = document.getElementById(`cell-${row}-${i}`);
+                    const cCell = document.getElementById(`cell-${i}-${col}`);
+                    if (rCell) rCell.classList.toggle('highlight-guide', active);
+                    if (cCell) cCell.classList.toggle('highlight-guide', active);
+                }
+            },
+
+            /* ---------- SVG Cell Icons (Crisp Playful Laptop & X) ---------- */
+            getLaptopSVG() {
+                return `
+                    <svg class="w-[70%] h-[70%] drop-shadow-sm animate-pop-in pointer-events-none" viewBox="0 0 64 64" fill="none">
+                        <!-- Laptop Lid -->
+                        <rect x="10" y="10" width="44" height="30" rx="5" fill="#0f172a" stroke="#ffffff" stroke-width="2.5"/>
+                        <!-- Glowing Screen -->
+                        <rect x="14" y="14" width="36" height="22" rx="2.5" fill="#0284c7"/>
+                        <!-- Code Tag </> on Screen -->
+                        <text x="32" y="29" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="800" fill="#fef08a">&lt;/&gt;</text>
+                        <!-- Laptop Base -->
+                        <path d="M5 42 H59 L55 51 C54.2 52.8 52.5 54 50.5 54 H13.5 C11.5 54 9.8 52.8 9 51 L5 42 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="2.5"/>
+                        <rect x="25" y="45" width="14" height="3" rx="1.5" fill="#94a3b8"/>
+                        <!-- Verified Sparkle Badge -->
+                        <circle cx="53" cy="12" r="7.5" fill="#22c55e" stroke="#ffffff" stroke-width="2"/>
+                        <path d="M49.5 12 L52 14.5 L56.8 9.5" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                `;
+            },
+
+            getMarkXSVG() {
+                return `
+                    <svg class="w-[42%] h-[42%] animate-x-drop pointer-events-none opacity-80" viewBox="0 0 36 36" fill="none">
+                        <path d="M9 9 L27 27 M27 9 L9 27" stroke="#0f172a" stroke-width="4.5" stroke-linecap="round"/>
+                    </svg>
+                `;
+            },
+
+            updateCellVisual(r, c) {
+                const cell = document.getElementById(`cell-${r}-${c}`);
+                if (!cell) return;
+                const val = this.board[r][c];
+                cell.classList.toggle('cell-locked', val === 2);
+
+                if (val === 0) {
+                    cell.innerHTML = '';
+                } else if (val === 1) {
+                    cell.innerHTML = this.getMarkXSVG();
+                } else if (val === 2) {
+                    cell.innerHTML = this.getLaptopSVG();
+                }
+            },
+
+            /* ---------- Player Interaction (Empty -> X -> Laptop) ---------- */
+            setInputMode(mode) {
+                this.inputMode = mode;
+                const cBtn = document.getElementById('mode-cycle-btn');
+                const xBtn = document.getElementById('mode-x-btn');
+                const mLbl = document.getElementById('mob-mode-label');
+
+                if (cBtn && xBtn) {
+                    if (mode === 'cycle') {
+                        cBtn.className = 'py-1.5 rounded-lg text-[11px] font-extrabold transition bg-white text-sky-700 shadow-sm';
+                        xBtn.className = 'py-1.5 rounded-lg text-[11px] font-extrabold transition text-slate-500 hover:text-slate-800';
+                    } else {
+                        xBtn.className = 'py-1.5 rounded-lg text-[11px] font-extrabold transition bg-white text-sky-700 shadow-sm';
+                        cBtn.className = 'py-1.5 rounded-lg text-[11px] font-extrabold transition text-slate-500 hover:text-slate-800';
+                    }
+                }
+                if (mLbl) mLbl.textContent = mode === 'cycle' ? 'Cycle' : '✕ Only';
+            },
+
+            toggleInputMode() {
+                this.setInputMode(this.inputMode === 'cycle' ? 'x' : 'cycle');
+            },
+
+            handleRightClick(r, c) {
+                if (!this.levelActive) return;
+                if (this.board[r][c] === 2) return; // Locked laptop
+                const prev = this.board[r][c];
+                const next = prev === 1 ? 0 : 1;
+                this.history.push({ r, c, prev });
+                this.board[r][c] = next;
+                this.updateCellVisual(r, c);
+                this.renderUndoState();
+                if (next === 1) SoundEngine.playMarkX();
+                else SoundEngine.playClear();
+            },
+
+            handleCellClick(r, c, evt) {
+                if (!this.levelActive) return;
+                SoundEngine.init();
+                const current = this.board[r][c];
+                if (current === 2) return; // Verified laptops stay locked
+
+                // Fast Mark-X Only mode
+                if (this.inputMode === 'x') {
+                    this.handleRightClick(r, c);
+                    return;
+                }
+
+                // Standard Cycle Mode: Empty (0) -> X (1) -> Attempt Laptop (2)
+                if (current === 0) {
+                    this.history.push({ r, c, prev: 0 });
+                    this.board[r][c] = 1;
+                    this.updateCellVisual(r, c);
+                    this.renderUndoState();
+                    SoundEngine.playMarkX();
+                } else if (current === 1) {
+                    // Placement resolves all earlier pencil marks on this cell.
+                    this.forgetCellMarks(r, c);
+                    this.attemptLaptopPlacement(r, c, evt);
+                }
+            },
+
+            attemptLaptopPlacement(r, c, evt) {
+                const cfg = LEVELS[this.levelIndex];
+                const isSolution = this.puzzle.solution[r] === c;
+
+                if (isSolution) {
+                    // CORRECT PLACEMENT!
+                    this.board[r][c] = 2;
+                    this.updateCellVisual(r, c);
+                    SoundEngine.playCorrectLaptop();
+
+                    if (!cfg.isPractice) {
+                        this.totalScore += 100;
+                        this.stats.correctLaptops++;
+                        this.spawnFloatingScore(evt, '+100', '#16a34a');
+                    } else {
+                        this.spawnFloatingScore(evt, 'NICE! 💻', '#0284c7');
+                    }
+
+                    const found = this.countFoundLaptops();
+                    const remaining = this.puzzle.n - found;
+                    if (remaining > 0) {
+                        this.setStatus(`Awesome! Hidden laptop found! (${remaining} left to find)`, 'success');
+                    }
+                    this.renderHUD();
+
+                    // Check Win Condition
+                    if (found === this.puzzle.n) {
+                        this.handleLevelWin();
+                    }
+                } else {
+                    // WRONG PLACEMENT! Identify exact rule conflict for clear visual feedback
+                    const conflict = this.findConflict(r, c);
+                    SoundEngine.playWrong();
+
+                    const cellEl = document.getElementById(`cell-${r}-${c}`);
+                    if (cellEl) {
+                        cellEl.classList.add('cell-conflict', 'animate-shake');
+                        setTimeout(() => {
+                            cellEl.classList.remove('cell-conflict', 'animate-shake');
+                        }, 520);
+                    }
+                    if (conflict.conflictCell) {
+                        const otherEl = document.getElementById(`cell-${conflict.conflictCell[0]}-${conflict.conflictCell[1]}`);
+                        if (otherEl) {
+                            otherEl.classList.add('cell-conflict', 'animate-shake');
+                            setTimeout(() => {
+                                otherEl.classList.remove('cell-conflict', 'animate-shake');
+                            }, 520);
+                        }
+                    }
+
+                    // Revert cell to Empty after mistake so they can keep deducing cleanly
+                    this.board[r][c] = 0;
+                    this.updateCellVisual(r, c);
+
+                    this.lives--;
+                    if (!cfg.isPractice) {
+                        const penalty = Math.min(50, this.totalScore);
+                        this.totalScore -= penalty;
+                        this.stats.wrongPointsLost += penalty;
+                        this.stats.wrongPlacements++;
+                        this.spawnFloatingScore(evt, `-${penalty} ❌`, '#dc2626');
+                    } else {
+                        this.spawnFloatingScore(evt, 'OOPS!', '#dc2626');
+                    }
+
+                    this.setStatus(conflict.message, 'error');
+                    this.renderHUD();
+
+                    if (this.lives <= 0) {
+                        if (cfg.isPractice) {
+                            // Friendly recharge in Practice so beginners keep learning smoothly
+                            this.lives = 3;
+                            this.setStatus('Practice Hearts Recharged! Remember: 1 per row, col & color, never touching.', 'info');
+                            this.renderHUD();
+                        } else {
+                            this.stopTimer();
+                            this.handleLevelFail('You ran out of lives! Watch out for touching laptops & color zones.');
+                        }
+                    }
+                }
+            },
+
+            findConflict(r, c) {
+                const { n, regions } = this.puzzle;
+                const myReg = regions[r][c];
+
+                for (let rr = 0; rr < n; rr++) {
+                    for (let cc = 0; cc < n; cc++) {
+                        if (this.board[rr][cc] !== 2) continue;
+                        if (rr === r) {
+                            return { message: 'Row Conflict! Only 1 laptop allowed per row.', conflictCell: [rr, cc] };
+                        }
+                        if (cc === c) {
+                            return { message: 'Column Conflict! Only 1 laptop allowed per column.', conflictCell: [rr, cc] };
+                        }
+                        if (regions[rr][cc] === myReg) {
+                            return { message: 'Color Zone Conflict! Only 1 laptop per color region.', conflictCell: [rr, cc] };
+                        }
+                        if (Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1) {
+                            return { message: 'Too Close! No two laptops can touch (not even diagonally).', conflictCell: [rr, cc] };
+                        }
+                    }
+                }
+                return { message: 'Logic Trap! Placing a laptop there blocks the unique solution.', conflictCell: null };
+            },
+
+            /* ---------- Hint, Undo & Restart ---------- */
+            useHint() {
+                if (!this.levelActive || this.hintsLeft <= 0) return;
+                const cfg = LEVELS[this.levelIndex];
+                const { n, solution } = this.puzzle;
+
+                // Collect all unfound solution coordinates
+                const unfound = [];
+                for (let r = 0; r < n; r++) {
+                    if (this.board[r][solution[r]] !== 2) {
+                        unfound.push([r, solution[r]]);
+                    }
+                }
+                if (unfound.length === 0) return;
+
+                const [hr, hc] = unfound[Math.floor(Math.random() * unfound.length)];
+                this.hintsLeft--;
+                this.forgetCellMarks(hr, hc);
+                this.board[hr][hc] = 2;
+                this.updateCellVisual(hr, hc);
+                SoundEngine.playHint();
+
+                const cellEl = document.getElementById(`cell-${hr}-${hc}`);
+                const rect = cellEl ? cellEl.getBoundingClientRect() : null;
+                const fakeEvt = rect ? { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 } : null;
+
+                if (!cfg.isPractice) {
+                    const penalty = Math.min(30, this.totalScore);
+                    this.totalScore -= penalty;
+                    this.stats.hintPointsLost += penalty;
+                    this.stats.hintsUsed++;
+                    this.spawnFloatingScore(fakeEvt, `HINT -${penalty} 💡`, '#d97706');
+                    this.setStatus(`Hint used (-${penalty} pts)! A hidden laptop has been revealed.`, 'info');
+                } else {
+                    this.spawnFloatingScore(fakeEvt, 'FREE HINT 💡', '#d97706');
+                    this.setStatus('Practice Hint revealed a laptop! Look at its row, col & neighbors.', 'info');
+                }
+
+                this.renderHUD();
+                if (this.countFoundLaptops() === n) {
+                    this.handleLevelWin();
+                }
+            },
+
+            forgetCellMarks(r, c) {
+                this.history = this.history.filter(mark => mark.r !== r || mark.c !== c);
+            },
+
+            undo() {
+                if (!this.levelActive || this.history.length === 0) return;
+                const last = this.history.pop();
+                if (this.board[last.r][last.c] !== 2) {
+                    this.board[last.r][last.c] = last.prev;
+                    this.updateCellVisual(last.r, last.c);
+                    SoundEngine.playClear();
+                }
+                this.renderUndoState();
+            },
+
+            requestRestart() {
+                if (!this.levelActive) return;
+                this.openModal('modal-restart');
+            },
+
+            confirmRestart() {
+                this.closeModal('modal-restart');
+                if (this.levelActive) this.restartAttempt();
+            },
+
+            restartAttempt() {
+                this.totalScore = this.levelScoreStart;
+                this.stats = { ...this.levelStatsStart };
+                this.startLevel(this.levelIndex);
+            },
+
+            /* ---------- Win / Fail / Progression ---------- */
+            handleLevelWin() {
+                if (this.levelIndex > 0) {
+                    this.clearedBoards[this.levelIndex - 1] = this.board.map(row => row.indexOf(2)).join('');
+                }
+                this.levelActive = false;
+                this.stopTimer();
+                SoundEngine.playLevelWin();
+                ConfettiEngine.burst(85);
+
+                const cfg = LEVELS[this.levelIndex];
+                const statsEl = document.getElementById('lc-stats');
+                const nextBtn = document.getElementById('lc-next-btn');
+
+                if (cfg.isPractice) {
+                    document.getElementById('lc-emoji').textContent = '🚦';
+                    document.getElementById('lc-title').textContent = 'Practice Complete!';
+                    document.getElementById('lc-subtitle').textContent = 'You mastered the rules — time for the official timed race!';
+                    statsEl.innerHTML = `
+                        <div class="flex justify-between"><span>4×4 Training Grid</span><span class="text-emerald-600">CLEARED ✓</span></div>
+                        <div class="flex justify-between"><span>Next Track</span><span class="text-sky-600">Level 1: Computer Lab (5×5)</span></div>
+                        <div class="flex justify-between"><span>Official Timer</span><span class="text-amber-600">80 Seconds</span></div>
+                    `;
+                    nextBtn.innerHTML = `<span>🏎️ START LEVEL 1</span><span>→</span>`;
+                } else {
+                    const levelBonus = 200;
+                    const timeBonus = this.timeLeft * 5;
+                    const timeUsed = cfg.timeLimit - this.timeLeft;
+
+                    this.totalTimeUsed += timeUsed;
+                    this.levelsCleared++;
+                    this.totalScore += levelBonus + timeBonus;
+                    this.stats.levelBonuses += levelBonus;
+                    this.stats.timeBonuses += timeBonus;
+
+                    const isFinalLevel = this.levelIndex === LEVELS.length - 1;
+                    let grandRow = '';
+                    if (isFinalLevel) {
+                        this.totalScore += 500;
+                        this.stats.grandBonus = 500;
+                        grandRow = `<div class="flex justify-between text-amber-600 pt-1 border-t border-slate-200"><span>⭐ All Levels Champion Bonus</span><span>+500</span></div>`;
+                    }
+
+                    document.getElementById('lc-emoji').textContent = isFinalLevel ? '🏆' : '🏁';
+                    document.getElementById('lc-title').textContent = isFinalLevel ? 'ALL TRACKS CLEARED!' : `${cfg.badge} Complete!`;
+                    document.getElementById('lc-subtitle').textContent = `${cfg.name} (${cfg.size}×${cfg.size}) solved in ${timeUsed}s!`;
+
+                    statsEl.innerHTML = `
+                        <div class="flex justify-between"><span>Level Completion Bonus</span><span class="text-emerald-600">+${levelBonus}</span></div>
+                        <div class="flex justify-between"><span>Time Left Bonus (${this.timeLeft}s × 5)</span><span class="text-sky-600">+${timeBonus}</span></div>
+                        ${grandRow}
+                        <div class="flex justify-between text-base pt-2 border-t-2 border-slate-200 text-slate-900">
+                            <span>Total Score</span>
+                            <span class="font-mono text-amber-600">${this.totalScore}</span>
+                        </div>
+                    `;
+                    nextBtn.innerHTML = isFinalLevel
+                        ? `<span>🏆 VIEW PODIUM & LEADERBOARD</span>`
+                        : `<span>NEXT: ${LEVELS[this.levelIndex + 1].badge} (${LEVELS[this.levelIndex + 1].size}×${LEVELS[this.levelIndex + 1].size})</span><span>→</span>`;
+                }
+
+                this.renderHUD();
+                this.openModal('modal-level-complete');
+            },
+
+            nextLevel() {
+                this.closeModal('modal-level-complete');
+                if (this.levelIndex < LEVELS.length - 1) {
+                    this.startLevel(this.levelIndex + 1);
+                } else {
+                    this.showFinalScreen(true);
+                }
+            },
+
+            advanceFromPractice() {
+                if (this.levelIndex === 0 && this.levelActive) this.startLevel(1);
+            },
+
+            handleLevelFail(reason) {
+                this.levelActive = false;
+                this.closeModal('modal-restart');
+                document.getElementById('lf-reason').textContent = reason;
+                this.openModal('modal-level-failed');
+            },
+
+            retryCurrentLevel() {
+                this.closeModal('modal-level-failed');
+                this.restartAttempt();
+            },
+
+            finishEarly() {
+                this.closeModal('modal-level-failed');
+                const cfg = LEVELS[this.levelIndex];
+                if (!cfg.isPractice) {
+                    this.totalTimeUsed += (cfg.timeLimit - this.timeLeft);
+                }
+                this.showFinalScreen(false);
+            },
+
+            showFinalScreen(completedAll) {
+                this.stopTimer();
+                this.updateTrackProgress(4);
+
+                // Save score to LocalStorage Leaderboard
+                const today = new Date().toISOString().slice(0, 10);
+                LeaderboardStore.addEntry({
+                    name: this.player.name,
+                    cls: this.player.cls,
+                    score: this.totalScore,
+                    timeSec: this.totalTimeUsed,
+                    levels: this.levelsCleared,
+                    date: today
+                });
+
+                document.getElementById('final-title').textContent = completedAll
+                    ? 'Code Heist Champion!'
+                    : 'Race Finished!';
+                document.getElementById('final-subtitle').textContent = `${this.player.name} (${this.player.cls}) • ${this.levelsCleared}/3 Levels Cleared`;
+                document.getElementById('final-total-score').textContent = this.totalScore;
+
+                document.getElementById('final-breakdown').innerHTML = `
+                    <div class="flex justify-between"><span>💻 Correct Laptops (${this.stats.correctLaptops})</span><span class="text-emerald-600">+${this.stats.correctLaptops * 100}</span></div>
+                    <div class="flex justify-between"><span>❌ Wrong Placements (${this.stats.wrongPlacements})</span><span class="text-red-500">-${this.stats.wrongPointsLost}</span></div>
+                    <div class="flex justify-between"><span>💡 Hints Used (${this.stats.hintsUsed})</span><span class="text-amber-600">-${this.stats.hintPointsLost}</span></div>
+                    <div class="flex justify-between"><span>🏁 Level Clear Bonuses</span><span class="text-sky-600">+${this.stats.levelBonuses}</span></div>
+                    <div class="flex justify-between"><span>⏱️ Time Left Bonuses</span><span class="text-sky-600">+${this.stats.timeBonuses}</span></div>
+                    <div class="flex justify-between"><span>⭐ All Levels Bonus</span><span class="text-amber-600">+${this.stats.grandBonus}</span></div>
+                    <div class="flex justify-between pt-2 border-t border-slate-200 text-slate-800"><span>Total Official Time</span><span class="font-mono">${this.totalTimeUsed}s</span></div>
+                `;
+
+                this.renderLeaderboardTable('final-leaderboard-body', this.player.name, this.totalScore);
+                this.showScreen('final');
+                if (completedAll && parent !== window) {
+                    parent.postMessage({ type: 'lapdoku-finished', choice: this.clearedBoards.join('/') }, location.origin);
+                }
+                if (completedAll) ConfettiEngine.burst(110);
+            },
+
+            playAgain() {
+                this.stopTimer();
+                this.updateTrackProgress(-1);
+                document.getElementById('input-name').value = '';
+                document.getElementById('input-class').value = '';
+                this.showScreen('start');
+            },
+
+            /* ---------- HUD & UI Helpers ---------- */
+            countFoundLaptops() {
+                let count = 0;
+                for (let r = 0; r < this.board.length; r++) {
+                    for (let c = 0; c < this.board[r].length; c++) {
+                        if (this.board[r][c] === 2) count++;
+                    }
+                }
+                return count;
+            },
+
+            renderHUD() {
+                const cfg = LEVELS[this.levelIndex];
+                const found = this.countFoundLaptops();
+
+                // Player & Level labels
+                document.getElementById('desk-player-tag').textContent = this.player.name;
+                document.getElementById('desk-level-num').textContent = cfg.badge;
+                document.getElementById('desk-grid-size').textContent = `${cfg.size} × ${cfg.size}`;
+                document.getElementById('desk-level-name').textContent = cfg.name;
+                document.getElementById('mob-level-badge').textContent = `${cfg.badge} ${cfg.size}×${cfg.size}`;
+
+                // Score
+                const scoreText = cfg.isPractice ? 'PRAC' : this.totalScore;
+                document.getElementById('desk-score').textContent = scoreText;
+                document.getElementById('mob-score').textContent = cfg.isPractice ? '0' : this.totalScore;
+
+                // Lives Hearts
+                const heartsHTML = [0, 1, 2].map(i =>
+                    `<span class="${i < this.lives ? '' : 'heart-lost'} transition-all">❤️</span>`
+                ).join('');
+                document.getElementById('desk-lives').innerHTML = heartsHTML;
+                document.getElementById('mob-lives').innerHTML = heartsHTML;
+
+                // Hints Button
+                const hintDesk = document.getElementById('btn-hint-desk');
+                const hintMob = document.getElementById('btn-hint-mob');
+                hintDesk.disabled = this.hintsLeft <= 0;
+                hintMob.disabled = this.hintsLeft <= 0;
+                document.getElementById('hint-label-desk').textContent = cfg.isPractice
+                    ? `HINT (${this.hintsLeft}) • FREE`
+                    : `HINT (${this.hintsLeft}) • -30 pts`;
+                document.getElementById('hint-label-mob').textContent = `Hint (${this.hintsLeft})`;
+
+                // Laptops Found Dots
+                document.getElementById('laptops-count-text').textContent = `${found} / ${cfg.size}`;
+                const dotsHTML = Array.from({ length: cfg.size }, (_, i) =>
+                    `<div class="w-7 h-7 rounded-lg flex items-center justify-center text-sm border-2 transition-all ${
+                        i < found
+                            ? 'bg-emerald-100 border-emerald-400 scale-105 shadow-sm'
+                            : 'bg-white border-slate-200 opacity-45 grayscale'
+                    }">💻</div>`
+                ).join('');
+                document.getElementById('laptops-dots').innerHTML = dotsHTML;
+
+                // Practice Skip Box
+                document.getElementById('practice-skip-box').classList.toggle('hidden', !cfg.isPractice);
+
+                this.renderTimer();
+                this.renderUndoState();
+            },
+
+            renderUndoState() {
+                const disabled = this.history.length === 0;
+                document.getElementById('btn-undo-desk').disabled = disabled;
+                document.getElementById('btn-undo-mob').disabled = disabled;
+            },
+
+            renderTimer() {
+                const cfg = LEVELS[this.levelIndex];
+                const deskEl = document.getElementById('desk-timer');
+                const mobEl = document.getElementById('mob-timer');
+                const barEl = document.getElementById('timer-bar');
+                const cardEl = document.getElementById('timer-card');
+
+                if (cfg.isPractice) {
+                    deskEl.textContent = '∞';
+                    mobEl.textContent = '∞';
+                    barEl.style.width = '100%';
+                    barEl.className = 'h-full bg-sky-400 rounded-full transition-all';
+                    cardEl.classList.remove('border-red-400', 'bg-red-50', 'timer-urgent');
+                    return;
+                }
+
+                const mins = Math.floor(this.timeLeft / 60);
+                const secs = this.timeLeft % 60;
+                const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                deskEl.textContent = formatted;
+                mobEl.textContent = formatted;
+
+                const pct = Math.max(0, (this.timeLeft / cfg.timeLimit) * 100);
+                barEl.style.width = `${pct}%`;
+
+                if (this.timeLeft <= 15) {
+                    barEl.className = 'h-full bg-red-500 rounded-full transition-all duration-500';
+                    cardEl.classList.add('border-red-400', 'bg-red-50', 'timer-urgent');
+                } else if (this.timeLeft <= 35) {
+                    barEl.className = 'h-full bg-amber-400 rounded-full transition-all duration-500';
+                    cardEl.classList.remove('border-red-400', 'bg-red-50', 'timer-urgent');
+                } else {
+                    barEl.className = 'h-full bg-emerald-500 rounded-full transition-all duration-500';
+                    cardEl.classList.remove('border-red-400', 'bg-red-50', 'timer-urgent');
+                }
+            },
+
+            updateTrackProgress(stageIdx) {
+                // stageIdx: -1 (start), 0..3 (levels), 4 (finish)
+                const fill = document.getElementById('track-fill');
+                if (fill) {
+                    const pct = stageIdx <= 0 ? 0 : Math.min(100, (stageIdx / 4) * 100);
+                    fill.style.width = `${pct}%`;
+                }
+                for (let i = 0; i <= 4; i++) {
+                    const cp = document.getElementById(`cp-${i}`);
+                    if (!cp) continue;
+                    if (i < stageIdx) {
+                        cp.className = 'relative z-10 w-6 h-6 rounded-full bg-emerald-500 border-2 border-emerald-700 flex items-center justify-center text-[10px] font-extrabold text-white transition-all';
+                    } else if (i === stageIdx) {
+                        cp.className = 'relative z-10 w-7 h-7 rounded-full bg-red-500 border-2 border-white shadow-md flex items-center justify-center text-[11px] font-extrabold text-white scale-110 transition-all';
+                    } else {
+                        cp.className = 'relative z-10 w-6 h-6 rounded-full bg-white border-2 border-slate-400 flex items-center justify-center text-[10px] font-extrabold text-slate-600 transition-all';
+                    }
+                }
+            },
+
+            setStatus(msg, tone = 'info') {
+                const el = document.getElementById('status-banner');
+                if (!el) return;
+                el.textContent = msg;
+                el.className = 'px-4 py-1.5 rounded-full border-2 shadow-sm text-xs sm:text-sm font-bold text-center transition-all max-w-full truncate ';
+                if (tone === 'success') {
+                    el.className += 'bg-emerald-50 border-emerald-400 text-emerald-800';
+                } else if (tone === 'error') {
+                    el.className += 'bg-red-50 border-red-400 text-red-700';
+                } else {
+                    el.className += 'bg-white/95 border-sky-300 text-slate-700';
+                }
+            },
+
+            spawnFloatingScore(evt, text, color) {
+                const div = document.createElement('div');
+                div.className = 'floating-score';
+                div.textContent = text;
+                div.style.color = color;
+                const x = evt && evt.clientX ? evt.clientX : window.innerWidth / 2;
+                const y = evt && evt.clientY ? evt.clientY : window.innerHeight / 2;
+                div.style.left = `${x}px`;
+                div.style.top = `${y}px`;
+                document.body.appendChild(div);
+                setTimeout(() => div.remove(), 920);
+            },
+
+            /* ---------- Modals & Leaderboard Rendering ---------- */
+            openModal(id) {
+                document.getElementById(id).classList.remove('hidden');
+            },
+
+            closeModal(id) {
+                document.getElementById(id).classList.add('hidden');
+            },
+
+            openRulesModal() {
+                this.openModal('modal-rules');
+            },
+
+            openLeaderboardModal() {
+                this.renderLeaderboardTable('modal-leaderboard-body');
+                this.openModal('modal-leaderboard');
+            },
+
+            openAdminModal() {
+                this.showResetConfirm(false);
+                document.getElementById('admin-toast').classList.add('hidden');
+                this.openModal('modal-admin');
+            },
+
+            showResetConfirm(show) {
+                document.getElementById('admin-reset-step1').classList.toggle('hidden', show);
+                document.getElementById('admin-reset-step2').classList.toggle('hidden', !show);
+            },
+
+            confirmClearLeaderboard() {
+                LeaderboardStore.clearAll();
+                this.showResetConfirm(false);
+                const toast = document.getElementById('admin-toast');
+                toast.textContent = 'Leaderboard cleared successfully!';
+                toast.classList.remove('hidden');
+                this.renderLeaderboardTable('modal-leaderboard-body');
+                this.renderLeaderboardTable('final-leaderboard-body');
+            },
+
+            renderLeaderboardTable(tbodyId, highlightName = null, highlightScore = null) {
+                const tbody = document.getElementById(tbodyId);
+                if (!tbody) return;
+                const list = LeaderboardStore.getAll();
+
+                if (list.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">No racers recorded yet. Be the first on the podium!</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = list.map((row, idx) => {
+                    const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                    const isSelf = highlightName && row.name === highlightName && row.score === highlightScore;
+                    return `
+                        <tr class="${isSelf ? 'bg-amber-50 font-extrabold text-slate-900' : 'hover:bg-slate-50'}">
+                            <td class="py-2 px-2 font-display text-sm">${medal}</td>
+                            <td class="py-2 px-2 truncate max-w-[130px]">${this.escapeHTML(row.name)}</td>
+                            <td class="py-2 px-2 text-slate-500 truncate max-w-[100px]">${this.escapeHTML(row.cls)}</td>
+                            <td class="py-2 px-2 text-right font-mono text-slate-500">${row.timeSec}s</td>
+                            <td class="py-2 px-2 text-right font-mono font-extrabold text-sky-700">${row.score}</td>
+                        </tr>
+                    `;
+                }).join('');
+            },
+
+            escapeHTML(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+        };
+
+        // Start cleanly after window load
+        GameController.init();
+    </script>
+</body>
+</html>

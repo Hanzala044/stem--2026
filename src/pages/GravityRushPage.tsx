@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { StageGravityRush } from '../components/games/StageGravityRush';
-import { buildStageStandings, PREVIEW_KEY_FRAGMENTS, StageContinue, StageResult } from '../components/player/VaultOneKey';
+import { buildStageStandings, practiceKeyFragments, StageContinue, StageResult } from '../components/player/VaultOneKey';
 import { usePracticeRace } from '../lib/practiceRace';
 import { soundEngine } from '../lib/soundEngine';
 import type { PlayerPuzzle } from '../types/game';
@@ -50,7 +50,7 @@ export function GravityRushPage() {
         total={team.score}
         rank={rank}
         earnedIndex={1}
-        fragments={[hasFirstFragment ? PREVIEW_KEY_FRAGMENTS[0] : null, PREVIEW_KEY_FRAGMENTS[1], results.mars_rover_crew === undefined ? null : PREVIEW_KEY_FRAGMENTS[2]]}
+        fragments={practiceKeyFragments(results)}
         seatNo={team.seat_no}
         teamName={team.team_name}
         liveryIndex={team.livery_index}

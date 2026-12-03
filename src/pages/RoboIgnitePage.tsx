@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { StageRoboIgnite } from '../components/games/StageRoboIgnite';
-import { buildStageStandings, PREVIEW_KEY_FRAGMENTS, StageContinue, StageResult } from '../components/player/VaultOneKey';
+import { buildStageStandings, practiceKeyFragments, StageContinue, StageResult } from '../components/player/VaultOneKey';
 import { usePracticeRace } from '../lib/practiceRace';
 import { soundEngine } from '../lib/soundEngine';
 import type { PlayerPuzzle } from '../types/game';
@@ -176,7 +176,7 @@ export function RoboIgnitePage() {
         total={team.score}
         rank={rank}
         earnedIndex={circuitIdx === 0 ? 0 : undefined}
-        fragments={[PREVIEW_KEY_FRAGMENTS[0], results.gravity_rush !== undefined ? PREVIEW_KEY_FRAGMENTS[1] : null]}
+        fragments={practiceKeyFragments(results)}
         seatNo={team.seat_no}
         teamName={team.team_name}
         liveryIndex={team.livery_index}

@@ -12,6 +12,7 @@ export type PuzzleType =
   | 'robo_ignite'
   | 'gravity_rush'
   | 'mars_rover_crew'
+  | 'lapdoku'
   | 'number_sequence'
   | 'binary_injector'
   | 'logic_gate'

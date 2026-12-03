@@ -9,6 +9,19 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'static-route-entries',
+        apply: 'build',
+        writeBundle({dir}) {
+          if (!dir) return;
+          // Direct visits also work on static hosts that only serve existing files.
+          for (const route of ['play', 'register', 'projector', 'admin']) {
+            const routeDir = path.join(dir, route);
+            fs.mkdirSync(routeDir, {recursive: true});
+            fs.copyFileSync(path.join(dir, 'index.html'), path.join(routeDir, 'index.html'));
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

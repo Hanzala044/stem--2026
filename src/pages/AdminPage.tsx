@@ -15,6 +15,7 @@ import { CheckInDesk } from '../components/admin/CheckInDesk';
 import { PendingRegistrations } from '../components/admin/PendingRegistrations';
 import { SeatGridMonitor } from '../components/admin/SeatGridMonitor';
 import { RaceDirectorBar } from '../components/admin/RaceDirectorBar';
+import { GameTestBench } from '../components/admin/GameTestBench';
 import {
   isSupabaseConfigured,
   subscribeToBatchRealtime,
@@ -352,6 +353,11 @@ export const AdminPage: React.FC = () => {
                 </li>
               </ol>
             </section>
+
+            {/* Quick Game Test Bench (accessible for QA even before login) */}
+            <div className="lg:col-span-12">
+              <GameTestBench />
+            </div>
           </div>
         ) : (
           <div className="space-y-6">
@@ -403,12 +409,15 @@ export const AdminPage: React.FC = () => {
               }}
             />
 
-            {/* 3. Live 20-Seat Readiness Grid */}
+            {/* 4. Live 20-Seat Readiness Grid */}
             <SeatGridMonitor
               teams={teams}
               maxSeats={activeBatch?.max_seats ?? 20}
               onRefresh={() => void loadTeams()}
             />
+
+            {/* 5. QA Game Test Bench */}
+            <GameTestBench />
           </div>
         )}
       </main>

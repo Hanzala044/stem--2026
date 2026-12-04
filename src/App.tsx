@@ -8,6 +8,9 @@ import { GravityRushPage } from './pages/GravityRushPage';
 import { MarsRoverPage } from './pages/MarsRoverPage';
 import { LapDokuPage } from './pages/LapDokuPage';
 import { TripleThreatPage } from './pages/TripleThreatPage';
+import { SlopShiftPage } from './pages/SlopShiftPage';
+import { ApexFormulaPage } from './pages/ApexFormulaPage';
+import { BombPassPage } from './pages/BombPassPage';
 
 export default function App() {
   return (
@@ -21,6 +24,9 @@ export default function App() {
         <Route path="/mars-rover-crew" element={<MarsRoverPage />} />
         <Route path="/lapdoku" element={<LapDokuPage />} />
         <Route path="/triple-threat" element={<TripleThreatPage />} />
+        <Route path="/slop-shift" element={<SlopShiftPage />} />
+        <Route path="/apex-formula" element={<ApexFormulaPage />} />
+        <Route path="/bomb-pass" element={<BombPassPage />} />
         <Route path="/projector" element={<ProjectorPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<Navigate to="/play" replace />} />

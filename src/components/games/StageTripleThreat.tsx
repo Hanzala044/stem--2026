@@ -343,6 +343,8 @@ const STAGE_SPECS = [
   },
 ] as const;
 
+const TRIPLE_STAGE_DURATION_SEC = 300;
+
 export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
   puzzle,
   team,
@@ -373,6 +375,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
   const [phase, setPhase] = useState<TripleThreatStagePhase>('briefing');
   const [railStep, setRailStep] = useState<number>(0);
   const [rawScores, setRawScores] = useState<[number, number, number]>([0, 0, 0]);
+  const [stageSecondsLeft, setStageSecondsLeft] = useState(TRIPLE_STAGE_DURATION_SEC);
   const [scoreBump, setScoreBump] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
 
@@ -683,18 +686,47 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
     [clearTimers, scheduleLater, sfx, startL1Round]
   );
 
-  const resetFullRun = useCallback(() => {
+  const retryWithinWindow = useCallback(
+    (resetClock: boolean) => {
+      clearTimers();
+      runEpochRef.current++;
+      setRawScores([0, 0, 0]);
+      if (resetClock) {
+        setStageSecondsLeft(TRIPLE_STAGE_DURATION_SEC);
+      }
+      setRailStep(0);
+      setFailReason(null);
+      setSubmitErr(null);
+      l1RoundLivesRef.current = [];
+      l2AnswersRef.current = [];
+      l3EventsRef.current = [];
+      if (resetClock) {
+        setPhase('briefing');
+      } else {
+        launchGantry(0);
+      }
+    },
+    [clearTimers, launchGantry]
+  );
+
+  // Enforce strict 5-minute overall Easy-stage countdown (never pauses on retry)
+  useEffect(() => {
+    if (phase === 'briefing' || phase === 'final' || locked) return;
+    const iv = window.setInterval(() => {
+      setStageSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [locked, phase]);
+
+  useEffect(() => {
+    if (stageSecondsLeft > 0) return;
+    if (phase === 'briefing' || phase === 'final') return;
     clearTimers();
     runEpochRef.current++;
-    setRawScores([0, 0, 0]);
-    setRailStep(0);
-    setFailReason(null);
-    setSubmitErr(null);
-    l1RoundLivesRef.current = [];
-    l2AnswersRef.current = [];
-    l3EventsRef.current = [];
-    setPhase('briefing');
-  }, [clearTimers]);
+    setRailStep(3);
+    setFailReason('5:00 stage timer expired');
+    setPhase(l1RoundLivesRef.current.length >= 5 ? 'final' : 'terminated');
+  }, [clearTimers, phase, stageSecondsLeft]);
 
   // =========================================================================
   // STAGE 01: MEMORY MATRIX INTERACTION
@@ -755,6 +787,11 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
         if (nextLives <= 0) {
           setL1Status({ text: 'SYSTEM LOCKOUT // OUT OF LIVES', tone: 'err' });
           setFailReason('Eliminated in Stage 01: Out of Lives');
+          if (clockFormatted !== 'Practice') {
+            void onSubmit({
+              triple_run: { l1_round_lives: [], l2_answers: [], l3_events: [] },
+            });
+          }
           scheduleLater(() => {
             setRailStep(3);
             setPhase('terminated');
@@ -1359,6 +1396,25 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
     }
   }, [onSubmit, submitting]);
 
+  const autoSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (phase !== 'final') {
+      autoSubmittedRef.current = false;
+      return;
+    }
+    if (
+      clockFormatted !== 'Practice' &&
+      evaluated.points > 0 &&
+      !autoSubmittedRef.current &&
+      !submitting &&
+      !locked
+    ) {
+      autoSubmittedRef.current = true;
+      void handleSubmitRun();
+    }
+  }, [clockFormatted, evaluated.points, handleSubmitRun, locked, phase, submitting]);
+
   const standings = useMemo(
     () => buildStageStandings(team, rivals, team.score + (evaluated.points > 0 ? evaluated.points : 0)),
     [evaluated.points, rivals, team]
@@ -1394,14 +1450,30 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
             <span className="val hidden sm:inline">{team.team_name}</span>
           </div>
           <div className="tt-hud-item">
-            <span className="lbl">TIME</span>
+            <span className="lbl">STAGE</span>
             <span
               className="val"
-              style={{ color: starLapRemainingSec > 0 ? '#fde047' : 'var(--tt-white)' }}
+              style={{
+                color:
+                  stageSecondsLeft <= 30
+                    ? 'var(--tt-red)'
+                    : starLapRemainingSec > 0
+                      ? '#fde047'
+                      : 'var(--tt-white)',
+              }}
             >
-              {starLapRemainingSec > 0 ? `★ ${clockFormatted}` : clockFormatted}
+              {String(Math.floor(stageSecondsLeft / 60)).padStart(2, '0')}:
+              {String(stageSecondsLeft % 60).padStart(2, '0')}
             </span>
           </div>
+          {clockFormatted !== 'Practice' && (
+            <div className="tt-hud-item hidden lg:flex">
+              <span className="lbl">RACE</span>
+              <span className="val" style={{ color: starLapRemainingSec > 0 ? '#fde047' : '#a1a1aa' }}>
+                {starLapRemainingSec > 0 ? `★ ${clockFormatted}` : clockFormatted}
+              </span>
+            </div>
+          )}
           <div className="tt-hud-item">
             <span className="lbl">RUN</span>
             <span className={`val score-val ${scoreBump ? 'bump' : ''}`}>{rawTotal}</span>
@@ -1898,18 +1970,26 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
                       </span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => {
-                      sfx.click();
-                      resetFullRun();
-                    }}
-                    className="tt-btn-secondary"
-                  >
-                    <RotateCcw size={14} />
-                    <span>{phase === 'terminated' ? 'RETRY CHALLENGE' : 'RETRY RUN'}</span>
-                  </button>
+                  {(phase === 'terminated' || stageSecondsLeft === 0 || clockFormatted === 'Practice') && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => {
+                        sfx.click();
+                        retryWithinWindow(stageSecondsLeft <= 0 || clockFormatted === 'Practice');
+                      }}
+                      className="tt-btn-secondary"
+                    >
+                      <RotateCcw size={14} />
+                      <span>
+                        {stageSecondsLeft <= 0
+                          ? 'RESTART 5:00 WINDOW'
+                          : phase === 'terminated'
+                            ? 'RETRY STAGE 01 (KEEP CLOCK)'
+                            : 'RETRY RUN'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
 

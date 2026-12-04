@@ -338,6 +338,8 @@ function parseCircuit(payload: Record<string, unknown>): CircuitConfig {
   };
 }
 
+const ROBO_STAGE_DURATION_SEC = 300;
+
 // ============================================================================
 // MAIN FULL-SCREEN CODE HEIST F1 GRAND PRIX COCKPIT
 // ============================================================================
@@ -363,6 +365,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   const [flowStep, setFlowStep] = useState<number>(0);
   const [toast, setToast] = useState<{ msg: string; type: 'info' | 'success' | 'error' | 'warn' } | null>(null);
   const [savedFinish, setSavedFinish] = useState(false);
+  const [stageSecondsLeft, setStageSecondsLeft] = useState(ROBO_STAGE_DURATION_SEC);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   // Phase 1: Assembly State
@@ -490,11 +493,20 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   };
 
   useEffect(() => {
+    if (savedFinish) return;
+    const timer = window.setInterval(() => {
+      setStageSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [savedFinish]);
+
+  useEffect(() => {
     simTokenRef.current++;
     setPhase('assembly');
     setFlowStep(0);
 
     setSavedFinish(false);
+    setStageSecondsLeft(ROBO_STAGE_DURATION_SEC);
     setShuffledParts(shuffleTrayParts());
     setPlacedParts({});
     setSelectedPartId(null);
@@ -1633,16 +1645,30 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
 
           <div className="text-right">
             <span className="block text-[9px] font-bold text-slate-400">
-              {starLapRemainingSec > 0 ? 'Star lap (+25)' : clockFormatted === 'Practice' ? 'Mode' : 'Time left'}
+              {starLapRemainingSec > 0 ? 'Star lap (+25)' : '5:00 Stage'}
             </span>
             <span
               className={`font-mono text-lg font-black tabular-nums ${
-                starLapRemainingSec > 0 ? 'text-amber-300' : 'text-white'
+                stageSecondsLeft <= 30
+                  ? 'text-rose-400'
+                  : starLapRemainingSec > 0
+                    ? 'text-amber-300'
+                    : 'text-white'
               }`}
             >
-              {clockFormatted}
+              {String(Math.floor(stageSecondsLeft / 60)).padStart(2, '0')}:
+              {String(stageSecondsLeft % 60).padStart(2, '0')}
             </span>
           </div>
+
+          {clockFormatted !== 'Practice' && (
+            <div className="hidden sm:block text-right">
+              <span className="block text-[9px] font-bold text-slate-400">Race</span>
+              <span className="font-mono text-sm font-black tabular-nums text-slate-300">
+                {clockFormatted}
+              </span>
+            </div>
+          )}
 
           <div className="text-right">
             <span className="block text-[9px] font-bold text-slate-400">Score · #{myRank}</span>
@@ -2200,6 +2226,44 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
       </footer>
 
       <div className="robo-kerb h-1.5 w-full shrink-0" aria-hidden="true" />
+
+      {stageSecondsLeft === 0 && !savedFinish && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-slate-900 p-6 text-center text-white shadow-2xl space-y-4">
+            <p className="font-mono text-xs font-bold uppercase tracking-widest text-rose-400">
+              5:00 Stage Timer Expired
+            </p>
+            <h2 className="text-2xl font-black">Robo-Ignite Window Closed</h2>
+            <p className="text-sm text-slate-300">
+              Your 5-minute Robo-Ignite window reached 00:00. Reset the bay to start a fresh 5:00 run.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                simTokenRef.current++;
+                setPhase('assembly');
+                setFlowStep(0);
+                setSavedFinish(false);
+                setStageSecondsLeft(ROBO_STAGE_DURATION_SEC);
+                setShuffledParts(shuffleTrayParts());
+                setPlacedParts({});
+                setSelectedPartId(null);
+                setErrorSlotId(null);
+                setPowerChecked(false);
+                setWrongPlacements(0);
+                setProgramBlocks([...circuit.starterProgram]);
+                setShowPathGuide(false);
+                setRunStatus({ text: 'Ready on the grid', tone: 'ready' });
+                setIsSimulating(false);
+                setActiveExecLine(-1);
+              }}
+              className="w-full cursor-pointer rounded-xl bg-rose-600 py-3 font-bold text-white transition hover:bg-rose-500"
+            >
+              Restart 5:00 Run
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

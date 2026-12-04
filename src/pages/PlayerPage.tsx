@@ -27,6 +27,9 @@ import { StageRoboIgnite } from '../components/games/StageRoboIgnite';
 import { StageGravityRush } from '../components/games/StageGravityRush';
 import { StageMarsRover } from '../components/games/StageMarsRover';
 import { StageTripleThreat } from '../components/games/StageTripleThreat';
+import { StageSlopShift } from '../components/games/StageSlopShift';
+import { StageApexFormula } from '../components/games/StageApexFormula';
+import { StageBombPass } from '../components/games/StageBombPass';
 import { F1CarSvg } from '../components/shared/F1CarSvg';
 import {
   isSupabaseConfigured,
@@ -64,6 +67,9 @@ const GAME_NAMES: Record<string, string> = {
   mars_rover_crew: 'Mars Rover Crew',
   lapdoku: 'LapDoku',
   triple_threat: 'Triple Threat',
+  slop_shift: 'Slop Shift',
+  apex_formula: 'Apex Formula GP',
+  bomb_pass: 'Bomb Pass Arena',
   vault_1_key: 'Vault 1 opened',
   number_sequence: 'Telemetry Sequence',
   binary_injector: 'Binary Fuel Injector',
@@ -362,7 +368,7 @@ export const PlayerPage: React.FC = () => {
       }
 
       const miniGameFinishCue = activePuzzle.puzzle_type === 'robo_ignite' ? 'robot-finish'
-        : ['gravity_rush', 'mars_rover_crew', 'triple_threat'].includes(activePuzzle.puzzle_type) ? 'lander-finish' : null;
+        : ['gravity_rush', 'mars_rover_crew', 'lapdoku', 'triple_threat', 'slop_shift', 'apex_formula', 'bomb_pass'].includes(activePuzzle.puzzle_type) ? 'lander-finish' : null;
 
       if (res.is_correct) {
         if (res.finish_bonus && res.finish_bonus > 0) {
@@ -703,7 +709,7 @@ export const PlayerPage: React.FC = () => {
       />
 
       {/* Floating Telemetry Banner for Full-Screen Mini-Games */}
-      {(['robo_ignite', 'gravity_rush', 'mars_rover_crew', 'triple_threat'].includes(activePuzzle?.puzzle_type ?? '')) &&
+      {(['robo_ignite', 'gravity_rush', 'mars_rover_crew', 'lapdoku', 'triple_threat', 'slop_shift', 'apex_formula', 'bomb_pass'].includes(activePuzzle?.puzzle_type ?? '')) &&
         resultBanner && (
           <div
             className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border-2 px-4 py-2.5 text-sm font-bold shadow-2xl ${
@@ -797,6 +803,26 @@ export const PlayerPage: React.FC = () => {
             onSubmit={handleSubmitAnswer}
           />
         </div>
+      ) : activePuzzle?.puzzle_type === 'lapdoku' ? (
+        <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
+          {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
+          <StageLapDoku
+            key={activePuzzle.question_id}
+            boards={String(activePuzzle.public_payload.boards ?? '')}
+            maxPoints={activePuzzle.max_points}
+            locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
+            submitting={submitting}
+            team={team}
+            rivals={rivals}
+            clockFormatted={clock.formatted}
+            starLapRemainingSec={starLapRemainingSec}
+            muted={muted}
+            onToggleMute={toggleMute}
+            hasShield={hasShield}
+            onOpenGlitchModal={() => setGlitchModalOpen(true)}
+            onSubmit={handleSubmitAnswer}
+          />
+        </div>
       ) : activePuzzle?.puzzle_type === 'triple_threat' ? (
         <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
           {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
@@ -809,6 +835,56 @@ export const PlayerPage: React.FC = () => {
             vaultFragmentCount={keyFragments.filter(Boolean).length}
             starLapRemainingSec={starLapRemainingSec}
             locked={batch.status !== 'RUNNING' || freezeRemainingSec > 0 || (glitchModalOpen && team.pending_glitch_cards > 0)}
+            muted={muted}
+            onToggleMute={toggleMute}
+            hasShield={hasShield}
+            onOpenGlitchModal={() => setGlitchModalOpen(true)}
+            submitting={submitting}
+            onSubmit={handleSubmitAnswer}
+          />
+        </div>
+      ) : activePuzzle?.puzzle_type === 'slop_shift' ? (
+        <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
+          {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
+          <StageSlopShift
+            key={activePuzzle.question_id}
+            maxPoints={activePuzzle.max_points}
+            locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
+            submitting={submitting}
+            team={team}
+            starLapRemainingSec={starLapRemainingSec}
+            muted={muted}
+            onSubmit={handleSubmitAnswer}
+          />
+        </div>
+      ) : activePuzzle?.puzzle_type === 'apex_formula' ? (
+        <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
+          {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
+          <StageApexFormula
+            key={activePuzzle.question_id}
+            maxPoints={activePuzzle.max_points}
+            locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
+            submitting={submitting}
+            team={team}
+            batchId={batch.id}
+            rivals={rivals}
+            starLapRemainingSec={starLapRemainingSec}
+            muted={muted}
+            onSubmit={handleSubmitAnswer}
+          />
+        </div>
+      ) : activePuzzle?.puzzle_type === 'bomb_pass' ? (
+        <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
+          {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
+          <StageBombPass
+            key={activePuzzle.question_id}
+            puzzle={activePuzzle}
+            team={team}
+            rivals={rivals}
+            batchId={batch.id}
+            clockFormatted={clock.formatted}
+            starLapRemainingSec={starLapRemainingSec}
+            locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
             muted={muted}
             onToggleMute={toggleMute}
             hasShield={hasShield}
@@ -989,14 +1065,6 @@ export const PlayerPage: React.FC = () => {
             <div className="py-12 text-center text-sm font-semibold text-slate-500">
               Loading next Vault challenge from race server...
             </div>
-          ) : activePuzzle.puzzle_type === 'lapdoku' ? (
-            <StageLapDoku
-              key={activePuzzle.question_id}
-              boards={String(activePuzzle.public_payload.boards)}
-              maxPoints={activePuzzle.max_points}
-              locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
-              onSubmit={handleSubmitAnswer}
-            />
           ) : ['number_sequence', 'binary_injector', 'logic_gate', 'symbol_matrix'].includes(
               activePuzzle.puzzle_type
             ) ? (

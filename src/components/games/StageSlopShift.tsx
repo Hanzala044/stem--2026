@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { formatSeatCode } from '../../lib/liveries';
+import { soundEngine } from '../../lib/soundEngine';
+import type { SubmitAnswerResponse, TeamPublic } from '../../types/game';
+
+interface StageSlopShiftProps {
+  maxPoints: number;
+  locked: boolean;
+  submitting?: boolean;
+  team?: TeamPublic;
+  starLapRemainingSec?: number;
+  muted?: boolean;
+  onSubmit: (answer: Record<string, unknown>) => Promise<SubmitAnswerResponse | null>;
+}
+
+export function StageSlopShift({
+  maxPoints,
+  locked,
+  submitting = false,
+  team,
+  starLapRemainingSec = 0,
+  muted = false,
+  onSubmit,
+}: StageSlopShiftProps) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const submittedRef = useRef(false);
+
+  const seatCode = team ? formatSeatCode(team.seat_no) : 'PC-01';
+  const teamName = team?.team_name ?? 'Grand Prix Crew';
+
+  const iframeSrc = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('team', teamName);
+    params.set('seat', seatCode);
+    params.set('race', '1');
+    params.set('maxpts', String(maxPoints));
+    if (muted) params.set('muted', '1');
+    return `/games/slop-shift.html#${params.toString()}`;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamName, seatCode, maxPoints]);
+
+  const handleBank = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (locked || submitting || submittedRef.current) return;
+      submittedRef.current = true;
+      soundEngine.playGameCue('lander-finish');
+      const res = await onSubmit({ slop_run: payload });
+      if (!res?.ok) {
+        submittedRef.current = false;
+      }
+    },
+    [locked, onSubmit, submitting]
+  );
+
+  useEffect(() => {
+    function receiveMessage(event: MessageEvent) {
+      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) {
+        return;
+      }
+      const msg = event.data;
+      if (msg?.type === 'slop-shift-submit' && msg.payload && typeof msg.payload === 'object') {
+        void handleBank(msg.payload as Record<string, unknown>);
+      } else if (msg?.type === 'slop-shift-breakdown') {
+        void onSubmit({ slop_run: { delivered: false } });
+      }
+    }
+    window.addEventListener('message', receiveMessage);
+    return () => window.removeEventListener('message', receiveMessage);
+  }, [handleBank, onSubmit]);
+
+  useEffect(() => {
+    frameRef.current?.contentWindow?.postMessage(
+      { type: 'slop-shift-race-sync', muted },
+      window.location.origin
+    );
+  }, [muted]);
+
+  return (
+    <div
+      className={`fixed inset-0 z-10 h-dvh w-screen overflow-hidden bg-[#070d09] ${
+        starLapRemainingSec > 0 ? 'star-lap-pulse' : ''
+      }`}
+    >
+      <iframe
+        ref={frameRef}
+        title="Slop Shift — Goblin Industrial Logistics"
+        src={iframeSrc}
+        allowFullScreen
+        className="block h-full w-full border-0"
+      />
+    </div>
+  );
+}

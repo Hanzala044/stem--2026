@@ -147,6 +147,11 @@ SOFTWARE. */
             box-shadow: 0 7px 0 #0284c7, 0 14px 28px rgba(2, 132, 199, 0.16);
         }
 
+        /* Ensure .hidden on .btn-arcade beats .btn-arcade's display: inline-flex without overriding responsive lg:flex / md:flex */
+        .btn-arcade.hidden {
+            display: none;
+        }
+
         /* 3D Bouncy Arcade Buttons */
         .btn-arcade {
             position: relative;
@@ -570,27 +575,35 @@ SOFTWARE. */
                         </div>
                     </div>
 
-                    <!-- Right Registration Form -->
+                    <!-- Right Registration / Race Launch Card -->
                     <div class="md:col-span-5 bg-slate-50 border-3 border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-3.5 shadow-inner">
-                        <div class="flex items-center justify-between">
-                            <h2 class="font-display font-bold text-xl text-slate-800">Racer Check-In</h2>
-                            <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">FREE PLAY</span>
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 id="checkin-heading" class="font-display font-bold text-xl text-slate-800">Racer Check-In</h2>
+                            <span id="checkin-badge" class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">FREE PLAY</span>
+                        </div>
+
+                        <div id="race-identity-card" class="hidden bg-white border-2 border-sky-200 rounded-xl p-3 space-y-1 shadow-sm">
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-600">Assigned Grid Seat</div>
+                            <div id="race-team-display" class="font-display font-bold text-lg text-slate-900 truncate">PC-01 • Team</div>
+                            <div class="text-xs font-semibold text-slate-500">3 Timed Levels (5×5 • 6×6 • 7×7)</div>
                         </div>
 
                         <form id="register-form" class="space-y-3" onsubmit="GameController.handleRegister(event)">
-                            <div>
-                                <label for="input-name" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-                                    Player Name *
-                                </label>
-                                <input id="input-name" type="text" required maxlength="24" placeholder="e.g. Ayaan / Priya"
-                                       class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-sky-500 focus:outline-none font-bold text-slate-800 text-sm shadow-sm transition">
-                            </div>
-                            <div>
-                                <label for="input-class" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">
-                                    Class / Branch *
-                                </label>
-                                <input id="input-class" type="text" required maxlength="24" placeholder="e.g. 5th Sem CSE"
-                                       class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-sky-500 focus:outline-none font-bold text-slate-800 text-sm shadow-sm transition">
+                            <div id="checkin-form-fields" class="space-y-3">
+                                <div>
+                                    <label for="input-name" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                                        Player Name *
+                                    </label>
+                                    <input id="input-name" type="text" required maxlength="24" placeholder="e.g. Ayaan / Priya"
+                                           class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-sky-500 focus:outline-none font-bold text-slate-800 text-sm shadow-sm transition">
+                                </div>
+                                <div>
+                                    <label for="input-class" class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                                        Class / Branch *
+                                    </label>
+                                    <input id="input-class" type="text" required maxlength="24" placeholder="e.g. 5th Sem CSE"
+                                           class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-sky-500 focus:outline-none font-bold text-slate-800 text-sm shadow-sm transition">
+                                </div>
                             </div>
 
                             <!-- Scoring Preview Pill -->
@@ -601,12 +614,12 @@ SOFTWARE. */
                                 <span>⏱️ Time Left: <b class="text-amber-600">+5/s</b></span>
                             </div>
 
-                            <button type="submit" class="btn-arcade btn-red w-full py-3 text-base sm:text-lg tracking-wide">
+                            <button id="btn-primary-launch" type="submit" class="btn-arcade btn-red w-full py-3 text-base sm:text-lg tracking-wide">
                                 <span>🏎️</span>
-                                <span>START PRACTICE (4×4)</span>
+                                <span id="btn-primary-launch-label">START PRACTICE (4×4)</span>
                             </button>
 
-                            <button type="button" onclick="GameController.startDirectlyOfficial()" class="w-full text-center text-xs font-bold text-sky-600 hover:text-sky-800 underline underline-offset-2 py-0.5 cursor-pointer">
+                            <button id="btn-secondary-launch" type="button" onclick="GameController.startDirectlyOfficial()" class="w-full text-center text-xs font-bold text-sky-600 hover:text-sky-800 underline underline-offset-2 py-0.5 cursor-pointer">
                                 Already know the rules? Jump straight to Level 1 →
                             </button>
                         </form>
@@ -687,12 +700,12 @@ SOFTWARE. */
                         <span id="hint-label-desk">HINT (1) • -30 pts</span>
                     </button>
 
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-2 gap-2" id="desk-actions-grid">
                         <button id="btn-undo-desk" onclick="GameController.undo()" class="btn-arcade btn-white py-2.5 text-sm">
                             <span>↩️</span>
                             <span>UNDO</span>
                         </button>
-                        <button onclick="GameController.requestRestart()" class="btn-arcade btn-white py-2.5 text-sm">
+                        <button id="btn-restart-desk" onclick="GameController.requestRestart()" class="btn-arcade btn-white py-2.5 text-sm">
                             <span>🔄</span>
                             <span>RESTART</span>
                         </button>
@@ -800,7 +813,7 @@ SOFTWARE. */
                 <button id="btn-undo-mob" onclick="GameController.undo()" class="btn-arcade btn-white px-3 py-2 text-xs">
                     <span>↩️</span>
                 </button>
-                <button onclick="GameController.requestRestart()" class="btn-arcade btn-white px-3 py-2 text-xs">
+                <button id="btn-restart-mob" onclick="GameController.requestRestart()" class="btn-arcade btn-white px-3 py-2 text-xs">
                     <span>🔄</span>
                 </button>
             </div>
@@ -829,7 +842,7 @@ SOFTWARE. */
                         </div>
                     </div>
                     <div class="bg-gradient-to-r from-amber-50 to-yellow-100 border-2 border-amber-300 rounded-2xl px-5 py-2 text-center shrink-0">
-                        <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-700">Final Score</div>
+                        <div id="final-score-label" class="text-[10px] font-extrabold uppercase tracking-widest text-amber-700">Final Score</div>
                         <div id="final-total-score" class="font-mono font-extrabold text-3xl text-amber-600 leading-none mt-0.5">0</div>
                     </div>
                 </div>
@@ -846,11 +859,15 @@ SOFTWARE. */
                         </div>
 
                         <div class="space-y-2 pt-2 border-t border-slate-200">
+                            <button id="btn-final-claim" onclick="GameController.submitToRace()" class="hidden btn-arcade btn-green w-full py-2.5 text-sm">
+                                <span>🏁</span>
+                                <span>SUBMIT &amp; CLAIM KEY FRAGMENT</span>
+                            </button>
                             <button onclick="GameController.playAgain()" class="btn-arcade btn-red w-full py-2.5 text-sm">
                                 <span>🏎️</span>
-                                <span>NEW RACE / NEXT PLAYER</span>
+                                <span id="btn-play-again-label">NEW RACE / NEXT PLAYER</span>
                             </button>
-                            <button onclick="LeaderboardStore.exportCSV()" class="btn-arcade btn-white w-full py-2 text-xs">
+                            <button id="btn-export-csv" onclick="LeaderboardStore.exportCSV()" class="btn-arcade btn-white w-full py-2 text-xs">
                                 <span>📥</span>
                                 <span>Export Leaderboard CSV</span>
                             </button>
@@ -864,7 +881,7 @@ SOFTWARE. */
                                 <span>🏁</span>
                                 <span>DS Lab Live Leaderboard</span>
                             </h3>
-                            <span class="text-[11px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">LOCAL SYNC</span>
+                            <span id="final-sync-badge" class="text-[11px] font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">LIVE RACE</span>
                         </div>
                         <div class="flex-1 overflow-y-auto nice-scroll">
                             <table class="w-full text-left text-xs">
@@ -1432,25 +1449,17 @@ SOFTWARE. */
             STORAGE_KEY: 'lapdoku_code_heist_lb_v1',
 
             seedData() {
-                return [
-                    { name: 'Zoya Khan',   cls: '6th Sem CSE', score: 3180, timeSec: 124, levels: 3, date: '2026-12-03' },
-                    { name: 'Rohan Naik',  cls: '4th Sem ISE', score: 2895, timeSec: 151, levels: 3, date: '2026-12-03' },
-                    { name: 'Amina Patel', cls: '5th Sem AI',  score: 2640, timeSec: 178, levels: 3, date: '2026-12-03' }
-                ];
+                return [];
             },
 
             getAll() {
                 try {
                     const raw = localStorage.getItem(this.STORAGE_KEY);
-                    if (!raw) {
-                        const seeded = this.seedData();
-                        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(seeded));
-                        return seeded;
-                    }
+                    if (!raw) return [];
                     const parsed = JSON.parse(raw);
                     return Array.isArray(parsed) ? parsed : [];
                 } catch (e) {
-                    return this.seedData();
+                    return [];
                 }
             },
 
@@ -1498,19 +1507,26 @@ SOFTWARE. */
         /* =========================================================
            5. LEVEL CONFIGURATION (Matches Poster & LapDoku Sheet)
            ========================================================= */
+        const STAGE_DURATION_SEC = 300;
         const LEVELS = [
-            { id: 0, badge: 'PRACTICE', name: 'Training Track',       size: 4, timeLimit: 0,   isPractice: true  },
-            { id: 1, badge: 'LEVEL 1',  name: 'Computer Lab',         size: 5, timeLimit: 80,  isPractice: false },
-            { id: 2, badge: 'LEVEL 2',  name: 'Server Room',          size: 6, timeLimit: 100, isPractice: false },
-            { id: 3, badge: 'LEVEL 3',  name: 'Cyber Command Centre', size: 7, timeLimit: 120, isPractice: false }
+            { id: 0, badge: 'PRACTICE', name: 'Training Track',       size: 4, timeLimit: 0,                  isPractice: true  },
+            { id: 1, badge: 'LEVEL 1',  name: 'Computer Lab',         size: 5, timeLimit: STAGE_DURATION_SEC, isPractice: false },
+            { id: 2, badge: 'LEVEL 2',  name: 'Server Room',          size: 6, timeLimit: STAGE_DURATION_SEC, isPractice: false },
+            { id: 3, badge: 'LEVEL 3',  name: 'Cyber Command Centre', size: 7, timeLimit: STAGE_DURATION_SEC, isPractice: false }
         ];
 
         /* =========================================================
            6. MAIN GAME CONTROLLER
            ========================================================= */
+        const HASH_PARAMS = new URLSearchParams(location.hash.slice(1));
+
         const GameController = {
             // The race assigns three fixed boards. Standalone play generates its own.
-            raceBoards: new URLSearchParams(location.hash.slice(1)).get('boards')?.split('/'),
+            raceBoards: HASH_PARAMS.get('boards')?.split('/'),
+            presetTeam: HASH_PARAMS.get('team')?.trim() || '',
+            presetSeat: HASH_PARAMS.get('seat')?.trim() || '',
+            isRaceEmbed: HASH_PARAMS.get('race') === '1' || Boolean(HASH_PARAMS.get('team')?.trim()),
+            liveStandings: [],
             clearedBoards: [],
             // Player & Session State
             player: { name: 'Racer', cls: 'DS Lab' },
@@ -1524,7 +1540,9 @@ SOFTWARE. */
             history: [],
             lives: 3,
             hintsLeft: 1,
-            timeLeft: 0,
+            stageTimeLeft: STAGE_DURATION_SEC,
+            levelStartTimeLeft: STAGE_DURATION_SEC,
+            timeLeft: STAGE_DURATION_SEC,
             timerInterval: null,
             levelActive: false,
 
@@ -1547,6 +1565,90 @@ SOFTWARE. */
                 // Pre-warm permutations (takes < 3ms total)
                 [4, 5, 6, 7].forEach(n => PuzzleEngine.getValidPermutations(n));
 
+                if (HASH_PARAMS.get('muted') === '1') {
+                    SoundEngine.enabled = false;
+                    const icon = document.getElementById('sound-icon');
+                    if (icon) icon.textContent = '🔇';
+                }
+
+                window.addEventListener('message', (event) => {
+                    if (event.origin !== location.origin) return;
+                    if (event.data?.type === 'lapdoku-set-muted' || event.data?.type === 'lapdoku-race-sync') {
+                        if (typeof event.data.muted === 'boolean') {
+                            SoundEngine.enabled = !event.data.muted;
+                            const icon = document.getElementById('sound-icon');
+                            if (icon) icon.textContent = SoundEngine.enabled ? '🔊' : '🔇';
+                        }
+                        if (Array.isArray(event.data.standings)) {
+                            this.liveStandings = event.data.standings;
+                            const modal = document.getElementById('modal-leaderboard');
+                            if (modal && !modal.classList.contains('hidden')) {
+                                this.renderLeaderboardTable('modal-leaderboard-body');
+                            }
+                            const finalScreen = document.getElementById('screen-final');
+                            if (finalScreen && !finalScreen.classList.contains('hidden')) {
+                                this.renderLeaderboardTable('final-leaderboard-body', this.player.name, this.totalScore);
+                            }
+                        }
+                    }
+                });
+
+                if (this.isRaceEmbed) {
+                    const teamName = this.presetTeam || 'Grand Prix Racer';
+                    const seatLabel = this.presetSeat || 'DS Lab';
+                    this.player = { name: teamName, cls: seatLabel };
+                    const inpName = document.getElementById('input-name');
+                    const inpCls = document.getElementById('input-class');
+                    if (inpName) { inpName.value = teamName; inpName.required = false; }
+                    if (inpCls) { inpCls.value = seatLabel; inpCls.required = false; }
+
+                    const fields = document.getElementById('checkin-form-fields');
+                    const idCard = document.getElementById('race-identity-card');
+                    const heading = document.getElementById('checkin-heading');
+                    const badge = document.getElementById('checkin-badge');
+                    const disp = document.getElementById('race-team-display');
+                    const priLabel = document.getElementById('btn-primary-launch-label');
+                    const secBtn = document.getElementById('btn-secondary-launch');
+                    const adminBtn = document.querySelector('[title="Admin & CSV Export"]');
+
+                    if (fields) fields.classList.add('hidden');
+                    if (idCard) idCard.classList.remove('hidden');
+                    if (heading) heading.textContent = 'Ready on Grid';
+                    if (badge) {
+                        badge.textContent = seatLabel;
+                        badge.className = 'px-2.5 py-0.5 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-extrabold';
+                    }
+                    if (disp) disp.textContent = `${seatLabel} • ${teamName}`;
+                    if (priLabel) priLabel.textContent = 'START LEVEL 1 (5×5)';
+                    if (secBtn) {
+                        secBtn.textContent = 'Run 4×4 Warm-Up Practice First →';
+                        secBtn.onclick = () => this.startPracticeEmbedded();
+                    }
+                    if (adminBtn) adminBtn.classList.add('hidden');
+                    const cp0 = document.getElementById('cp-0');
+                    const restartDesk = document.getElementById('btn-restart-desk');
+                    const restartMob = document.getElementById('btn-restart-mob');
+                    const undoDesk = document.getElementById('btn-undo-desk');
+                    const actionsGrid = document.getElementById('desk-actions-grid');
+                    const lfFinishBtn = document.getElementById('lf-finish-btn');
+                    if (cp0) cp0.classList.add('hidden');
+                    if (restartDesk) restartDesk.classList.add('hidden');
+                    if (restartMob) restartMob.classList.add('hidden');
+                    if (lfFinishBtn) lfFinishBtn.classList.add('hidden');
+                    if (actionsGrid && undoDesk) {
+                        actionsGrid.className = 'grid grid-cols-1 gap-2';
+                    }
+
+                    // Dynamically resize puzzle board whenever viewport changes
+                    window.addEventListener('resize', () => this.fitBoardToViewport());
+
+                    // Launch straight into Level 1 (5x5) just like Robo-Ignite & Gravity Rush
+                    this.resetSessionStats();
+                    this.showScreen('play');
+                    this.startLevel(1);
+                    return;
+                }
+
                 // Dynamically resize puzzle board whenever viewport changes
                 window.addEventListener('resize', () => this.fitBoardToViewport());
                 this.updateTrackProgress(-1);
@@ -1556,6 +1658,10 @@ SOFTWARE. */
             handleRegister(e) {
                 e.preventDefault();
                 SoundEngine.init();
+                if (this.isRaceEmbed) {
+                    this.startDirectlyOfficial();
+                    return;
+                }
                 const nameVal = document.getElementById('input-name').value.trim();
                 const clsVal = document.getElementById('input-class').value.trim();
                 if (!nameVal || !clsVal) return;
@@ -1566,14 +1672,25 @@ SOFTWARE. */
                 this.startLevel(0); // Practice (4x4)
             },
 
+            startPracticeEmbedded() {
+                SoundEngine.init();
+                this.player = {
+                    name: this.presetTeam || 'Grand Prix Racer',
+                    cls: this.presetSeat || 'DS Lab'
+                };
+                this.resetSessionStats();
+                this.showScreen('play');
+                this.startLevel(0);
+            },
+
             startDirectlyOfficial() {
                 SoundEngine.init();
                 const nameInput = document.getElementById('input-name');
                 const clsInput = document.getElementById('input-class');
-                const nameVal = nameInput.value.trim() || 'Speed Racer';
-                const clsVal = clsInput.value.trim() || 'DS Lab';
-                nameInput.value = nameVal;
-                clsInput.value = clsVal;
+                const nameVal = (this.isRaceEmbed ? this.presetTeam : nameInput?.value.trim()) || 'Speed Racer';
+                const clsVal = (this.isRaceEmbed ? this.presetSeat : clsInput?.value.trim()) || 'DS Lab';
+                if (nameInput) nameInput.value = nameVal;
+                if (clsInput) clsInput.value = clsVal;
 
                 this.player = { name: nameVal, cls: clsVal };
                 this.resetSessionStats();
@@ -1586,6 +1703,9 @@ SOFTWARE. */
                 this.setInputMode('cycle');
                 this.totalScore = 0;
                 this.levelScoreStart = 0;
+                this.stageTimeLeft = STAGE_DURATION_SEC;
+                this.levelStartTimeLeft = STAGE_DURATION_SEC;
+                this.timeLeft = STAGE_DURATION_SEC;
                 this.totalTimeUsed = 0;
                 this.levelsCleared = 0;
                 this.stats = {
@@ -1633,7 +1753,12 @@ SOFTWARE. */
                 this.history = [];
                 this.lives = 3;
                 this.hintsLeft = 1;
-                this.timeLeft = cfg.timeLimit;
+                if (cfg.isPractice) {
+                    this.timeLeft = 0;
+                } else {
+                    this.levelStartTimeLeft = this.stageTimeLeft;
+                    this.timeLeft = this.stageTimeLeft;
+                }
                 this.levelActive = true;
 
                 this.updateTrackProgress(idx);
@@ -1644,7 +1769,7 @@ SOFTWARE. */
                 if (cfg.isPractice) {
                     this.setStatus('Practice Mode (No Timer): Click any cell to cycle Empty → ✕ → 💻!', 'info');
                 } else {
-                    this.setStatus(`${cfg.badge}: ${cfg.name} — Find all ${cfg.size} hidden laptops!`, 'info');
+                    this.setStatus(`${cfg.badge}: ${cfg.name} — Find all ${cfg.size} laptops within the 5:00 stage clock!`, 'info');
                     this.startTimer();
                 }
             },
@@ -1654,15 +1779,16 @@ SOFTWARE. */
                 this.renderTimer();
                 this.timerInterval = setInterval(() => {
                     if (!this.levelActive) return;
-                    this.timeLeft--;
+                    this.stageTimeLeft = Math.max(0, this.stageTimeLeft - 1);
+                    this.timeLeft = this.stageTimeLeft;
                     this.renderTimer();
 
-                    if (this.timeLeft <= 10 && this.timeLeft > 0) {
+                    if (this.stageTimeLeft <= 10 && this.stageTimeLeft > 0) {
                         SoundEngine.playTick();
                     }
-                    if (this.timeLeft <= 0) {
+                    if (this.stageTimeLeft <= 0) {
                         this.stopTimer();
-                        this.handleLevelFail('Time ran out on the track!');
+                        this.handleLevelFail('5:00 stage time expired!');
                     }
                 }, 1000);
             },
@@ -2056,13 +2182,14 @@ SOFTWARE. */
                     statsEl.innerHTML = `
                         <div class="flex justify-between"><span>4×4 Training Grid</span><span class="text-emerald-600">CLEARED ✓</span></div>
                         <div class="flex justify-between"><span>Next Track</span><span class="text-sky-600">Level 1: Computer Lab (5×5)</span></div>
-                        <div class="flex justify-between"><span>Official Timer</span><span class="text-amber-600">80 Seconds</span></div>
+                        <div class="flex justify-between"><span>Official Timer</span><span class="text-amber-600">5:00 Total (All 3 Levels)</span></div>
                     `;
                     nextBtn.innerHTML = `<span>🏎️ START LEVEL 1</span><span>→</span>`;
                 } else {
                     const levelBonus = 200;
-                    const timeBonus = this.timeLeft * 5;
-                    const timeUsed = cfg.timeLimit - this.timeLeft;
+                    const isFinalLevel = this.levelIndex === LEVELS.length - 1;
+                    const timeBonus = isFinalLevel ? this.stageTimeLeft * 5 : 100 + Math.round(this.stageTimeLeft * 0.5);
+                    const timeUsed = Math.max(0, this.levelStartTimeLeft - this.stageTimeLeft);
 
                     this.totalTimeUsed += timeUsed;
                     this.levelsCleared++;
@@ -2070,7 +2197,6 @@ SOFTWARE. */
                     this.stats.levelBonuses += levelBonus;
                     this.stats.timeBonuses += timeBonus;
 
-                    const isFinalLevel = this.levelIndex === LEVELS.length - 1;
                     let grandRow = '';
                     if (isFinalLevel) {
                         this.totalScore += 500;
@@ -2091,8 +2217,11 @@ SOFTWARE. */
                             <span class="font-mono text-amber-600">${this.totalScore}</span>
                         </div>
                     `;
+                    const maxPts = Number(HASH_PARAMS.get('maxpts')) || 35;
                     nextBtn.innerHTML = isFinalLevel
-                        ? `<span>🏆 VIEW PODIUM & LEADERBOARD</span>`
+                        ? (this.isRaceEmbed
+                            ? `<span>🏁 CLAIM KEY FRAGMENT (+${maxPts} PTS) →</span>`
+                            : `<span>🏆 VIEW PODIUM & LEADERBOARD</span>`)
                         : `<span>NEXT: ${LEVELS[this.levelIndex + 1].badge} (${LEVELS[this.levelIndex + 1].size}×${LEVELS[this.levelIndex + 1].size})</span><span>→</span>`;
                 }
 
@@ -2104,6 +2233,8 @@ SOFTWARE. */
                 this.closeModal('modal-level-complete');
                 if (this.levelIndex < LEVELS.length - 1) {
                     this.startLevel(this.levelIndex + 1);
+                } else if (this.isRaceEmbed && parent !== window && this.clearedBoards.length === 3) {
+                    this.submitToRace();
                 } else {
                     this.showFinalScreen(true);
                 }
@@ -2115,21 +2246,36 @@ SOFTWARE. */
 
             handleLevelFail(reason) {
                 this.levelActive = false;
+                this.stopTimer();
                 this.closeModal('modal-restart');
                 document.getElementById('lf-reason').textContent = reason;
+                const retryBtn = document.querySelector('#modal-level-failed button');
+                if (retryBtn) {
+                    retryBtn.innerHTML = this.stageTimeLeft <= 0
+                        ? `<span>🔄</span><span>Restart 5:00 Run (Level 1)</span>`
+                        : `<span>🔄</span><span>Retry Level</span>`;
+                }
+                if (this.isRaceEmbed && parent !== window && this.stageTimeLeft > 0) {
+                    parent.postMessage({ type: 'lapdoku-breakdown' }, location.origin);
+                }
                 this.openModal('modal-level-failed');
             },
 
             retryCurrentLevel() {
                 this.closeModal('modal-level-failed');
-                this.restartAttempt();
+                if (this.stageTimeLeft <= 0) {
+                    this.resetSessionStats();
+                    this.startLevel(1);
+                } else {
+                    this.restartAttempt();
+                }
             },
 
             finishEarly() {
                 this.closeModal('modal-level-failed');
                 const cfg = LEVELS[this.levelIndex];
                 if (!cfg.isPractice) {
-                    this.totalTimeUsed += (cfg.timeLimit - this.timeLeft);
+                    this.totalTimeUsed = STAGE_DURATION_SEC - this.stageTimeLeft;
                 }
                 this.showFinalScreen(false);
             },
@@ -2149,11 +2295,26 @@ SOFTWARE. */
                     date: today
                 });
 
-                document.getElementById('final-title').textContent = completedAll
-                    ? 'Code Heist Champion!'
-                    : 'Race Finished!';
-                document.getElementById('final-subtitle').textContent = `${this.player.name} (${this.player.cls}) • ${this.levelsCleared}/3 Levels Cleared`;
-                document.getElementById('final-total-score').textContent = this.totalScore;
+                const maxPts = Number(HASH_PARAMS.get('maxpts')) || 35;
+                if (this.isRaceEmbed) {
+                    document.getElementById('final-title').textContent = completedAll
+                        ? 'LapDoku Cleared!'
+                        : 'Grid Incomplete';
+                    document.getElementById('final-subtitle').textContent = completedAll
+                        ? `${this.player.cls} (${this.player.name}) • All 3/3 Levels Cleared`
+                        : `${this.player.cls} (${this.player.name}) • ${this.levelsCleared}/3 Cleared — Clear all 3 levels to claim +${maxPts} PTS`;
+                    const scoreLabel = document.getElementById('final-score-label');
+                    if (scoreLabel) scoreLabel.textContent = completedAll ? 'Stage Award' : 'Cleared';
+                    document.getElementById('final-total-score').textContent = completedAll ? `+${maxPts}` : `${this.levelsCleared}/3`;
+                } else {
+                    document.getElementById('final-title').textContent = completedAll
+                        ? 'Code Heist Champion!'
+                        : 'Race Finished!';
+                    document.getElementById('final-subtitle').textContent = `${this.player.name} (${this.player.cls}) • ${this.levelsCleared}/3 Levels Cleared`;
+                    const scoreLabel = document.getElementById('final-score-label');
+                    if (scoreLabel) scoreLabel.textContent = 'Final Score';
+                    document.getElementById('final-total-score').textContent = this.totalScore;
+                }
 
                 document.getElementById('final-breakdown').innerHTML = `
                     <div class="flex justify-between"><span>💻 Correct Laptops (${this.stats.correctLaptops})</span><span class="text-emerald-600">+${this.stats.correctLaptops * 100}</span></div>
@@ -2166,6 +2327,21 @@ SOFTWARE. */
                 `;
 
                 this.renderLeaderboardTable('final-leaderboard-body', this.player.name, this.totalScore);
+                const claimBtn = document.getElementById('btn-final-claim');
+                const againLabel = document.getElementById('btn-play-again-label');
+                const csvBtn = document.getElementById('btn-export-csv');
+                const syncBadge = document.getElementById('final-sync-badge');
+                if (syncBadge) syncBadge.textContent = this.isRaceEmbed ? 'LIVE RACE' : 'LOCAL SESSION';
+                if (claimBtn) {
+                    const canClaim = Boolean(completedAll && this.isRaceEmbed && parent !== window && this.clearedBoards.length === 3);
+                    claimBtn.disabled = false;
+                    claimBtn.classList.toggle('hidden', !canClaim);
+                    const spanList = claimBtn.querySelectorAll('span');
+                    if (spanList[1]) spanList[1].textContent = `SUBMIT & CLAIM G4 FRAGMENT (+${maxPts} PTS)`;
+                }
+                if (againLabel) againLabel.textContent = this.isRaceEmbed ? 'RETRY GRID RUN' : 'NEW RACE / NEXT PLAYER';
+                if (csvBtn) csvBtn.classList.toggle('hidden', this.isRaceEmbed);
+
                 this.showScreen('final');
                 if (completedAll && parent !== window) {
                     parent.postMessage({ type: 'lapdoku-finished', choice: this.clearedBoards.join('/') }, location.origin);
@@ -2173,11 +2349,30 @@ SOFTWARE. */
                 if (completedAll) ConfettiEngine.burst(110);
             },
 
+            submitToRace() {
+                if (parent !== window && this.clearedBoards.length === 3) {
+                    const claimBtn = document.getElementById('btn-final-claim');
+                    if (claimBtn) {
+                        claimBtn.disabled = true;
+                        const spanList = claimBtn.querySelectorAll('span');
+                        if (spanList[1]) spanList[1].textContent = 'CLAIMING FRAGMENT…';
+                    }
+                    const nextBtn = document.getElementById('lc-next-btn');
+                    if (nextBtn) {
+                        nextBtn.disabled = true;
+                        nextBtn.textContent = 'SUBMITTING TELEMETRY…';
+                    }
+                    parent.postMessage({ type: 'lapdoku-submit', choice: this.clearedBoards.join('/') }, location.origin);
+                }
+            },
+
             playAgain() {
                 this.stopTimer();
                 this.updateTrackProgress(-1);
-                document.getElementById('input-name').value = '';
-                document.getElementById('input-class').value = '';
+                if (!this.isRaceEmbed) {
+                    document.getElementById('input-name').value = '';
+                    document.getElementById('input-class').value = '';
+                }
                 this.showScreen('start');
             },
 
@@ -2375,10 +2570,25 @@ SOFTWARE. */
             renderLeaderboardTable(tbodyId, highlightName = null, highlightScore = null) {
                 const tbody = document.getElementById(tbodyId);
                 if (!tbody) return;
+                if (this.isRaceEmbed && this.liveStandings.length > 0) {
+                    tbody.innerHTML = this.liveStandings.map((row, idx) => {
+                        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                        return `
+                            <tr class="${row.isSelf ? 'bg-amber-50 font-extrabold text-slate-900' : 'hover:bg-slate-50'}">
+                                <td class="py-2 px-2 font-display text-sm">${medal}</td>
+                                <td class="py-2 px-2 truncate max-w-[130px]">${this.escapeHTML(row.team_name)}</td>
+                                <td class="py-2 px-2 text-slate-500 truncate max-w-[100px]">${this.escapeHTML(row.seat_code || '')}</td>
+                                <td class="py-2 px-2 text-right font-mono text-slate-500">${row.isSelf ? 'YOU' : 'LIVE'}</td>
+                                <td class="py-2 px-2 text-right font-mono font-extrabold text-sky-700">${row.score} PTS</td>
+                            </tr>
+                        `;
+                    }).join('');
+                    return;
+                }
                 const list = LeaderboardStore.getAll();
 
                 if (list.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">No racers recorded yet. Be the first on the podium!</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">No racers finished yet. Clear the grids to post the first live time!</td></tr>`;
                     return;
                 }
 

@@ -152,7 +152,7 @@ export const ProjectorPage: React.FC = () => {
 
       if (cancelled || !batches || batches.length === 0) return;
       const latest = batches[0] as Batch;
-      setBatch((prev) => (prev?.id === latest.id ? prev : latest));
+      setBatch(latest);
       setServerNow(new Date().toISOString());
 
       const [{ data: teamRows }, { data: eventRows }] = await Promise.all([
@@ -207,7 +207,7 @@ export const ProjectorPage: React.FC = () => {
     void loadLatestBatch();
     const pollId = window.setInterval(() => {
       void loadLatestBatch();
-    }, 8000);
+    }, 3000);
 
     return () => {
       cancelled = true;
@@ -233,6 +233,28 @@ export const ProjectorPage: React.FC = () => {
       },
       onRaceEvent: (newEvent) => {
         engineRef.current?.triggerLiveEventEffect(newEvent);
+        setFeedItems((prev) => [
+          {
+            id: newEvent.id,
+            icon:
+              newEvent.event_type === 'RED_SHELL' ? '🐢'
+                : newEvent.event_type === 'CODE_GLITCH' ? '🌀'
+                : newEvent.event_type === 'NITRO' ? '🔥'
+                : newEvent.event_type === 'VAULT_UNLOCK' ? '🔓'
+                : newEvent.event_type === 'SHIELD_BLOCK' ? '🛡️'
+                : newEvent.event_type === 'BREAKDOWN' ? '💥'
+                : newEvent.event_type === 'STAR_LAP' ? '⭐'
+                : newEvent.event_type === 'RACE_FINISH' ? '🏆'
+                : '🏁',
+            message: newEvent.message,
+            timeStr: new Date(newEvent.created_at).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            }),
+          },
+          ...prev.filter((item) => item.id !== newEvent.id),
+        ].slice(0, 12));
       },
     });
 

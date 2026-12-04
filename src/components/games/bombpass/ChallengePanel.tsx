@@ -237,11 +237,11 @@ export function ChallengePanel({
           <div className="flex items-center gap-3">
             <CheckCircle2 size={20} className="shrink-0" />
             <div>
-              <h3 className="font-display text-xl font-bold text-white">
-                Challenge cleared
+              <h3 className="font-display text-xl font-extrabold text-slate-900">
+                Challenge cleared!
               </h3>
-              <p className="text-sm text-slate-300">
-                Choose a team, then pass them the bomb.
+              <p className="text-sm font-medium text-slate-600">
+                Pick any rival team below and tap Pass Bomb.
               </p>
             </div>
           </div>
@@ -251,15 +251,15 @@ export function ChallengePanel({
       {!challengeCompleted && challenge && (
         <div className="bp-challenge">
           <div>
-            <p className="bp-challenge-label">{challenge.title}</p>
-            <h3 className="font-display text-xl font-bold text-white">{challenge.prompt}</h3>
+            <p className="bp-challenge-label font-extrabold uppercase tracking-wider">{challenge.title}</p>
+            <h3 className="font-display text-xl font-extrabold text-slate-900">{challenge.prompt}</h3>
           </div>
 
           {/* 1. QUICK MATH */}
           {challenge.type === 'QUICK_MATH' && (
             <div className="space-y-3.5">
-              <div className="rounded-xl bg-[#111318] border border-white/10 py-3.5 text-center">
-                <span className="font-mono text-3xl sm:text-4xl font-bold text-white tabular-nums">
+              <div className="rounded-xl bg-slate-100 border-2 border-slate-200 py-3.5 text-center">
+                <span className="font-mono text-3xl sm:text-4xl font-extrabold text-slate-900 tabular-nums">
                   {challenge.expression} = ?
                 </span>
               </div>
@@ -270,9 +270,9 @@ export function ChallengePanel({
                     type="button"
                     disabled={submitted}
                     onClick={() => submitAnswer(challenge.id, opt)}
-                    className="relative py-3.5 px-3 rounded-xl bg-[#232733] hover:bg-orange-500 hover:text-slate-950 border border-white/10 text-white font-mono text-2xl font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                    className="relative py-3.5 px-3 rounded-xl bg-white hover:bg-amber-100 border-2 border-slate-300 border-b-4 active:border-b-2 text-slate-900 font-mono text-2xl font-extrabold transition-all disabled:opacity-50 cursor-pointer"
                   >
-                    <span className="absolute top-1.5 left-2 text-[10px] opacity-50">{idx + 1}</span>
+                    <span className="absolute top-1.5 left-2 text-[10px] text-slate-400">{idx + 1}</span>
                     {opt}
                   </button>
                 ))}
@@ -283,7 +283,7 @@ export function ChallengePanel({
           {/* 2. COLOR CONFUSION */}
           {challenge.type === 'COLOR_CONFUSION' && (
             <div className="space-y-3.5">
-              <div className="rounded-xl bg-[#111318] border border-white/10 py-4 text-center">
+              <div className="rounded-xl bg-slate-900 border-2 border-slate-900 py-4 text-center">
                 <span
                   className="font-display text-4xl sm:text-5xl font-extrabold tracking-wider"
                   style={{ color: challenge.displayInkHex }}
@@ -298,10 +298,10 @@ export function ChallengePanel({
                     type="button"
                     disabled={submitted}
                     onClick={() => submitAnswer(challenge.id, opt.id)}
-                    className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl bg-[#232733] hover:bg-[#2E3446] border border-white/10 text-white font-bold text-base transition-colors disabled:opacity-50 cursor-pointer"
+                    className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl bg-white hover:bg-amber-50 border-2 border-slate-300 border-b-4 active:border-b-2 text-slate-900 font-extrabold text-base transition-all disabled:opacity-50 cursor-pointer"
                   >
                     <span
-                      className="w-4 h-4 rounded-sm shrink-0"
+                      className="w-4 h-4 rounded-sm border border-slate-900/20 shrink-0"
                       style={{ backgroundColor: opt.hex }}
                     />
                     <span>{opt.label}</span>
@@ -315,8 +315,8 @@ export function ChallengePanel({
           {challenge.type === 'MEMORY_FLASH' && (
             <div className="space-y-4">
               {memoryVisible ? (
-                <div className="rounded-xl bg-[#111318] border border-amber-500/40 p-4 text-center space-y-3">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                <div className="rounded-xl bg-amber-50 border-2 border-amber-400 p-4 text-center space-y-3">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-800">
                     <Eye className="w-4 h-4" />
                     <span>MEMORIZE THIS ORDER!</span>
                   </p>
@@ -324,7 +324,7 @@ export function ChallengePanel({
                     {challenge.sequence.map((sym, i) => (
                       <div
                         key={`${sym}-${i}`}
-                        className="w-14 h-14 rounded-xl bg-[#1F2430] border border-white/15 flex items-center justify-center"
+                        className="w-14 h-14 rounded-xl bg-white border-2 border-slate-300 flex items-center justify-center shadow-xs"
                       >
                         <MemorySymbol id={sym} className="w-8 h-8" />
                       </div>
@@ -339,18 +339,18 @@ export function ChallengePanel({
                       return (
                         <div
                           key={i}
-                          className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
+                          className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center ${
                             picked
-                              ? 'bg-emerald-500/15 border-emerald-500'
+                              ? 'bg-emerald-100 border-emerald-500'
                               : i === memoryProgress.length
-                                ? 'bg-orange-500/15 border-orange-400'
-                                : 'bg-[#111318] border-white/10'
+                                ? 'bg-amber-100 border-amber-500'
+                                : 'bg-slate-100 border-slate-300'
                           }`}
                         >
                           {picked ? (
                             <MemorySymbol id={picked} className="w-6 h-6" />
                           ) : (
-                            <span className="text-xs font-mono text-slate-600">{i + 1}</span>
+                            <span className="text-xs font-mono font-bold text-slate-500">{i + 1}</span>
                           )}
                         </div>
                       );
@@ -377,7 +377,7 @@ export function ChallengePanel({
                             submitAnswer(challenge.id, [...memoryProgress, sym]);
                           }
                         }}
-                        className="py-4 rounded-xl bg-[#232733] hover:bg-[#2E3446] border border-white/10 flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer"
+                        className="py-4 rounded-xl bg-white hover:bg-amber-50 border-2 border-slate-300 border-b-4 active:border-b-2 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer"
                       >
                         <MemorySymbol id={sym} className="w-8 h-8" />
                       </button>
@@ -398,7 +398,7 @@ export function ChallengePanel({
                   aria-label={sym.toLowerCase()}
                   disabled={submitted}
                   onClick={() => submitAnswer(challenge.id, idx)}
-                  className="min-h-[68px] rounded-xl bg-[#232733] hover:bg-[#2E3446] active:scale-[0.97] border border-white/10 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer"
+                  className="min-h-[68px] rounded-xl bg-white hover:bg-amber-50 active:scale-[0.97] border-2 border-slate-300 border-b-4 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <ShapeSymbol id={sym} />
                 </button>
@@ -419,27 +419,27 @@ export function ChallengePanel({
                   submitAnswer(challenge.id, false);
                 }
               }}
-              className={`w-full py-7 px-6 rounded-xl font-display font-extrabold text-2xl transition-colors cursor-pointer ${
+              className={`w-full py-7 px-6 rounded-xl font-display font-extrabold text-2xl border-2 border-b-4 transition-colors cursor-pointer ${
                 reactionReady
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                  : 'bg-red-950/60 border-2 border-red-500/60 text-red-200 hover:bg-red-950/80'
+                  ? 'bg-emerald-500 hover:bg-emerald-400 border-emerald-700 text-white'
+                  : 'bg-rose-100 border-rose-400 text-rose-800 hover:bg-rose-200'
               }`}
             >
-              {reactionReady ? 'Tap now' : 'Wait for green'}
+              {reactionReady ? 'TAP NOW!' : 'WAIT FOR GREEN…'}
             </button>
           )}
 
           {/* 6. SEQUENCE SNAP */}
           {challenge.type === 'SEQUENCE_SNAP' && (
             <div className="space-y-3.5">
-              <div className="flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl bg-[#111318] border border-white/10">
+              <div className="flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl bg-slate-100 border-2 border-slate-200">
                 {challenge.items.map((item, i) => (
                   <div
                     key={i}
-                    className={`w-14 h-14 rounded-xl flex items-center justify-center font-mono text-2xl font-bold border ${
+                    className={`w-14 h-14 rounded-xl flex items-center justify-center font-mono text-2xl font-extrabold border-2 ${
                       item === null
-                        ? 'bg-orange-500/20 border-orange-400 text-orange-300'
-                        : 'bg-[#1F2430] border-white/10 text-white'
+                        ? 'bg-amber-100 border-amber-500 text-amber-800'
+                        : 'bg-white border-slate-300 text-slate-900'
                     }`}
                   >
                     {item ?? '?'}
@@ -453,7 +453,7 @@ export function ChallengePanel({
                     type="button"
                     disabled={submitted}
                     onClick={() => submitAnswer(challenge.id, opt)}
-                    className="py-3.5 px-3 rounded-xl bg-[#232733] hover:bg-orange-500 hover:text-slate-950 border border-white/10 text-white font-mono text-2xl font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                    className="py-3.5 px-3 rounded-xl bg-white hover:bg-amber-100 border-2 border-slate-300 border-b-4 active:border-b-2 text-slate-900 font-mono text-2xl font-extrabold transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {opt}
                   </button>
@@ -465,19 +465,19 @@ export function ChallengePanel({
           {/* 7. KEY COMBO */}
           {challenge.type === 'KEY_COMBO' && (
             <div className="space-y-3.5">
-              <div className="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-[#111318] border border-white/10">
+              <div className="flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-slate-100 border-2 border-slate-200">
                 {challenge.steps.map((step, i) => {
                   const done = i < comboProgress.length;
                   const current = i === comboProgress.length;
                   return (
                     <div
                       key={`${step}-${i}`}
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center border transition-all ${
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center border-2 transition-all ${
                         done
-                          ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                          ? 'bg-emerald-100 border-emerald-500 text-emerald-700'
                           : current
-                            ? 'bg-orange-500/20 border-orange-400 text-orange-300 scale-105'
-                            : 'bg-[#1F2430] border-white/10 text-slate-400'
+                            ? 'bg-amber-100 border-amber-500 text-amber-800 scale-105'
+                            : 'bg-white border-slate-300 text-slate-500'
                       }`}
                     >
                       <DirectionIcon dir={step} />
@@ -506,7 +506,7 @@ export function ChallengePanel({
                         submitAnswer(challenge.id, [...comboProgress, dir]);
                       }
                     }}
-                    className="py-3.5 rounded-xl bg-[#232733] hover:bg-orange-500 hover:text-slate-950 border border-white/10 text-white flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer"
+                    className="py-3.5 rounded-xl bg-white hover:bg-amber-100 border-2 border-slate-300 border-b-4 active:border-b-2 text-slate-900 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer"
                   >
                     <DirectionIcon dir={dir} />
                   </button>
@@ -520,7 +520,7 @@ export function ChallengePanel({
       {challengeCompleted && (
         <div className="bp-targets">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-300">
+            <span className="text-xs font-bold text-slate-700">
               Choose a target
             </span>
             {opponents.length > 8 && (
@@ -530,7 +530,7 @@ export function ChallengePanel({
                 onChange={(e) => setTargetFilter(e.target.value)}
                 placeholder="Find a team"
                 aria-label="Find a team"
-                className="rounded-lg bg-[#111318] border border-white/15 px-2.5 py-1 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+                className="rounded-lg bg-white border-2 border-slate-300 px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
               />
             )}
           </div>

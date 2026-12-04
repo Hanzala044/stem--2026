@@ -8,6 +8,7 @@ interface StageSlopShiftProps {
   locked: boolean;
   submitting?: boolean;
   team?: TeamPublic;
+  clockFormatted?: string;
   starLapRemainingSec?: number;
   muted?: boolean;
   onSubmit: (answer: Record<string, unknown>) => Promise<SubmitAnswerResponse | null>;
@@ -18,6 +19,7 @@ export function StageSlopShift({
   locked,
   submitting = false,
   team,
+  clockFormatted,
   starLapRemainingSec = 0,
   muted = false,
   onSubmit,
@@ -81,6 +83,11 @@ export function StageSlopShift({
         starLapRemainingSec > 0 ? 'star-lap-pulse' : ''
       }`}
     >
+      {clockFormatted && (
+        <div className="pointer-events-none fixed top-2.5 left-1/2 -translate-x-1/2 z-30 rounded-full border border-white/20 bg-slate-950/85 px-3 py-1 font-mono text-[11px] font-bold tracking-wider text-amber-300 shadow-lg backdrop-blur-sm">
+          RACE {clockFormatted}
+        </div>
+      )}
       <iframe
         ref={frameRef}
         title="Slop Shift — Goblin Industrial Logistics"

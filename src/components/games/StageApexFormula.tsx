@@ -11,6 +11,7 @@ interface StageApexFormulaProps {
   team?: TeamPublic;
   batchId?: string;
   rivals?: RivalSummary[];
+  clockFormatted?: string;
   starLapRemainingSec?: number;
   muted?: boolean;
   onSubmit: (answer: Record<string, unknown>) => Promise<SubmitAnswerResponse | null>;
@@ -41,6 +42,7 @@ export function StageApexFormula({
   team,
   batchId,
   rivals = [],
+  clockFormatted,
   starLapRemainingSec = 0,
   muted = false,
   onSubmit,
@@ -299,6 +301,11 @@ export function StageApexFormula({
         starLapRemainingSec > 0 ? 'star-lap-pulse' : ''
       }`}
     >
+      {clockFormatted && (
+        <div className="pointer-events-none fixed top-2.5 left-4 z-30 rounded-full border border-white/20 bg-slate-950/85 px-3 py-1 font-mono text-[11px] font-bold tracking-wider text-amber-300 shadow-lg backdrop-blur-sm">
+          RACE {clockFormatted}
+        </div>
+      )}
       <iframe
         ref={frameRef}
         title="Apex Formula — Co-Op Combat GP"

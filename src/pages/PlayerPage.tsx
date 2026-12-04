@@ -168,53 +168,68 @@ export const PlayerPage: React.FC = () => {
   const submitInFlight = useRef(false);
   const submissionRetry = useRef<{ payload: string; id: string } | null>(null);
   const hydrationRequest = useRef(0);
+  const inFlightHydration = useRef<Promise<PlayerStateResponse | null> | null>(null);
   const prevGlitchCardsRef = useRef<number>(0);
 
   const hydrateState = useCallback(async (token: string, silent = false) => {
     if (!supabase) return null;
+    if (silent && inFlightHydration.current) {
+      return inFlightHydration.current;
+    }
     const request = ++hydrationRequest.current;
     if (!silent) setLoading(true);
-    try {
-      const { data, error: rpcError } = await supabase.rpc('rpc_get_player_state', {
-        p_session_token: token,
-      });
-      if (rpcError) throw rpcError;
-      if (request !== hydrationRequest.current) return null;
-      const res = data as PlayerStateResponse;
-      if (!res?.ok || !res.team || !res.batch) {
-        if (res?.session_invalid) {
-          window.localStorage.removeItem(SESSION_STORAGE_KEY);
-          setSessionToken(null);
-          setTeam(null);
-          setBatch(null);
+    let run: Promise<PlayerStateResponse | null> | null = null;
+    run = (async (): Promise<PlayerStateResponse | null> => {
+      try {
+        const { data, error: rpcError } = await supabase.rpc('rpc_get_player_state', {
+          p_session_token: token,
+        });
+        if (rpcError) throw rpcError;
+        const res = data as PlayerStateResponse;
+        if (!res?.ok || !res.team || !res.batch) {
+          if (res?.session_invalid) {
+            window.localStorage.removeItem(SESSION_STORAGE_KEY);
+            setSessionToken(null);
+            setTeam(null);
+            setBatch(null);
+          }
+          if (!silent) setError(res?.error ?? 'Could not restore seat session.');
+          return null;
         }
-        if (!silent) setError(res?.error ?? 'Could not restore seat session.');
+
+        if (request >= hydrationRequest.current - 1) {
+          setBatch(res.batch);
+          setTeam(res.team);
+          setPuzzles(res.puzzles ?? []);
+          setRivals(res.rivals ?? []);
+          if (res.server_now) setServerNow(res.server_now);
+          setSeatedCount(res.lobby?.seated_count ?? 1);
+          setMaxSeats(res.lobby?.max_seats ?? res.batch.max_seats ?? 20);
+          setError(null);
+
+          // Auto-pop Glitch Card modal when a new card is earned
+          if (res.team.pending_glitch_cards > prevGlitchCardsRef.current) {
+            setGlitchModalOpen(true);
+          }
+          prevGlitchCardsRef.current = res.team.pending_glitch_cards;
+        }
+        return res;
+      } catch (err) {
+        if (!silent) {
+          setError(err instanceof Error ? err.message : 'Unable to sync with game server.');
+        }
         return null;
+      } finally {
+        if (inFlightHydration.current === run) {
+          inFlightHydration.current = null;
+        }
+        if (!silent) setLoading(false);
       }
-
-      setBatch(res.batch);
-      setTeam(res.team);
-      setPuzzles(res.puzzles ?? []);
-      setRivals(res.rivals ?? []);
-      if (res.server_now) setServerNow(res.server_now);
-      setSeatedCount(res.lobby?.seated_count ?? 1);
-      setMaxSeats(res.lobby?.max_seats ?? res.batch.max_seats ?? 20);
-      setError(null);
-
-      // Auto-pop Glitch Card modal when a new card is earned
-      if (res.team.pending_glitch_cards > prevGlitchCardsRef.current) {
-        setGlitchModalOpen(true);
-      }
-      prevGlitchCardsRef.current = res.team.pending_glitch_cards;
-      return res;
-    } catch (err) {
-      if (!silent) {
-        setError(err instanceof Error ? err.message : 'Unable to sync with game server.');
-      }
-      return null;
-    } finally {
-      if (!silent) setLoading(false);
+    })();
+    if (silent) {
+      inFlightHydration.current = run;
     }
+    return run;
   }, []);
 
   // Hydrate on mount / token set (survives F5 page refresh seamlessly)
@@ -260,6 +275,15 @@ export const PlayerPage: React.FC = () => {
 
     return () => unsubscribeChannel(channel);
   }, [batch?.id, sessionToken, team?.id, hydrateState]);
+
+  // Periodic 30s server clock & state resync so all PCs stay locked to the exact same timer
+  useEffect(() => {
+    if (!sessionToken || batch?.status !== 'RUNNING' || !isSupabaseConfigured) return;
+    const id = window.setInterval(() => {
+      void hydrateState(sessionToken, true);
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, [sessionToken, batch?.status, hydrateState]);
 
   const clock = useServerClock(serverNow, batch?.ends_at, batch?.status, batch?.paused_at);
 
@@ -466,13 +490,21 @@ export const PlayerPage: React.FC = () => {
     if (!sessionToken || !stageTransition || continuing) return;
     const finishedBeforeSync = raceExpired || team?.status === 'FINISHED' || batch?.status === 'FINISHED';
     const wasReady = getResultProgress(stageTransition, puzzles, finishedBeforeSync).ready;
+    if (wasReady) {
+      soundEngine.playGameCue('control');
+      setContinueError(false);
+      setStageTransition(null);
+      setResultBanner(null);
+      void hydrateState(sessionToken, true);
+      return;
+    }
     setContinuing(true);
     setContinueError(false);
     const state = await hydrateState(sessionToken, true);
     const finished = raceExpired || state?.team?.status === 'FINISHED' || state?.batch?.status === 'FINISHED';
     if (!state || !getResultProgress(stageTransition, state.puzzles ?? [], finished).ready) {
       setContinueError(true);
-    } else if (wasReady) {
+    } else {
       soundEngine.playGameCue('control');
       setStageTransition(null);
       setResultBanner(null);
@@ -852,6 +884,7 @@ export const PlayerPage: React.FC = () => {
             locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
             submitting={submitting}
             team={team}
+            clockFormatted={clock.formatted}
             starLapRemainingSec={starLapRemainingSec}
             muted={muted}
             onSubmit={handleSubmitAnswer}
@@ -868,6 +901,7 @@ export const PlayerPage: React.FC = () => {
             team={team}
             batchId={batch.id}
             rivals={rivals}
+            clockFormatted={clock.formatted}
             starLapRemainingSec={starLapRemainingSec}
             muted={muted}
             onSubmit={handleSubmitAnswer}

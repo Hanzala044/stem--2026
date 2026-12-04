@@ -1970,7 +1970,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
                       </span>
                     </button>
                   )}
-                  {(phase === 'terminated' || stageSecondsLeft === 0 || clockFormatted === 'Practice') && (
+                  {(phase === 'terminated' && stageSecondsLeft > 0) || clockFormatted === 'Practice' ? (
                     <button
                       type="button"
                       disabled={submitting}
@@ -1989,7 +1989,19 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
                             : 'RETRY RUN'}
                       </span>
                     </button>
-                  )}
+                  ) : stageSecondsLeft <= 0 && clockFormatted !== 'Practice' ? (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => {
+                        void onSubmit({ triple_run: { completed: false, timed_out: true }, stage_timeout: true });
+                      }}
+                      className="tt-btn-primary"
+                    >
+                      <Sparkles size={15} />
+                      <span>{submitting ? 'ADVANCING…' : 'TIME UP — MOVE TO NEXT GAME'}</span>
+                    </button>
+                  ) : null}
                 </div>
               </div>
 

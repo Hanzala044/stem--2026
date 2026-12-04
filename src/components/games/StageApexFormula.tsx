@@ -246,7 +246,7 @@ export function StageApexFormula({
       if (msg?.type === 'apex-formula-submit' && msg.payload && typeof msg.payload === 'object') {
         void handleBank(msg.payload as Record<string, unknown>);
       } else if (msg?.type === 'apex-formula-breakdown') {
-        void onSubmit({ apex_run: { finished: false } });
+        void onSubmit({ apex_run: { finished: false, timed_out: true }, stage_timeout: true });
       } else if (msg?.type === 'apex-formula-telemetry' && msg.payload) {
         const now = Date.now();
         if (now - lastBroadcastRef.current >= 95) {

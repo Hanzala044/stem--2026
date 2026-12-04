@@ -63,7 +63,7 @@ export function StageSlopShift({
       if (msg?.type === 'slop-shift-submit' && msg.payload && typeof msg.payload === 'object') {
         void handleBank(msg.payload as Record<string, unknown>);
       } else if (msg?.type === 'slop-shift-breakdown') {
-        void onSubmit({ slop_run: { delivered: false } });
+        void onSubmit({ slop_run: { delivered: false, timed_out: true }, stage_timeout: true });
       }
     }
     window.addEventListener('message', receiveMessage);

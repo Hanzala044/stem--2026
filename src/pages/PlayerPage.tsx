@@ -459,6 +459,9 @@ export const PlayerPage: React.FC = () => {
             res.first_unlock ? ' — FIRST UNLOCK BONUS: +Glitch Card +Shield!' : ''
           }${res.streak_card ? ' — 4× STREAK ? ITEM BOX!' : ''}`,
         });
+      } else if (answer.stage_timeout === true) {
+        setStageTransition(null);
+        setResultBanner({ type: 'warn', text: res.feedback ?? 'Stage time expired — moving to next game.' });
       } else if (res.breakdown) {
         if (!miniGameFinishCue) soundEngine.playBreakdown();
         setResultBanner({ type: 'err', text: res.feedback ?? '10s Engine Breakdown!' });

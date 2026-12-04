@@ -1638,6 +1638,13 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
     stageSecondsLeft % 60
   ).padStart(2, '0')}`;
   const stageExpired = stageTimerActive && stageSecondsLeft === 0 && !allMissionsCleared;
+  const timeoutSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (!stageExpired || clockFormatted === 'Practice' || timeoutSubmittedRef.current) return;
+    timeoutSubmittedRef.current = true;
+    void onSubmit({ lander_run: { landed: false, timed_out: true }, stage_timeout: true });
+  }, [clockFormatted, onSubmit, stageExpired]);
 
   const restartStageWindow = useCallback(() => {
     const first = missions[0] ?? worlds[1];
@@ -2509,15 +2516,19 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
               STAGE TIMER EXPIRED
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
-              The 5-minute launch window closed with {requiredClearedCount}/{missions.length} required missions cleared. Restart the 5:00 timer to run another attempt.
+              {clockFormatted === 'Practice'
+                ? `The 5-minute launch window closed with ${requiredClearedCount}/${missions.length} required missions cleared. Restart the 5:00 timer to run another attempt.`
+                : `The 5-minute launch window closed with ${requiredClearedCount}/${missions.length} required missions cleared. Advancing to the next game…`}
             </p>
-            <button
-              type="button"
-              onClick={restartStageWindow}
-              className="btn-ignition mt-5 w-full py-3 px-4 rounded-xl font-aero-display text-sm font-bold tracking-wider text-white cursor-pointer"
-            >
-              RESTART 05:00 MISSION WINDOW
-            </button>
+            {clockFormatted === 'Practice' && (
+              <button
+                type="button"
+                onClick={restartStageWindow}
+                className="btn-ignition mt-5 w-full py-3 px-4 rounded-xl font-aero-display text-sm font-bold tracking-wider text-white cursor-pointer"
+              >
+                RESTART 05:00 MISSION WINDOW
+              </button>
+            )}
           </div>
         </section>
       )}

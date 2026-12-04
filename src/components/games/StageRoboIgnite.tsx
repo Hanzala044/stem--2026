@@ -492,6 +492,8 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
     }
   };
 
+  const timeoutSubmittedRef = useRef(false);
+
   useEffect(() => {
     if (savedFinish) return;
     const timer = window.setInterval(() => {
@@ -499,6 +501,12 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [savedFinish]);
+
+  useEffect(() => {
+    if (stageSecondsLeft !== 0 || savedFinish || clockFormatted === 'Practice' || timeoutSubmittedRef.current) return;
+    timeoutSubmittedRef.current = true;
+    void onSubmit({ bot_run: { completed: false, timed_out: true }, stage_timeout: true });
+  }, [clockFormatted, onSubmit, savedFinish, stageSecondsLeft]);
 
   useEffect(() => {
     simTokenRef.current++;
@@ -2235,32 +2243,36 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
             </p>
             <h2 className="text-2xl font-black">Robo-Ignite Window Closed</h2>
             <p className="text-sm text-slate-300">
-              Your 5-minute Robo-Ignite window reached 00:00. Reset the bay to start a fresh 5:00 run.
+              {clockFormatted === 'Practice'
+                ? 'Your 5-minute Robo-Ignite window reached 00:00. Reset the bay to start a fresh 5:00 run.'
+                : 'Your 5-minute Robo-Ignite window reached 00:00. Advancing to the next game…'}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                simTokenRef.current++;
-                setPhase('assembly');
-                setFlowStep(0);
-                setSavedFinish(false);
-                setStageSecondsLeft(ROBO_STAGE_DURATION_SEC);
-                setShuffledParts(shuffleTrayParts());
-                setPlacedParts({});
-                setSelectedPartId(null);
-                setErrorSlotId(null);
-                setPowerChecked(false);
-                setWrongPlacements(0);
-                setProgramBlocks([...circuit.starterProgram]);
-                setShowPathGuide(false);
-                setRunStatus({ text: 'Ready on the grid', tone: 'ready' });
-                setIsSimulating(false);
-                setActiveExecLine(-1);
-              }}
-              className="w-full cursor-pointer rounded-xl bg-rose-600 py-3 font-bold text-white transition hover:bg-rose-500"
-            >
-              Restart 5:00 Run
-            </button>
+            {clockFormatted === 'Practice' && (
+              <button
+                type="button"
+                onClick={() => {
+                  simTokenRef.current++;
+                  setPhase('assembly');
+                  setFlowStep(0);
+                  setSavedFinish(false);
+                  setStageSecondsLeft(ROBO_STAGE_DURATION_SEC);
+                  setShuffledParts(shuffleTrayParts());
+                  setPlacedParts({});
+                  setSelectedPartId(null);
+                  setErrorSlotId(null);
+                  setPowerChecked(false);
+                  setWrongPlacements(0);
+                  setProgramBlocks([...circuit.starterProgram]);
+                  setShowPathGuide(false);
+                  setRunStatus({ text: 'Ready on the grid', tone: 'ready' });
+                  setIsSimulating(false);
+                  setActiveExecLine(-1);
+                }}
+                className="w-full cursor-pointer rounded-xl bg-rose-600 py-3 font-bold text-white transition hover:bg-rose-500"
+              >
+                Restart 5:00 Run
+              </button>
+            )}
           </div>
         </div>
       )}

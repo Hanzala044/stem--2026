@@ -76,7 +76,7 @@ export function StageLapDoku({
       ) {
         void handleBank(result.choice);
       } else if (result?.type === 'lapdoku-breakdown') {
-        void onSubmit({ laptops: 'failed' });
+        void onSubmit({ laptops: 'failed', stage_timeout: true });
       } else if (result?.type === 'lapdoku-finished') {
         soundEngine.playGameCue('lander-finish');
       }

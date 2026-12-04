@@ -176,6 +176,7 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
   if (!batch) return null;
 
   const isRunning = batch.status === 'RUNNING';
+  const isCountdown = batch.status === 'COUNTDOWN';
   const isPaused = batch.status === 'PAUSED';
   const canStart = batch.status === 'LOBBY' || batch.status === 'DRAFT';
 
@@ -202,22 +203,45 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
 
           <div className="flex flex-wrap items-center gap-2.5">
             {canStart && (
+              <>
+                <button
+                  type="button"
+                  disabled={busyAction !== null || teams.length === 0}
+                  onClick={() => void invokeBatchAction('START_COUNTDOWN')}
+                  className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-45 whitespace-nowrap"
+                >
+                  {busyAction === 'START_COUNTDOWN' ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                  <span>START RACE (LIGHTS OUT)</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busyAction !== null || teams.length === 0}
+                  onClick={() => void invokeBatchAction('START_RUNNING')}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 text-xs font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-45 whitespace-nowrap"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  <span>Start Immediately</span>
+                </button>
+              </>
+            )}
+
+            {isCountdown && (
               <button
                 type="button"
-                disabled={busyAction !== null || teams.length === 0}
-                onClick={() => void invokeBatchAction('START_COUNTDOWN')}
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-45 whitespace-nowrap"
+                disabled={busyAction !== null}
+                onClick={() => void invokeBatchAction('START_RUNNING')}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700 whitespace-nowrap"
               >
-                {busyAction === 'START_COUNTDOWN' ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Play className="h-4 w-4" />
-                )}
-                <span>START RACE (LIGHTS OUT)</span>
+                <Play className="h-3.5 w-3.5" />
+                <span>Start Race Now</span>
               </button>
             )}
 
-            {isRunning && (
+            {(isRunning || isCountdown) && (
               <button
                 type="button"
                 disabled={busyAction !== null}
@@ -225,7 +249,7 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 text-xs font-bold text-amber-900 hover:bg-amber-100 whitespace-nowrap"
               >
                 <Pause className="h-3.5 w-3.5" />
-                <span>Pause Race</span>
+                <span>Pause Game</span>
               </button>
             )}
 
@@ -237,7 +261,7 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
                 className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700 whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5" />
-                <span>Resume Race</span>
+                <span>Start / Resume Game</span>
               </button>
             )}
 

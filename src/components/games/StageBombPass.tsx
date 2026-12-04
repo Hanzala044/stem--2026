@@ -296,7 +296,21 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
         };
         broadcastState(next);
       } else {
-        broadcastState(eliminateBombHolder(cur, 'wrong_answer'));
+        const holder = cur.players.find((p) => p.id === playerId);
+        const nextLives = Math.max(0, (holder?.lives ?? 1) - 1);
+        if (nextLives > 0) {
+          const nextCh = assignChallengeForHolder(cur, playerId);
+          broadcastState({
+            ...cur,
+            ...nextCh,
+            players: cur.players.map((p) =>
+              p.id === playerId ? { ...p, lives: nextLives } : p
+            ),
+            challengeCompleted: false,
+          });
+        } else {
+          broadcastState(eliminateBombHolder(cur, 'wrong_answer'));
+        }
       }
     },
     [broadcastState, raceNow]
@@ -868,8 +882,21 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     : me?.isEliminated || !me ? 'You’re spectating'
     : `${holder?.name ?? 'A team'} has the bomb`;
 
+  const [fuseNow, setFuseNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const id = window.setInterval(() => setFuseNow(Date.now()), 100);
+    return () => window.clearInterval(id);
+  }, [phase]);
+  const fusePct = phase === 'PLAYING' && roomState.fuseDurationMs > 0
+    ? Math.max(0, Math.min(100, ((roomState.fuseEndsAt - fuseNow) / roomState.fuseDurationMs) * 100))
+    : 100;
+  const fuseSec = phase === 'PLAYING'
+    ? Math.max(0, Math.ceil((roomState.fuseEndsAt - fuseNow) / 1000))
+    : 0;
+
   return (
-    <div className={`bomb-pass fixed inset-0 z-10 overflow-y-auto overscroll-contain ${starLapRemainingSec > 0 ? 'star-lap-pulse' : ''}`}>
+    <div className={`bomb-pass fixed inset-0 z-10 flex h-dvh w-screen flex-col overflow-hidden ${starLapRemainingSec > 0 ? 'star-lap-pulse' : ''}`}>
       <header className="bp-header">
         <div className="bp-header-inner">
           <div className="bp-brand">
@@ -1119,20 +1146,35 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
             {showingKnockout ? (
               <div className="bp-status bp-knockout" role="status">
                 {knockout.reason === 'fuse' ? <BombGraphic exploded size="md" /> : <Skull size={32} aria-hidden="true" />}
-                <h2>{knockout.loserId === myId ? 'You’re eliminated' : `${knockout.loserName} is eliminated`}</h2>
-                <p>{knockout.reason === 'wrong_answer' ? 'Incorrect answer' : knockout.reason === 'fuse' ? 'The fuse ran out' : 'The team disconnected'}</p>
+                {(() => {
+                  const lostPlayer = roomState.players.find((p) => p.id === knockout.loserId);
+                  const stillAlive = Boolean(lostPlayer && lostPlayer.lives > 0);
+                  return (
+                    <>
+                      <h2>
+                        {stillAlive
+                          ? `${knockout.loserId === myId ? 'You' : knockout.loserName} lost 1 life! (${lostPlayer?.lives} ♥ left)`
+                          : knockout.loserId === myId ? 'You’re eliminated' : `${knockout.loserName} is eliminated`}
+                      </h2>
+                      <p>{knockout.reason === 'wrong_answer' ? 'Out of lives on wrong answer' : knockout.reason === 'fuse' ? 'The fuse ran out' : 'The team disconnected'}</p>
+                    </>
+                  );
+                })()}
               </div>
             ) : phase === 'COUNTDOWN' ? (
               <div className="bp-status" role="status">
                 <span className="bp-count">{countdownValue}</span>
                 <h2>{me?.isEliminated ? 'You’re spectating' : `Round ${roomState.roundNumber} starts soon`}</h2>
-                <p>{roomState.roundNumber === 1 ? 'One mistake and you’re out. Solve, pass, and stay in the game.' : 'The bomb goes to a surviving team.'}</p>
+                <p>{roomState.roundNumber === 1 ? '3 lives per team — solve fast and pass the bomb!' : 'The bomb goes to a surviving team.'}</p>
               </div>
             ) : isHolding && !locked ? (
               <>
                 <div className="bp-turn" data-urgent={roomState.tensionLevel >= 2}>
-                  <div><Bomb size={16} aria-hidden="true" /> {roomState.challengeCompleted ? 'Ready to pass' : 'You have the bomb'}</div>
-                  <span>{roomState.tensionLevel >= 2 ? 'Fuse is short' : 'One wrong answer and you’re out'}</span>
+                  <div><Bomb size={16} aria-hidden="true" /> {roomState.challengeCompleted ? 'Solved — Pick a rival & pass!' : 'You have the bomb!'}</div>
+                  <span>{fuseSec}s fuse · {me?.lives ?? 3} ♥</span>
+                  <div className="bp-fuse-track" aria-hidden="true">
+                    <div className="bp-fuse-fill" style={{ width: `${fusePct}%` }} data-urgent={roomState.tensionLevel >= 2} />
+                  </div>
                 </div>
                 <ChallengePanel
                   key={roomState.activeChallenge?.id}
@@ -1149,6 +1191,11 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
               <div className="bp-status" role="status">
                 {transfer ? <Send size={28} aria-hidden="true" /> : <BombGraphic tension={roomState.tensionLevel} size="md" />}
                 <h2>{statusTitle}</h2>
+                {phase === 'PLAYING' && (
+                  <div className="bp-fuse-track w-full max-w-xs" aria-hidden="true">
+                    <div className="bp-fuse-fill" style={{ width: `${fusePct}%` }} data-urgent={roomState.tensionLevel >= 2} />
+                  </div>
+                )}
                 <p>
                   {connection !== 'connected' ? 'Waiting for the room connection.'
                     : locked ? 'Play resumes when the arena unlocks.'

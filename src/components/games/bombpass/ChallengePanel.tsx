@@ -252,7 +252,15 @@ export function ChallengePanel({
         <div className="bp-challenge">
           <div>
             <p className="bp-challenge-label font-extrabold uppercase tracking-wider">{challenge.title}</p>
-            <h3 className="font-display text-xl font-extrabold text-slate-900">{challenge.prompt}</h3>
+            <h3 className="font-display text-xl font-extrabold text-slate-900">
+              {challenge.type === 'COLOR_CONFUSION'
+                ? 'Tap the INK COLOR of the word (not what the word says!)'
+                : challenge.type === 'ODD_ONE_OUT'
+                  ? 'Tap the 1 DIFFERENT shape!'
+                  : challenge.type === 'MEMORY_FLASH'
+                    ? 'Memorize the symbols, then tap them in the SAME order!'
+                    : challenge.prompt}
+            </h3>
           </div>
 
           {/* 1. QUICK MATH */}

@@ -154,6 +154,7 @@ export const PlayerPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [expiredPuzzleId, setExpiredPuzzleId] = useState<string | null>(null);
   const [resultBanner, setResultBanner] = useState<{
     type: 'ok' | 'warn' | 'err';
     text: string;
@@ -336,6 +337,7 @@ export const PlayerPage: React.FC = () => {
     setTeam(null);
     setBatch(null);
     setPuzzles([]);
+    setExpiredPuzzleId(null);
     setStageTransition(null);
     submissionRetry.current = null;
     hydrationRequest.current++;
@@ -350,7 +352,7 @@ export const PlayerPage: React.FC = () => {
   const keyFragments = getKeyFragments(puzzles);
   const raceExpired = batch?.status === 'RUNNING' && Boolean(batch.ends_at) && clock.remainingMs === 0;
 
-  const handleSubmitAnswer = async (
+  const submitAnswer = async (
     answer: Record<string, unknown>
   ): Promise<SubmitAnswerResponse | null> => {
     if (!supabase || !sessionToken || !activePuzzle || submitInFlight.current) return null;
@@ -392,6 +394,7 @@ export const PlayerPage: React.FC = () => {
 
       if (!res.ok) {
         setResultBanner({ type: 'err', text: res.error ?? 'Submission rejected.' });
+        if (answer.stage_timeout === true) await hydrateState(sessionToken, true);
         return res;
       }
 
@@ -491,6 +494,46 @@ export const PlayerPage: React.FC = () => {
       submitInFlight.current = false;
       setSubmitting(false);
     }
+  };
+
+  const submitAnswerRef = useRef(submitAnswer);
+  submitAnswerRef.current = submitAnswer;
+  const advancingExpiredStage = expiredPuzzleId !== null && expiredPuzzleId === activePuzzle?.question_id;
+  const stageAlreadyCleared = expiredPuzzleId !== null && expiredPuzzleId === stageTransition?.questionId;
+  const canAdvanceTimeout = batch?.status === 'RUNNING' && !raceExpired;
+
+  useEffect(() => {
+    if (!sessionToken || !advancingExpiredStage || !canAdvanceTimeout || stageAlreadyCleared) return;
+
+    let cancelled = false;
+    let timeout: number | undefined;
+    let acknowledged = false;
+
+    const advance = async () => {
+      if (cancelled) return;
+      if (acknowledged) {
+        await hydrateState(sessionToken, true);
+      } else {
+        const response = await submitAnswerRef.current({ stage_timeout: true });
+        acknowledged = response?.ok === true;
+      }
+      if (!cancelled) timeout = window.setTimeout(() => void advance(), 1500);
+    };
+
+    void advance();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [advancingExpiredStage, canAdvanceTimeout, expiredPuzzleId, hydrateState, sessionToken, stageAlreadyCleared]);
+
+  const handleSubmitAnswer = async (answer: Record<string, unknown>): Promise<SubmitAnswerResponse | null> => {
+    if (answer.stage_timeout === true && activePuzzle) {
+      setExpiredPuzzleId(activePuzzle.question_id);
+      return null;
+    }
+    if (advancingExpiredStage) return null;
+    return submitAnswer(answer);
   };
 
   const continueRace = async () => {
@@ -703,6 +746,16 @@ export const PlayerPage: React.FC = () => {
         starLapRemainingSec > 0 ? 'star-lap-pulse' : ''
       }`}
     >
+      {advancingExpiredStage && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/80 p-4">
+          <section className="w-full max-w-sm space-y-2 rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center text-white" role="status">
+            <h2 className="text-xl font-bold">Stage time expired</h2>
+            <p className="text-sm text-slate-300">Advancing to the next game…</p>
+            {resultBanner?.type === 'err' && <p className="text-sm text-amber-200">Waiting for race sync. Retrying automatically.</p>}
+          </section>
+        </div>
+      )}
+
       {/* F1 5-Red-Lights Countdown Overlay */}
       {batch.status === 'COUNTDOWN' && (
         <LightsOutOverlay

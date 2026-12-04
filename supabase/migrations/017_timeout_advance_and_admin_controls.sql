@@ -38,7 +38,7 @@ $patch_admin$;
 DO $patch_timeout$
 DECLARE
   v_def TEXT := pg_get_functiondef('public.rpc_submit_answer(uuid,uuid,text,jsonb)'::REGPROCEDURE);
-  v_anchor TEXT := '  -- 6. Apply scoring or 10-second Engine Breakdown';
+  v_anchor TEXT := '  v_new_attempts := v_tp.attempts + 1;';
   v_timeout_branch TEXT := $branch$  -- 5b. Stage Timer Expired -> Advance directly to next stage without resetting or locking
   IF COALESCE((p_answer->>'stage_timeout')::BOOLEAN, FALSE) THEN
     v_new_attempts := v_tp.attempts + 1;

@@ -15,7 +15,7 @@ export default defineConfig(() => {
         writeBundle({dir}) {
           if (!dir) return;
           // Direct visits also work on static hosts that only serve existing files.
-          for (const route of ['play', 'register', 'projector', 'admin', 'mars-rover-crew', 'lapdoku', 'triple-threat', 'slop-shift', 'apex-formula', 'bomb-pass']) {
+          for (const route of ['play', 'register', 'projector', 'admin', 'testing', 'mars-rover-crew', 'lapdoku', 'triple-threat', 'slop-shift', 'apex-formula', 'bomb-pass']) {
             const routeDir = path.join(dir, route);
             fs.mkdirSync(routeDir, {recursive: true});
             fs.copyFileSync(path.join(dir, 'index.html'), path.join(routeDir, 'index.html'));

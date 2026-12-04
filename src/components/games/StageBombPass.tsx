@@ -500,11 +500,17 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
           broadcastState({ ...latest, countdownValue: latest.countdownValue - 1 });
         } else {
           const alive = latest.players.filter((p) => !p.isEliminated);
-          const firstHolder = alive[Math.floor(Math.random() * alive.length)];
+          if (alive.length <= 1) {
+            broadcastState({ ...latest, phase: 'GAME_OVER', winnerId: alive[0]?.id ?? null });
+            return;
+          }
+          const minHeld = Math.min(...alive.map((p) => p.timesHeldBomb));
+          const fairPool = alive.filter((p) => p.timesHeldBomb === minHeld);
+          const firstHolder = fairPool[Math.floor(Math.random() * fairPool.length)];
           if (!firstHolder) return;
           const fuseMs = latest.stageSecondsLeft === 0
             ? OVERTIME_FUSE_MS
-            : 15000 + Math.floor(Math.random() * 8000);
+            : 18000 + Math.floor(Math.random() * 7000);
           const chInfo = assignChallengeForHolder(latest, firstHolder.id);
           broadcastState({
             ...latest,
@@ -540,6 +546,8 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
           if (now < transfer.startedAt + transfer.durationMs) return;
           const target = latest.players.find((p) => p.id === transfer.toId && !p.isEliminated);
           if (!target) return;
+          const minGraceFuse = now + 6500;
+          const nextFuseEndsAt = Math.max(latest.fuseEndsAt, minGraceFuse);
           broadcastState({
             ...latest,
             ...assignChallengeForHolder(latest, target.id),
@@ -547,6 +555,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
               p.id === target.id ? { ...p, timesHeldBomb: p.timesHeldBomb + 1 } : p
             ),
             bombHolderId: target.id,
+            fuseEndsAt: nextFuseEndsAt,
             isPassing: false,
             passingTransfer: null,
             challengeCompleted: false,
@@ -991,20 +1000,23 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       ) : matchFinished ? (
         <main className="bp-result">
           <section className="bp-champion">
-            <span className="bp-result-icon"><Trophy size={20} aria-hidden="true" /></span>
+            <span className="bp-result-icon"><Trophy size={22} aria-hidden="true" /></span>
             {winner && <CartoonCharacter characterId={winner.characterId} pose="victory" size="lg" />}
-            <p>Last team standing</p>
+            <p className="bp-champion-kicker">LAST TEAM STANDING · MATCH WINNER</p>
             <h2>{winner?.name ?? 'Match complete'}</h2>
+            <p className="bp-projector-callout">
+              Final stage complete! Check the Race Leaderboard below or watch the Projector for the official podium.
+            </p>
             {isParticipant && (
               <button type="button" className="bp-primary" disabled={submitting || locked || scoreSaved} onClick={() => void submitMatch()}>
-                {scoreSaved ? 'Score saved' : submitting ? 'Saving score…' : `Claim ${projectedPts} points`}
+                {scoreSaved ? 'Score saved — Opening Leaderboard…' : submitting ? 'Saving score…' : `Claim ${projectedPts} points & View Leaderboard`}
               </button>
             )}
             {onLeave && <button type="button" className="bp-secondary" onClick={onLeave}>Back to rooms</button>}
             {!isParticipant && !practiceCode && <p>Waiting for the next match.</p>}
           </section>
           <section className="bp-standings">
-            <h2>Final standings</h2>
+            <h2>Bomb Pass &amp; Race Leaderboard</h2>
             <ol>
               {ranked.map((player, index) => (
                 <li key={player.id}>
@@ -1012,9 +1024,11 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
                   <span className="bp-color" style={{ backgroundColor: player.avatarColor }} />
                   <div className="bp-standing-name">
                     <strong>{player.name}{player.id === myId ? ' (You)' : ''}</strong>
-                    <span>{player.challengesSolved} solved · {player.passesCompleted} passes</span>
+                    <span>{player.challengesSolved} solved · {player.passesCompleted} passes · {player.lives} {player.lives === 1 ? 'life' : 'lives'}</span>
                   </div>
-                  <span className="bp-standing-status">{player.id === roomState.winnerId ? 'Winner' : 'Eliminated'}</span>
+                  <span className="bp-standing-status">
+                    {player.id === roomState.winnerId ? 'WINNER' : player.isEliminated ? 'OUT' : `${player.roundsSurvived} RNDS`}
+                  </span>
                 </li>
               ))}
             </ol>
@@ -1040,7 +1054,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
                 const card = (
                   <>
                     <span className="bp-player-status">
-                      {player.isEliminated ? 'Eliminated' : !onlineIds.has(player.id) ? 'Offline' : hasBomb ? 'Has bomb' : selected ? 'Target' : player.id === myId ? 'You' : ''}
+                      {player.isEliminated ? 'OUT' : !onlineIds.has(player.id) ? 'OFFLINE' : hasBomb ? 'BOMB' : selected ? 'TARGET' : player.id === myId ? 'YOU' : 'SAFE'}
                     </span>
                     <div className="bp-avatar">
                       <CartoonCharacter
@@ -1054,6 +1068,9 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
                     </div>
                     <span className="bp-player-name" title={player.name}>
                       <span>{player.name}</span>
+                    </span>
+                    <span className="bp-player-lives" aria-label={`${player.lives} lives`}>
+                      {'♥'.repeat(Math.max(0, player.lives))}{'♡'.repeat(Math.max(0, 3 - player.lives))}
                     </span>
                   </>
                 );

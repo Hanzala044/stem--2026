@@ -178,23 +178,33 @@ export function eliminateBombPlayer(
   reason: BombEliminationReason,
 ): BombRoomState {
   if (state.phase !== 'PLAYING' || state.isPassing) return state;
-  const eliminated = state.players.find((player) => player.id === playerId && !player.isEliminated);
-  if (!eliminated) return state;
+  const target = state.players.find((player) => player.id === playerId && !player.isEliminated);
+  if (!target) return state;
+
+  const nextLives = reason === 'left_room' ? 0 : Math.max(0, target.lives - 1);
+  const nowEliminated = nextLives <= 0;
 
   return {
     ...state,
     phase: 'EXPLOSION',
     players: state.players.map((player) => {
       if (player.isEliminated) return player;
-      if (player.id === eliminated.id) return { ...player, isEliminated: true, eliminatedBy: reason, lives: 0 };
+      if (player.id === target.id) {
+        return {
+          ...player,
+          lives: nextLives,
+          isEliminated: nowEliminated,
+          eliminatedBy: nowEliminated ? reason : undefined,
+        };
+      }
       return { ...player, roundsSurvived: player.roundsSurvived + 1 };
     }),
     activeChallenge: null,
     challengeCompleted: false,
     roundSummary: {
       roundNumber: state.roundNumber,
-      loserId: eliminated.id,
-      loserName: eliminated.name,
+      loserId: target.id,
+      loserName: target.name,
       reason,
     },
   };

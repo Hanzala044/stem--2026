@@ -120,14 +120,14 @@
 }
 
 .bomb-pass {
-  --bp-bg: #151820;
-  --bp-surface: #1d222d;
-  --bp-raised: #262c39;
-  --bp-line: #373e4e;
-  --bp-text: #faf2e5;
-  --bp-muted: #b9bfce;
-  --bp-orange: #ffb15a;
-  background: var(--bp-bg);
+  --bp-bg: #0b0f19;
+  --bp-surface: #131a29;
+  --bp-raised: #1b2438;
+  --bp-line: #2c3852;
+  --bp-text: #f8fafc;
+  --bp-muted: #94a3b8;
+  --bp-orange: #ff9f43;
+  background: radial-gradient(circle at 50% 0%, #1d263d 0%, var(--bp-bg) 70%);
   color: var(--bp-text);
   color-scheme: dark;
 }
@@ -273,9 +273,16 @@
 
 button.bp-player { cursor: pointer; }
 button.bp-player:hover, .bp-player-target { border-color: var(--bp-orange); }
-.bp-player-holder { border-color: var(--bp-orange); background: #382d25; }
-.bp-player-holder .bp-player-status, .bp-player-target .bp-player-status { color: var(--bp-orange); }
-.bp-player-status { min-height: 16px; line-height: 16px; }
+.bp-player-holder {
+  border-color: #fb923c;
+  background: linear-gradient(180deg, rgba(251, 146, 60, 0.22), rgba(239, 68, 68, 0.14));
+  box-shadow: 0 0 24px rgba(251, 146, 60, 0.25);
+}
+.bp-player-holder .bp-player-status, .bp-player-target .bp-player-status { color: var(--bp-orange); font-weight: 800; }
+.bp-player-status { min-height: 16px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 10px; }
+.bp-player-lives { font-size: 13px; letter-spacing: 2px; color: #fb7185; line-height: 1; }
+.bp-champion-kicker { font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bp-orange); }
+.bp-projector-callout { max-width: 34ch; font-size: 13px; color: #a7f3d0; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 10px; padding: 8px 12px; }
 .bp-avatar { width: 100%; display: grid; justify-items: center; }
 .bp-avatar > div { width: min(100%, 112px); height: auto; aspect-ratio: 1; }
 .bp-players[data-compact="true"] .bp-avatar > div { max-width: 72px; }

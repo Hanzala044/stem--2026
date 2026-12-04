@@ -8,7 +8,6 @@ import {
   Diamond,
   Eye,
   Flame,
-  Lock,
   Send,
   Sparkles,
   Star,
@@ -20,11 +19,9 @@ import { bombPassSound } from '../../../lib/bombPassSound';
 interface ChallengePanelProps {
   challenge: BombActiveChallenge | null;
   challengeCompleted: boolean;
-  isPassing: boolean;
   opponents: BombPlayer[];
   selectedTargetId: string | null;
   onSelectTarget: (targetId: string) => void;
-  feedback: { ok: boolean; message?: string; seq: number } | null;
   onSubmitChallenge: (challengeId: string, answer: unknown) => void;
   onPassBomb: (targetPlayerId: string) => void;
 }
@@ -127,11 +124,9 @@ function DirectionIcon({ dir }: { dir: string }) {
 export function ChallengePanel({
   challenge,
   challengeCompleted,
-  isPassing,
   opponents,
   selectedTargetId,
   onSelectTarget,
-  feedback,
   onSubmitChallenge,
   onPassBomb,
 }: ChallengePanelProps) {
@@ -139,21 +134,14 @@ export function ChallengePanel({
   const [memoryProgress, setMemoryProgress] = useState<string[]>([]);
   const [memoryVisible, setMemoryVisible] = useState(true);
   const [reactionReady, setReactionReady] = useState(false);
-  const [reactionCycle, setReactionCycle] = useState(0);
-  const [lockedOut, setLockedOut] = useState(false);
-  const [shakeKey, setShakeKey] = useState(0);
+  const [submitted, setSubmitted] = useState(false);
   const [targetFilter, setTargetFilter] = useState('');
 
-  // Reset local state when a new challenge arrives
-  useEffect(() => {
-    setComboProgress([]);
-    setMemoryProgress([]);
-    setMemoryVisible(true);
-    setReactionReady(false);
-    setReactionCycle(0);
-    setLockedOut(false);
-    setTargetFilter('');
-  }, [challenge?.id]);
+  const submitAnswer = useCallback((id: string, answer: unknown) => {
+    if (submitted) return;
+    setSubmitted(true);
+    onSubmitChallenge(id, answer);
+  }, [onSubmitChallenge, submitted]);
 
   // Memory Flash reveal timer
   useEffect(() => {
@@ -175,25 +163,12 @@ export function ChallengePanel({
       bombPassSound.playTap();
     }, challenge.waitDelayMs);
     return () => clearTimeout(timer);
-  }, [challenge, challengeCompleted, reactionCycle]);
-
-  const triggerWrong = useCallback(() => {
-    bombPassSound.playError();
-    setShakeKey((k) => k + 1);
-    setLockedOut(true);
-    setTimeout(() => setLockedOut(false), 380);
-  }, []);
-
-  useEffect(() => {
-    if (feedback && !feedback.ok) {
-      triggerWrong();
-    }
-  }, [feedback, triggerWrong]);
+  }, [challenge, challengeCompleted]);
 
   // Keyboard support for Quick Math & Key Combo
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || isPassing) return;
+      if (e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
 
       if (challengeCompleted) {
         if (e.code === 'Enter' && selectedTargetId) {
@@ -204,13 +179,13 @@ export function ChallengePanel({
         return;
       }
 
-      if (!challenge || lockedOut) return;
+      if (!challenge || submitted) return;
 
       if (challenge.type === 'QUICK_MATH') {
         const idx = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
         if (idx !== -1 && challenge.options[idx] !== undefined) {
           e.preventDefault();
-          onSubmitChallenge(challenge.id, challenge.options[idx]);
+          submitAnswer(challenge.id, challenge.options[idx]);
         }
       } else if (challenge.type === 'KEY_COMBO') {
         const dirMap: Record<string, 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'> = {
@@ -232,11 +207,10 @@ export function ChallengePanel({
             const next = [...comboProgress, dir];
             setComboProgress(next);
             if (next.length === challenge.steps.length) {
-              onSubmitChallenge(challenge.id, next);
+              submitAnswer(challenge.id, next);
             }
           } else {
-            setComboProgress([]);
-            triggerWrong();
+            submitAnswer(challenge.id, [...comboProgress, dir]);
           }
         }
       }
@@ -248,65 +222,37 @@ export function ChallengePanel({
     challenge,
     challengeCompleted,
     comboProgress,
-    isPassing,
-    lockedOut,
+    submitted,
     onPassBomb,
-    onSubmitChallenge,
+    submitAnswer,
     selectedTargetId,
-    triggerWrong,
   ]);
 
   const selectedOpponent = opponents.find((o) => o.id === selectedTargetId) ?? null;
 
   return (
-    <div className="w-full space-y-4">
-      {/* PASSING BANNER WHILE IN FLIGHT */}
-      {isPassing && (
-        <div className="w-full rounded-2xl bg-orange-500/20 border-2 border-orange-400 p-5 text-center">
-          <p className="font-display text-xl font-extrabold text-orange-300">
-            PASSING BOMB...
-          </p>
-        </div>
-      )}
-
-      {/* CHALLENGE AREA (or Completed Banner) */}
-      {!isPassing && challengeCompleted && (
-        <div className="w-full rounded-2xl bg-emerald-950/45 border-2 border-emerald-500 p-5 space-y-4">
+    <div className="bp-challenge-stack">
+      {challengeCompleted && (
+        <div className="bp-cleared">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
+            <CheckCircle2 size={20} className="shrink-0" />
             <div>
               <h3 className="font-display text-xl font-bold text-white">
-                Challenge Cleared! Choose a Target
+                Challenge cleared
               </h3>
-              <p className="text-xs text-emerald-300">
-                Click any opponent below (or click their character in the arena), then press PASS!
+              <p className="text-sm text-slate-300">
+                Choose a team, then pass them the bomb.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {!isPassing && !challengeCompleted && challenge && (
-        <div
-          key={`${challenge.id}-${shakeKey}`}
-          className={`w-full rounded-2xl bg-[#191C24] border-2 border-orange-500/75 p-5 space-y-4 shadow-[0_0_28px_rgba(249,115,22,0.16)] ${
-            shakeKey > 0 ? 'animate-wrong-shake' : ''
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-orange-400 uppercase tracking-wider">
-                {challenge.title}
-              </p>
-              <h3 className="font-display text-lg sm:text-xl font-bold text-white">
-                {challenge.prompt}
-              </h3>
-            </div>
-            {lockedOut && (
-              <span className="text-xs font-bold text-red-400 shrink-0">
-                Wrong! Try again
-              </span>
-            )}
+      {!challengeCompleted && challenge && (
+        <div className="bp-challenge">
+          <div>
+            <p className="bp-challenge-label">{challenge.title}</p>
+            <h3 className="font-display text-xl font-bold text-white">{challenge.prompt}</h3>
           </div>
 
           {/* 1. QUICK MATH */}
@@ -322,8 +268,8 @@ export function ChallengePanel({
                   <button
                     key={opt}
                     type="button"
-                    disabled={lockedOut}
-                    onClick={() => onSubmitChallenge(challenge.id, opt)}
+                    disabled={submitted}
+                    onClick={() => submitAnswer(challenge.id, opt)}
                     className="relative py-3.5 px-3 rounded-xl bg-[#232733] hover:bg-orange-500 hover:text-slate-950 border border-white/10 text-white font-mono text-2xl font-bold transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     <span className="absolute top-1.5 left-2 text-[10px] opacity-50">{idx + 1}</span>
@@ -350,8 +296,8 @@ export function ChallengePanel({
                   <button
                     key={opt.id}
                     type="button"
-                    disabled={lockedOut}
-                    onClick={() => onSubmitChallenge(challenge.id, opt.id)}
+                    disabled={submitted}
+                    onClick={() => submitAnswer(challenge.id, opt.id)}
                     className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl bg-[#232733] hover:bg-[#2E3446] border border-white/10 text-white font-bold text-base transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     <span
@@ -416,7 +362,8 @@ export function ChallengePanel({
                       <button
                         key={sym}
                         type="button"
-                        disabled={lockedOut}
+                        aria-label={sym.toLowerCase()}
+                        disabled={submitted}
                         onClick={() => {
                           const expected = challenge.sequence[memoryProgress.length];
                           if (sym === expected) {
@@ -424,12 +371,10 @@ export function ChallengePanel({
                             const next = [...memoryProgress, sym];
                             setMemoryProgress(next);
                             if (next.length === challenge.sequence.length) {
-                              onSubmitChallenge(challenge.id, next);
+                              submitAnswer(challenge.id, next);
                             }
                           } else {
-                            setMemoryProgress([]);
-                            setMemoryVisible(true);
-                            triggerWrong();
+                            submitAnswer(challenge.id, [...memoryProgress, sym]);
                           }
                         }}
                         className="py-4 rounded-xl bg-[#232733] hover:bg-[#2E3446] border border-white/10 flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer"
@@ -450,8 +395,9 @@ export function ChallengePanel({
                 <button
                   key={idx}
                   type="button"
-                  disabled={lockedOut}
-                  onClick={() => onSubmitChallenge(challenge.id, idx)}
+                  aria-label={sym.toLowerCase()}
+                  disabled={submitted}
+                  onClick={() => submitAnswer(challenge.id, idx)}
                   className="min-h-[68px] rounded-xl bg-[#232733] hover:bg-[#2E3446] active:scale-[0.97] border border-white/10 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <ShapeSymbol id={sym} />
@@ -464,22 +410,22 @@ export function ChallengePanel({
           {challenge.type === 'REACTION_TEST' && (
             <button
               type="button"
+              disabled={submitted}
               onClick={() => {
                 if (reactionReady) {
                   bombPassSound.playTap();
-                  onSubmitChallenge(challenge.id, true);
+                  submitAnswer(challenge.id, true);
                 } else {
-                  setReactionCycle((c) => c + 1);
-                  triggerWrong();
+                  submitAnswer(challenge.id, false);
                 }
               }}
               className={`w-full py-7 px-6 rounded-xl font-display font-extrabold text-2xl transition-colors cursor-pointer ${
                 reactionReady
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_0_28px_rgba(16,185,129,0.45)]'
+                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
                   : 'bg-red-950/60 border-2 border-red-500/60 text-red-200 hover:bg-red-950/80'
               }`}
             >
-              {reactionReady ? 'GREEN! TAP NOW!' : 'WAIT FOR GREEN...'}
+              {reactionReady ? 'Tap now' : 'Wait for green'}
             </button>
           )}
 
@@ -505,8 +451,8 @@ export function ChallengePanel({
                   <button
                     key={opt}
                     type="button"
-                    disabled={lockedOut}
-                    onClick={() => onSubmitChallenge(challenge.id, opt)}
+                    disabled={submitted}
+                    onClick={() => submitAnswer(challenge.id, opt)}
                     className="py-3.5 px-3 rounded-xl bg-[#232733] hover:bg-orange-500 hover:text-slate-950 border border-white/10 text-white font-mono text-2xl font-bold transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {opt}
@@ -545,7 +491,8 @@ export function ChallengePanel({
                   <button
                     key={dir}
                     type="button"
-                    disabled={lockedOut}
+                    aria-label={dir.toLowerCase()}
+                    disabled={submitted}
                     onClick={() => {
                       const expected = challenge.steps[comboProgress.length];
                       if (dir === expected) {
@@ -553,11 +500,10 @@ export function ChallengePanel({
                         const next = [...comboProgress, dir];
                         setComboProgress(next);
                         if (next.length === challenge.steps.length) {
-                          onSubmitChallenge(challenge.id, next);
+                          submitAnswer(challenge.id, next);
                         }
                       } else {
-                        setComboProgress([]);
-                        triggerWrong();
+                        submitAnswer(challenge.id, [...comboProgress, dir]);
                       }
                     }}
                     className="py-3.5 rounded-xl bg-[#232733] hover:bg-orange-500 hover:text-slate-950 border border-white/10 text-white flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer"
@@ -571,39 +517,25 @@ export function ChallengePanel({
         </div>
       )}
 
-      {/* PLAYER SELECTION + LARGE PASS ACTION BAR (always visible per §5) */}
-      {!isPassing && (
-        <div
-          className={`rounded-2xl p-4 border transition-all space-y-3 ${
-            challengeCompleted
-              ? 'bg-[#17231E] border-emerald-500/60'
-              : 'bg-[#151821] border-white/10 opacity-85'
-          }`}
-        >
+      {challengeCompleted && (
+        <div className="bp-targets">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-300">
-              {challengeCompleted
-                ? `1. Pick who receives the bomb (${opponents.length} targets):`
-                : 'Target BombPlayer (Unlocks after challenge)'}
+              Choose a target
             </span>
-            {challengeCompleted && opponents.length > 8 && (
+            {opponents.length > 8 && (
               <input
                 type="text"
                 value={targetFilter}
                 onChange={(e) => setTargetFilter(e.target.value)}
-                placeholder="Filter player..."
+                placeholder="Find a team"
+                aria-label="Find a team"
                 className="rounded-lg bg-[#111318] border border-white/15 px-2.5 py-1 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
               />
             )}
           </div>
 
-          <div
-            className={`grid gap-2 ${
-              opponents.length > 6
-                ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 max-h-40 overflow-y-auto pr-1'
-                : 'grid-cols-1 sm:grid-cols-3'
-            }`}
-          >
+          <div className="bp-target-grid">
             {opponents
               .filter((o) =>
                 targetFilter.trim()
@@ -616,18 +548,12 @@ export function ChallengePanel({
                   <button
                     key={opp.id}
                     type="button"
-                    disabled={!challengeCompleted}
+                    aria-pressed={selected}
                     onClick={() => {
                       bombPassSound.playTap();
                       onSelectTarget(opp.id);
                     }}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all ${
-                      !challengeCompleted
-                        ? 'bg-[#1C202B] border-white/5 text-slate-500 cursor-not-allowed'
-                        : selected
-                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 ring-2 ring-emerald-400/50 cursor-pointer'
-                          : 'bg-[#212634] hover:bg-[#2A3042] border-white/10 text-white cursor-pointer'
-                    }`}
+                    className="bp-target"
                   >
                     <span
                       className="w-3 h-3 rounded-full shrink-0"
@@ -641,36 +567,16 @@ export function ChallengePanel({
 
           <button
             type="button"
-            disabled={!challengeCompleted || !selectedOpponent}
+            disabled={!selectedOpponent}
             onClick={() => {
               if (!selectedOpponent) return;
               bombPassSound.playPass();
               onPassBomb(selectedOpponent.id);
             }}
-            className={`w-full py-4 px-6 rounded-xl font-display font-extrabold text-lg tracking-wide flex items-center justify-center gap-2.5 transition-all ${
-              !challengeCompleted
-                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                : !selectedOpponent
-                  ? 'bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 cursor-not-allowed'
-                  : 'bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 shadow-[0_8px_24px_rgba(16,185,129,0.3)] cursor-pointer'
-            }`}
+            className="bp-primary w-full"
           >
-            {!challengeCompleted ? (
-              <>
-                <Lock className="w-5 h-5" />
-                <span>PASS (SOLVE CHALLENGE FIRST)</span>
-              </>
-            ) : !selectedOpponent ? (
-              <>
-                <Send className="w-5 h-5" />
-                <span>SELECT AN OPPONENT ABOVE</span>
-              </>
-            ) : (
-              <>
-                <Send className="w-5 h-5" />
-                <span>PASS TO {selectedOpponent.name.toUpperCase()}!</span>
-              </>
-            )}
+            <Send size={16} />
+            {selectedOpponent ? `Pass to ${selectedOpponent.name}` : 'Select a team to pass'}
           </button>
         </div>
       )}

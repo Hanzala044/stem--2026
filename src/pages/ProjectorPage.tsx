@@ -17,7 +17,7 @@ import {
 interface FeedItem {
   id: number;
   icon: string;
-  html: string;
+  message: string;
   timeStr: string;
 }
 
@@ -103,10 +103,10 @@ export const ProjectorPage: React.FC = () => {
     }, 3150);
   }, []);
 
-  const pushFeed = useCallback((icon: string, html: string) => {
+  const pushFeed = useCallback((icon: string, message: string) => {
     const timeStr = formatClock(remainingForFeedRef.current);
     const id = feedIdRef.current++;
-    setFeedItems((prev) => [{ id, icon, html, timeStr }, ...prev].slice(0, 12));
+    setFeedItems((prev) => [{ id, icon, message, timeStr }, ...prev].slice(0, 12));
   }, []);
 
   // Initialize Three.js Grand Prix Engine once
@@ -192,7 +192,7 @@ export const ProjectorPage: React.FC = () => {
                 : ev.event_type === 'RACE_FINISH'
                 ? '🏆'
                 : '🏁',
-            html: ev.message,
+            message: ev.message,
             timeStr: new Date(ev.created_at).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
@@ -363,7 +363,7 @@ export const ProjectorPage: React.FC = () => {
       if (isDemo && engineRef.current) {
         engineRef.current.simRunning = true;
         setSimRunning(true);
-        pushFeed('🚦', '<strong>LIGHTS OUT!</strong> Batch 01 is LIVE — 20 F1 Cars away!');
+        pushFeed('🚦', 'LIGHTS OUT! Batch 01 is LIVE — 20 F1 Cars away!');
       }
       engineRef.current?.launchLaunchBoost();
       window.setTimeout(() => {
@@ -683,10 +683,9 @@ export const ProjectorPage: React.FC = () => {
                 className="flex items-start gap-2 px-2 py-1.5 rounded-xl bg-white/5 border border-white/10"
               >
                 <span className="text-sm leading-none mt-0.5">{item.icon}</span>
-                <div
-                  className="flex-1 min-w-0 leading-snug text-[11px] text-slate-100 font-medium"
-                  dangerouslySetInnerHTML={{ __html: item.html }}
-                />
+                <div className="min-w-0 flex-1 break-words text-[11px] font-medium leading-snug text-slate-100">
+                  {item.message}
+                </div>
                 <span className="font-mono-code text-[9px] text-slate-400 shrink-0">
                   {item.timeStr}
                 </span>

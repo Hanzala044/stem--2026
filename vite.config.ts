@@ -15,7 +15,7 @@ export default defineConfig(() => {
         writeBundle({dir}) {
           if (!dir) return;
           // Direct visits also work on static hosts that only serve existing files.
-          for (const route of ['play', 'register', 'projector', 'admin', 'testing', 'mars-rover-crew', 'lapdoku', 'triple-threat', 'slop-shift', 'apex-formula', 'bomb-pass']) {
+          for (const route of ['play', 'register', 'projector', 'admin', 'testing', 'robo-ignite', 'gravity-rush', 'mars-rover-crew', 'lapdoku', 'triple-threat', 'slop-shift', 'apex-formula', 'bomb-pass']) {
             const routeDir = path.join(dir, route);
             fs.mkdirSync(routeDir, {recursive: true});
             fs.copyFileSync(path.join(dir, 'index.html'), path.join(routeDir, 'index.html'));
@@ -32,8 +32,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -43,7 +43,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': import.meta.dirname,
       },
     },
     server: {

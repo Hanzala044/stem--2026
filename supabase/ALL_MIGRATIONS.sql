@@ -1,4 +1,4 @@
--- Combined Code Heist SQL Migrations (001 through 017)
+-- Combined Code Heist SQL Migrations (001 through 020)
 
 -- ============================================================================
 -- 001_schema_and_rls.sql
@@ -6081,3 +6081,134 @@ BEGIN
   END IF;
 END;
 $patch_timeout$;
+
+
+-- ============================================================================
+-- 018_bomb_pass_hard_game_one.sql
+-- ============================================================================
+
+-- Restore Pit Crew Bot in Medium Game 3 and put Bomb Pass in Hard Game 1.
+-- Keep question IDs so existing team assignments and submissions stay linked.
+UPDATE public.question_bank AS qb
+SET puzzle_type = 'pit_crew_bot',
+    public_payload = original.public_payload::JSONB,
+    solution_payload = original.solution_payload::JSONB,
+    max_points = original.max_points,
+    max_attempts = original.max_attempts
+FROM (VALUES
+  ('v2_s2_bot1_01',
+   '{"title":"Pit Bot: Key First A","prompt":"Repair the buggy sequence! Collect the Vault Key before opening the Vault.","width":5,"height":3,"start":{"x":0,"y":1,"dir":"E"},"key":{"x":2,"y":1},"vault":{"x":4,"y":1},"walls":[{"x":2,"y":0},{"x":2,"y":2}],"starter_blocks":["MOVE","MOVE","OPEN_VAULT","MOVE","MOVE","COLLECT_KEY"],"palette":["MOVE","TURN_LEFT","TURN_RIGHT","COLLECT_KEY","OPEN_VAULT"]}',
+   '{"type":"simulate"}', 65, 3),
+  ('v2_s2_bot1_02',
+   '{"title":"Pit Bot: Key First B","prompt":"Repair the buggy sequence! Collect the Vault Key before opening the Vault.","width":5,"height":3,"start":{"x":0,"y":0,"dir":"E"},"key":{"x":3,"y":0},"vault":{"x":4,"y":0},"walls":[{"x":1,"y":1},{"x":2,"y":1}],"starter_blocks":["MOVE","MOVE","COLLECT_KEY","MOVE","OPEN_VAULT"],"palette":["MOVE","TURN_LEFT","TURN_RIGHT","COLLECT_KEY","OPEN_VAULT"]}',
+   '{"type":"simulate"}', 65, 3),
+  ('v2_s2_bot1_03',
+   '{"title":"Pit Bot: Key First C","prompt":"Drive straight east, grab the key at (1,2), and open the vault at (4,2).","width":5,"height":3,"start":{"x":0,"y":2,"dir":"E"},"key":{"x":1,"y":2},"vault":{"x":4,"y":2},"walls":[{"x":2,"y":1},{"x":3,"y":1}],"starter_blocks":["MOVE","MOVE","COLLECT_KEY","MOVE","MOVE","OPEN_VAULT"],"palette":["MOVE","TURN_LEFT","TURN_RIGHT","COLLECT_KEY","OPEN_VAULT"]}',
+   '{"type":"simulate"}', 65, 3),
+  ('v2_s2_bot1_04',
+   '{"title":"Pit Bot: Key First D","prompt":"Repair the Pit Bot program to pick up the Key and unlock the Vault.","width":5,"height":4,"start":{"x":1,"y":0,"dir":"S"},"key":{"x":1,"y":2},"vault":{"x":1,"y":3},"walls":[{"x":0,"y":2},{"x":2,"y":2}],"starter_blocks":["MOVE","OPEN_VAULT","MOVE","COLLECT_KEY","MOVE"],"palette":["MOVE","TURN_LEFT","TURN_RIGHT","COLLECT_KEY","OPEN_VAULT"]}',
+   '{"type":"simulate"}', 65, 3),
+  ('v2_s2_bot1_05',
+   '{"title":"Pit Bot: Key First E","prompt":"Head west from (4,1), grab the key at (2,1), then unlock (0,1).","width":5,"height":3,"start":{"x":4,"y":1,"dir":"W"},"key":{"x":2,"y":1},"vault":{"x":0,"y":1},"walls":[{"x":1,"y":0},{"x":3,"y":2}],"starter_blocks":["MOVE","COLLECT_KEY","MOVE","MOVE","OPEN_VAULT"],"palette":["MOVE","TURN_LEFT","TURN_RIGHT","COLLECT_KEY","OPEN_VAULT"]}',
+   '{"type":"simulate"}', 65, 3),
+  ('v2_s2_bot1_06',
+   '{"title":"Pit Bot: Key First F","prompt":"Go north from (2,3), collect the key at (2,1), and open (2,0).","width":5,"height":4,"start":{"x":2,"y":3,"dir":"N"},"key":{"x":2,"y":1},"vault":{"x":2,"y":0},"walls":[{"x":1,"y":1},{"x":3,"y":1}],"starter_blocks":["MOVE","MOVE","OPEN_VAULT","MOVE","COLLECT_KEY"],"palette":["MOVE","TURN_LEFT","TURN_RIGHT","COLLECT_KEY","OPEN_VAULT"]}',
+   '{"type":"simulate"}', 65, 3),
+  ('v2_s2_bot1_07',
+   '{"title":"Pit Bot: Key First G","prompt":"Turn right at the corner, grab the Key, and unlock the Vault.","width":4,"height":4,"start":{"x":0,"y":0,"dir":"E"},"key":{"x":2,"y":0},"vault":{"x":2,"y":2},"walls":[{"x":1,"y":1},{"x":1,"y":2}],"starter_blocks":["MOVE","MOVE","TURN_RIGHT","MOVE","MOVE","OPEN_VAULT"],"palette":["MOVE","TURN_LEFT","TURN_RIGHT","COLLECT_KEY","OPEN_VAULT"]}',
+   '{"type":"simulate"}', 65, 3),
+  ('v2_s2_bot1_08',
+   '{"title":"Pit Bot: Key First H","prompt":"Turn left at the corner, collect the Key, and unlock the Vault.","width":4,"height":4,"start":{"x":0,"y":3,"dir":"E"},"key":{"x":2,"y":3},"vault":{"x":2,"y":1},"walls":[{"x":1,"y":2},{"x":1,"y":1}],"starter_blocks":["MOVE","MOVE","TURN_LEFT","MOVE","MOVE","OPEN_VAULT"],"palette":["MOVE","TURN_LEFT","TURN_RIGHT","COLLECT_KEY","OPEN_VAULT"]}',
+   '{"type":"simulate"}', 65, 3)
+) AS original(id, public_payload, solution_payload, max_points, max_attempts)
+WHERE qb.id = original.id AND qb.puzzle_type = 'bomb_pass';
+
+UPDATE public.question_bank
+SET puzzle_type = 'bomb_pass',
+    max_points = 75,
+    max_attempts = 2,
+    public_payload = jsonb_build_object(
+      'title', 'Bomb Pass Arena',
+      'prompt', 'Defuse challenges and pass the bomb before the fuse runs out.',
+      'stage_seconds', 900
+    ),
+    solution_payload = '{"stage_seconds":900,"total_rounds":5}'::JSONB
+WHERE vault = 3 AND stage = 0 AND puzzle_type = 'laser_maze';
+
+
+-- ============================================================================
+-- 019_bomb_pass_last_team_standing.sql
+-- ============================================================================
+
+-- Bomb Pass uses a single elimination per round and has no fixed round count.
+UPDATE public.question_bank
+SET public_payload = jsonb_set(
+      public_payload,
+      '{prompt}',
+      to_jsonb('One wrong answer or an expired fuse eliminates your team. The last team standing wins.'::TEXT)
+    ),
+    solution_payload = solution_payload - 'total_rounds'
+WHERE vault = 3 AND stage = 0 AND puzzle_type = 'bomb_pass';
+
+
+-- ============================================================================
+-- 020_protect_registration_lookup.sql
+-- ============================================================================
+
+-- Registration details and seat codes require the reference issued on signup.
+CREATE OR REPLACE FUNCTION public.rpc_public_lookup_registration(p_email TEXT, p_reference TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_email TEXT := lower(trim(coalesce(p_email, '')));
+  v_reference TEXT := upper(trim(coalesce(p_reference, '')));
+  v_reg public.team_registrations%ROWTYPE;
+  v_team public.teams%ROWTYPE;
+  v_batch_label TEXT;
+BEGIN
+  IF v_email = '' OR v_reference !~ '^CH-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Enter your registered email and team-pass reference.');
+  END IF;
+
+  SELECT * INTO v_reg
+  FROM public.team_registrations
+  WHERE lower(trim(email)) = v_email
+    AND encrypted_ref = v_reference
+    AND status <> 'REJECTED';
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'No registration matches those details.');
+  END IF;
+
+  IF v_reg.status = 'APPROVED' AND v_reg.is_paid AND v_reg.team_id IS NOT NULL THEN
+    SELECT * INTO v_team FROM public.teams WHERE id = v_reg.team_id;
+    SELECT label INTO v_batch_label FROM public.batches WHERE id = v_reg.batch_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'registration', jsonb_build_object(
+      'id', v_reg.id,
+      'email', v_reg.email,
+      'team_name', v_reg.team_name,
+      'college_name', v_reg.college_name,
+      'player1_name', v_reg.player1_name,
+      'player2_name', v_reg.player2_name,
+      'encrypted_ref', v_reg.encrypted_ref,
+      'status', v_reg.status,
+      'is_paid', v_reg.is_paid,
+      'join_code', v_team.join_code,
+      'seat_no', v_team.seat_no,
+      'batch_label', v_batch_label,
+      'created_at', v_reg.created_at
+    )
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.rpc_public_lookup_registration(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.rpc_public_lookup_registration(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_public_lookup_registration(TEXT, TEXT) TO anon, authenticated;

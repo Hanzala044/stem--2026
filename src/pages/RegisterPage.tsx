@@ -25,8 +25,9 @@ export const RegisterPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
 
-  // Email login / status lookup field
+  // Seat passes are retrieved with the registration reference.
   const [lookupEmail, setLookupEmail] = useState('');
+  const [lookupReference, setLookupReference] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -55,12 +56,15 @@ export const RegisterPage: React.FC = () => {
       if (error) throw error;
       const res = data as { ok: boolean; error?: string; registration?: TeamRegistration };
       if (!res.ok || !res.registration) {
-        setErrorMsg(res.error ?? 'Registration failed.');
+        setErrorMsg(res.error?.startsWith('This email is already registered.')
+          ? 'This email is already registered. Use Check Status with your email and team-pass reference.'
+          : res.error ?? 'Registration failed.');
         return;
       }
 
       setRegistration(res.registration);
       setLookupEmail(res.registration.email);
+      setLookupReference(res.registration.encrypted_ref);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Registration failed.');
     } finally {
@@ -68,7 +72,7 @@ export const RegisterPage: React.FC = () => {
     }
   };
 
-  const runLookup = async (targetEmail: string) => {
+  const runLookup = async (targetEmail: string, reference: string) => {
     setErrorMsg(null);
     if (!supabase || !isSupabaseConfigured) {
       setErrorMsg('Supabase is not configured.');
@@ -79,12 +83,13 @@ export const RegisterPage: React.FC = () => {
     try {
       const { data, error } = await supabase.rpc('rpc_public_lookup_registration', {
         p_email: targetEmail.trim(),
+        p_reference: reference.trim(),
       });
       if (error) throw error;
       const res = data as { ok: boolean; error?: string; registration?: TeamRegistration };
       if (!res.ok || !res.registration) {
         setRegistration(null);
-        setErrorMsg(res.error ?? 'No registration found for this email.');
+        setErrorMsg(res.error ?? 'No registration matches those details.');
         return;
       }
 
@@ -98,7 +103,7 @@ export const RegisterPage: React.FC = () => {
 
   const handleLookupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await runLookup(lookupEmail);
+    await runLookup(lookupEmail, lookupReference);
   };
 
   return (
@@ -119,7 +124,7 @@ export const RegisterPage: React.FC = () => {
             <F1TicketCard
               registration={registration}
               refreshing={submitting}
-              onRefresh={() => void runLookup(registration.email)}
+              onRefresh={() => void runLookup(registration.email, registration.encrypted_ref)}
               notchBgColor="#1e2028"
             />
 
@@ -129,12 +134,13 @@ export const RegisterPage: React.FC = () => {
                 onClick={() => {
                   setRegistration(null);
                   setMode('login');
+                  setLookupReference('');
                   setErrorMsg(null);
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Check another email</span>
+                <span>Check another registration</span>
               </button>
             </div>
           </section>
@@ -319,10 +325,10 @@ export const RegisterPage: React.FC = () => {
                     className="font-display text-3xl font-extrabold tracking-tight text-white"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
-                    Email Login for Join Code
+                    Check your team pass
                   </h1>
                   <p className="mt-1 text-xs text-slate-400">
-                    Enter the email you registered with. Once Admin verifies your payment, click your F1 card to flip and reveal your 6-digit Join Code.
+                    Enter your registered email and the reference on your original team pass. After approval, your pass shows your 6-digit seat code.
                   </p>
                 </div>
 
@@ -339,6 +345,25 @@ export const RegisterPage: React.FC = () => {
                     placeholder="leader@college.edu"
                     className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#121419] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                   />
+                </div>
+
+                <div>
+                  <label htmlFor="lookup-reference" className="block text-xs font-bold text-slate-300">
+                    Team-pass reference
+                  </label>
+                  <input
+                    id="lookup-reference"
+                    type="text"
+                    required
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={18}
+                    value={lookupReference}
+                    onChange={(event) => setLookupReference(event.target.value)}
+                    placeholder="CH-XXXX-XXXX-XXXX"
+                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#121419] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                  />
+                  <p className="mt-2 text-xs text-slate-400">If you lost your reference, contact the check-in desk.</p>
                 </div>
 
                 {errorMsg && (

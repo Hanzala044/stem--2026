@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Flame,
@@ -17,19 +17,6 @@ import { WaitingLobby } from '../components/player/WaitingLobby';
 import { BreakdownOverlay } from '../components/player/BreakdownOverlay';
 import { GlitchCardModal } from '../components/player/GlitchCardModal';
 import { LightsOutOverlay } from '../components/projector/LightsOutOverlay';
-import { StageTurboPatterns } from '../components/games/StageTurboPatterns';
-import { StageLapDoku } from '../components/games/StageLapDoku';
-import { StageNetworkRoute } from '../components/games/StageNetworkRoute';
-import { StagePitCrewBot } from '../components/games/StagePitCrewBot';
-import { StageLaserMaze } from '../components/games/StageLaserMaze';
-import { StageCastleLocks } from '../components/games/StageCastleLocks';
-import { StageRoboIgnite } from '../components/games/StageRoboIgnite';
-import { StageGravityRush } from '../components/games/StageGravityRush';
-import { StageMarsRover } from '../components/games/StageMarsRover';
-import { StageTripleThreat } from '../components/games/StageTripleThreat';
-import { StageSlopShift } from '../components/games/StageSlopShift';
-import { StageApexFormula } from '../components/games/StageApexFormula';
-import { StageBombPass } from '../components/games/StageBombPass';
 import { F1CarSvg } from '../components/shared/F1CarSvg';
 import {
   isSupabaseConfigured,
@@ -52,6 +39,20 @@ import type {
   SubmitAnswerResponse,
   TeamPublic,
 } from '../types/game';
+
+const StageTurboPatterns = lazy(() => import('../components/games/StageTurboPatterns').then((module) => ({ default: module.StageTurboPatterns })));
+const StageLapDoku = lazy(() => import('../components/games/StageLapDoku').then((module) => ({ default: module.StageLapDoku })));
+const StageNetworkRoute = lazy(() => import('../components/games/StageNetworkRoute').then((module) => ({ default: module.StageNetworkRoute })));
+const StagePitCrewBot = lazy(() => import('../components/games/StagePitCrewBot').then((module) => ({ default: module.StagePitCrewBot })));
+const StageLaserMaze = lazy(() => import('../components/games/StageLaserMaze').then((module) => ({ default: module.StageLaserMaze })));
+const StageCastleLocks = lazy(() => import('../components/games/StageCastleLocks').then((module) => ({ default: module.StageCastleLocks })));
+const StageRoboIgnite = lazy(() => import('../components/games/StageRoboIgnite').then((module) => ({ default: module.StageRoboIgnite })));
+const StageGravityRush = lazy(() => import('../components/games/StageGravityRush').then((module) => ({ default: module.StageGravityRush })));
+const StageMarsRover = lazy(() => import('../components/games/StageMarsRover').then((module) => ({ default: module.StageMarsRover })));
+const StageTripleThreat = lazy(() => import('../components/games/StageTripleThreat').then((module) => ({ default: module.StageTripleThreat })));
+const StageSlopShift = lazy(() => import('../components/games/StageSlopShift').then((module) => ({ default: module.StageSlopShift })));
+const StageApexFormula = lazy(() => import('../components/games/StageApexFormula').then((module) => ({ default: module.StageApexFormula })));
+const StageBombPass = lazy(() => import('../components/games/StageBombPass').then((module) => ({ default: module.StageBombPass })));
 
 const SESSION_STORAGE_KEY = 'code_heist_session_token';
 
@@ -168,13 +169,18 @@ export const PlayerPage: React.FC = () => {
   const submitInFlight = useRef(false);
   const submissionRetry = useRef<{ payload: string; id: string } | null>(null);
   const hydrationRequest = useRef(0);
-  const inFlightHydration = useRef<Promise<PlayerStateResponse | null> | null>(null);
+  const inFlightHydration = useRef<{
+    version: number;
+    token: string;
+    promise: Promise<PlayerStateResponse | null>;
+  } | null>(null);
   const prevGlitchCardsRef = useRef<number>(0);
 
   const hydrateState = useCallback(async (token: string, silent = false) => {
     if (!supabase) return null;
-    if (silent && inFlightHydration.current) {
-      return inFlightHydration.current;
+    const pending = inFlightHydration.current;
+    if (pending?.token === token && pending.version === hydrationRequest.current) {
+      return pending.promise;
     }
     const request = ++hydrationRequest.current;
     if (!silent) setLoading(true);
@@ -184,6 +190,7 @@ export const PlayerPage: React.FC = () => {
         const { data, error: rpcError } = await supabase.rpc('rpc_get_player_state', {
           p_session_token: token,
         });
+        if (request !== hydrationRequest.current) return null;
         if (rpcError) throw rpcError;
         const res = data as PlayerStateResponse;
         if (!res?.ok || !res.team || !res.batch) {
@@ -197,38 +204,34 @@ export const PlayerPage: React.FC = () => {
           return null;
         }
 
-        if (request >= hydrationRequest.current - 1) {
-          setBatch(res.batch);
-          setTeam(res.team);
-          setPuzzles(res.puzzles ?? []);
-          setRivals(res.rivals ?? []);
-          if (res.server_now) setServerNow(res.server_now);
-          setSeatedCount(res.lobby?.seated_count ?? 1);
-          setMaxSeats(res.lobby?.max_seats ?? res.batch.max_seats ?? 20);
-          setError(null);
+        setBatch(res.batch);
+        setTeam(res.team);
+        setPuzzles(res.puzzles ?? []);
+        setRivals(res.rivals ?? []);
+        if (res.server_now) setServerNow(res.server_now);
+        setSeatedCount(res.lobby?.seated_count ?? 1);
+        setMaxSeats(res.lobby?.max_seats ?? res.batch.max_seats ?? 20);
+        setError(null);
 
-          // Auto-pop Glitch Card modal when a new card is earned
-          if (res.team.pending_glitch_cards > prevGlitchCardsRef.current) {
-            setGlitchModalOpen(true);
-          }
-          prevGlitchCardsRef.current = res.team.pending_glitch_cards;
+        // Auto-pop Glitch Card modal when a new card is earned
+        if (res.team.pending_glitch_cards > prevGlitchCardsRef.current) {
+          setGlitchModalOpen(true);
         }
+        prevGlitchCardsRef.current = res.team.pending_glitch_cards;
         return res;
       } catch (err) {
-        if (!silent) {
+        if (!silent && request === hydrationRequest.current) {
           setError(err instanceof Error ? err.message : 'Unable to sync with game server.');
         }
         return null;
       } finally {
-        if (inFlightHydration.current === run) {
+        if (inFlightHydration.current?.promise === run) {
           inFlightHydration.current = null;
         }
-        if (!silent) setLoading(false);
+        if (!silent && request === hydrationRequest.current) setLoading(false);
       }
     })();
-    if (silent) {
-      inFlightHydration.current = run;
-    }
+    inFlightHydration.current = { version: request, token, promise: run };
     return run;
   }, []);
 
@@ -336,6 +339,7 @@ export const PlayerPage: React.FC = () => {
     setStageTransition(null);
     submissionRetry.current = null;
     hydrationRequest.current++;
+    setLoading(false);
     setError(null);
   };
 
@@ -917,11 +921,11 @@ export const PlayerPage: React.FC = () => {
             key={activePuzzle.question_id}
             puzzle={activePuzzle}
             team={team}
-            rivals={rivals}
-            batchId={batch.id}
+            roomId={`race-${batch.id}`}
             clockFormatted={clock.formatted}
             starLapRemainingSec={starLapRemainingSec}
             locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
+            paused={batch.status !== 'RUNNING'}
             muted={muted}
             onToggleMute={toggleMute}
             hasShield={hasShield}

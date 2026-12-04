@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import {
   AlertCircle,
-  CheckCircle2,
   Database,
   Loader2,
   Lock,
@@ -157,7 +156,7 @@ export const AdminPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Strict 3-Zone Top Navigation Bar */}
-      <header className="flex items-center justify-between gap-8 border-b border-slate-200 bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-slate-200 bg-white px-4 py-4 sm:px-6">
         <span
           className="font-display text-2xl font-black italic tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           style={{ fontFamily: 'var(--font-display)' }}
@@ -165,7 +164,7 @@ export const AdminPage: React.FC = () => {
           CODE <span className="text-rose-600">HEIST</span> Race Control
         </span>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600">
+        <nav className="order-last flex w-full flex-wrap items-center gap-x-4 gap-y-2 text-sm xl:order-none xl:w-auto xl:gap-x-6 font-semibold text-slate-600">
           <Link to="/register" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">
             Team Registration
           </Link>
@@ -284,73 +283,24 @@ export const AdminPage: React.FC = () => {
               </form>
             </section>
 
-            {/* Supabase Backend Checklist */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm lg:col-span-7">
-              <div className="flex items-center justify-between">
+            <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-7 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                  <Database className="h-5 w-5 text-sky-600" />
-                  <span>Supabase Backend Checklist</span>
+                  <Database className="h-5 w-5 shrink-0 text-sky-600" />
+                  <span>Supabase setup</span>
                 </h2>
-                <span
-                  className={`text-xs font-bold ${
-                    isSupabaseConfigured ? 'text-emerald-700' : 'text-amber-700'
-                  }`}
-                >
-                  {isSupabaseConfigured ? 'Client Connected' : 'Awaiting Env Keys'}
+                <span className={`text-xs font-bold ${isSupabaseConfigured ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {isSupabaseConfigured ? 'Client configured' : 'Environment keys required'}
                 </span>
               </div>
 
-              <p className="mt-2 text-sm text-slate-600">
-                All game rules, answer validation, 10s breakdowns, Glitch Cards, and Vault bonuses execute inside{' '}
-                <code className="font-mono text-xs font-bold text-slate-900">SECURITY DEFINER</code> PostgreSQL RPCs.
-              </p>
-
-              <ol className="mt-6 space-y-4">
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">
-                      01. Run <code className="font-mono text-xs">supabase/migrations/001_schema_and_rls.sql</code>
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      Creates all 7 tables, <code className="font-mono">teams_public</code> view, strict RLS, and Realtime on{' '}
-                      <code className="font-mono">batches</code>, <code className="font-mono">teams</code>, and <code className="font-mono">race_events</code>.
-                    </p>
-                  </div>
+              <ol className="mt-5 list-decimal space-y-4 pl-5 text-sm text-slate-600">
+                <li>
+                  For a new database, run <code className="font-mono text-xs wrap-anywhere">supabase/ALL_MIGRATIONS.sql</code>.
+                  Apply pending migrations in order when updating an existing database.
                 </li>
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">
-                      02. Run <code className="font-mono text-xs">supabase/migrations/002_game_engine_rpcs.sql</code>
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      Installs all 5 authoritative game engine RPCs plus Admin Check-In, 20-team demo seeder, seat reset, and steward score adjustment RPCs.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">
-                      03. Run <code className="font-mono text-xs">supabase/migrations/003_seed_question_bank.sql</code> &amp; Create Admin User
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      Seeds 136 pre-validated puzzles (8 variants per stage across Vaults 1–3) and create 1 organizer user in Supabase Auth.
-                    </p>
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">
-                      04. Run <code className="font-mono text-xs">supabase/migrations/004_team_registrations.sql</code>
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      Enables the public <code className="font-mono">/register</code> page with unique-email checks, encrypted reference codes, and Admin payment approvals.
-                    </p>
-                  </div>
-                </li>
+                <li>Create organizer accounts in Supabase Auth and disable public sign-ups for the project.</li>
+                <li>Sign in to configure the race batch, approve registrations, and check in teams.</li>
               </ol>
             </section>
 

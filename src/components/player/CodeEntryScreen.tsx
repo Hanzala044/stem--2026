@@ -38,11 +38,12 @@ export const CodeEntryScreen: React.FC<CodeEntryScreenProps> = ({
     // Handle multi-digit paste across slots
     if (cleaned.length > 1) {
       const next = [...digits];
-      for (let i = 0; i < 6; i++) {
-        next[i] = cleaned[i] ?? next[i] ?? '';
+      const start = cleaned.length >= 6 ? 0 : index;
+      for (let i = start; i < Math.min(6, start + cleaned.length); i++) {
+        next[i] = cleaned[i - start];
       }
       setDigits(next);
-      const focusIdx = Math.min(cleaned.length, 5);
+      const focusIdx = Math.min(start + cleaned.length, 5);
       inputRefs.current[focusIdx]?.focus();
       return;
     }
@@ -81,7 +82,7 @@ export const CodeEntryScreen: React.FC<CodeEntryScreenProps> = ({
       <div className="f1-kerb-stripe h-3 w-full shrink-0" aria-hidden="true" />
 
       {/* Main Split Grand Prix Stage (Optimized for 1366x768 & 1440px Lab Monitors) */}
-      <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-stretch gap-8 px-6 py-8 lg:grid-cols-12 lg:py-10">
+      <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-stretch gap-8 px-4 py-8 sm:px-6 lg:grid-cols-12 lg:py-10">
         {/* Left Hero Artwork Frame — Official CODE HEIST F1 × Mario Kart Poster */}
         <section className="relative hidden overflow-hidden rounded-2xl border-4 border-slate-900 bg-sky-600 shadow-2xl lg:col-span-5 lg:flex lg:flex-col">
           {!posterFailed ? (
@@ -109,7 +110,7 @@ export const CodeEntryScreen: React.FC<CodeEntryScreenProps> = ({
 
         {/* Right Cockpit Card — Strictly Logo + 6-Digit Input + JOIN SEAT Button */}
         <section className="flex flex-col items-center justify-center lg:col-span-7">
-          <div className="w-full max-w-xl rounded-2xl border-2 border-slate-900/15 bg-white p-8 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] sm:p-10">
+          <div className="w-full max-w-xl rounded-2xl border-2 border-slate-900/15 bg-white p-4 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] sm:p-10">
             <div className="flex flex-col items-center text-center">
               <CodeHeistLogo size="lg" showVenue />
 
@@ -127,7 +128,7 @@ export const CodeEntryScreen: React.FC<CodeEntryScreenProps> = ({
             <form onSubmit={handleSubmit} className="mt-8 flex flex-col items-center">
               {/* 6-Digit Monospace Code Slots (_ _ _ - _ _ _) */}
               <div
-                className="flex items-center justify-center gap-2 sm:gap-2.5"
+                className="flex w-full max-w-[26rem] items-center justify-center gap-1.5 sm:gap-2.5"
                 role="group"
                 aria-label="6-digit numeric seat code"
               >
@@ -135,7 +136,7 @@ export const CodeEntryScreen: React.FC<CodeEntryScreenProps> = ({
                   <React.Fragment key={idx}>
                     {idx === 3 && (
                       <span
-                        className="px-1 font-mono text-3xl font-extrabold text-slate-400 select-none"
+                        className="shrink-0 font-mono text-2xl sm:px-1 sm:text-3xl font-extrabold text-slate-400 select-none"
                         aria-hidden="true"
                       >
                         -
@@ -147,16 +148,22 @@ export const CodeEntryScreen: React.FC<CodeEntryScreenProps> = ({
                       }}
                       type="text"
                       inputMode="numeric"
-                      autoComplete="one-time-code"
+                      autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                       maxLength={6}
                       value={digit}
                       disabled={loading}
                       aria-label={`Seat code digit ${idx + 1}`}
                       onChange={(e) => updateDigit(idx, e.target.value)}
+                      onPaste={(e) => {
+                        const code = e.clipboardData.getData('text').replace(/\D/g, '');
+                        if (!code) return;
+                        e.preventDefault();
+                        updateDigit(idx, code);
+                      }}
                       onKeyDown={(e) => handleKeyDown(idx, e)}
                       onFocus={(e) => e.target.select()}
                       placeholder="_"
-                      className="h-16 w-12 rounded-xl border-2 border-slate-300 bg-slate-50 text-center font-mono text-3xl font-extrabold tabular-nums text-slate-900 transition-all duration-150 placeholder:text-slate-300 hover:border-slate-400 focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-rose-500/20 sm:h-20 sm:w-15 sm:text-4xl"
+                      className="h-14 min-w-0 max-w-15 flex-1 rounded-xl border-2 border-slate-300 bg-slate-50 text-center font-mono text-2xl font-extrabold tabular-nums text-slate-900 transition-all duration-150 placeholder:text-slate-300 hover:border-slate-400 focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-rose-500/20 sm:h-20 sm:text-4xl"
                     />
                   </React.Fragment>
                 ))}

@@ -70,7 +70,7 @@ export interface EngineCallbacks {
     vault3Winner: string | null;
   }) => void;
   onBanner: (payload: BannerPayload) => void;
-  onFeed: (icon: string, htmlText: string) => void;
+  onFeed: (icon: string, message: string) => void;
   onPodium?: (top3: CarHudSnapshot[]) => void;
 }
 
@@ -639,12 +639,12 @@ export class ThreeGrandPrixEngine {
       }
       this.callbacks.onFeed(
         '🏁',
-        '<strong>CODE HEIST GRAND PRIX</strong> — 20 F1 Cars on Track!'
+        'CODE HEIST GRAND PRIX — 20 F1 Cars on Track!'
       );
     } else {
       this.callbacks.onFeed(
         '🏁',
-        '<strong>CODE HEIST GRAND PRIX</strong> — Live Telemetry Connected'
+        'CODE HEIST GRAND PRIX — Live Telemetry Connected'
       );
     }
     this.leadCrown = this.createLeadCrown();
@@ -813,7 +813,7 @@ export class ThreeGrandPrixEngine {
         this.cars.forEach((c) => {
           c.nitroUntil = now + 1.8;
         });
-        this.callbacks.onFeed('🚦', `<strong>LIGHTS OUT!</strong> ${ev.message}`);
+        this.callbacks.onFeed('🚦', `LIGHTS OUT! ${ev.message}`);
         break;
       case 'VAULT_UNLOCK':
         this.audio.vaultUnlock();
@@ -1020,7 +1020,7 @@ export class ThreeGrandPrixEngine {
     this.launchRedShell(attacker, target, false);
     this.callbacks.onFeed(
       '🐢',
-      `<strong>${attacker.name}</strong> launched a <strong>Red Shell</strong> at <strong>${target.name}</strong>!`
+      `${attacker.name} launched a Red Shell at ${target.name}!`
     );
   }
 
@@ -1048,7 +1048,7 @@ export class ThreeGrandPrixEngine {
       });
       this.callbacks.onFeed(
         '🛡️',
-        `<strong>${target.name}</strong> deflected <strong>${attacker.name}</strong>'s Code Glitch!`
+        `${target.name} deflected ${attacker.name}'s Code Glitch!`
       );
     } else {
       target.glitchUntil = now + 10;
@@ -1069,7 +1069,7 @@ export class ThreeGrandPrixEngine {
       });
       this.callbacks.onFeed(
         '🌀',
-        `<strong>${attacker.name}</strong> flipped <strong>${target.name}</strong>'s screen upside-down!`
+        `${attacker.name} flipped ${target.name}'s screen upside-down!`
       );
     }
   }
@@ -1096,7 +1096,7 @@ export class ThreeGrandPrixEngine {
     });
     this.callbacks.onFeed(
       '🔥',
-      `<strong>${car.name}</strong> fired <strong>DRS Nitro Boost</strong> (+42 pts)!`
+      `${car.name} fired DRS Nitro Boost (+42 pts)!`
     );
   }
 
@@ -1123,7 +1123,7 @@ export class ThreeGrandPrixEngine {
     });
     this.callbacks.onFeed(
       '💥',
-      `<strong>${car.name}</strong> suffered a <strong>10s Engine Breakdown</strong>!`
+      `${car.name} suffered a 10s Engine Breakdown!`
     );
   }
 
@@ -1141,7 +1141,7 @@ export class ThreeGrandPrixEngine {
     });
     this.callbacks.onFeed(
       '🛡️',
-      `<strong>${car.name}</strong> activated an energy <strong>Shield</strong>!`
+      `${car.name} activated an energy Shield!`
     );
   }
 
@@ -1157,7 +1157,7 @@ export class ThreeGrandPrixEngine {
     });
     this.callbacks.onFeed(
       '⭐',
-      '<strong>STAR LAP LIVE!</strong> 1.5x points boosted across the entire DS Lab!'
+      'STAR LAP LIVE! 1.5x points boosted across the entire DS Lab!'
     );
   }
 
@@ -2572,7 +2572,7 @@ export class ThreeGrandPrixEngine {
             });
             this.callbacks.onFeed(
               '🔓',
-              `<strong>${c.name}</strong> unlocked <strong>Vault 1 FIRST</strong> (+Glitch Card & Shield)!`
+              `${c.name} unlocked Vault 1 FIRST (+Glitch Card & Shield)!`
             );
           }
         }
@@ -2591,7 +2591,7 @@ export class ThreeGrandPrixEngine {
             });
             this.callbacks.onFeed(
               '🔑',
-              `<strong>${c.name}</strong> unlocked <strong>Vault 2 FIRST</strong> (+Glitch Card & Shield)!`
+              `${c.name} unlocked Vault 2 FIRST (+Glitch Card & Shield)!`
             );
           }
         }
@@ -2611,7 +2611,7 @@ export class ThreeGrandPrixEngine {
             });
             this.callbacks.onFeed(
               '🏆',
-              `<strong>${c.name}</strong> crossed the <strong>Castle Finish Line FIRST!</strong>`
+              `${c.name} crossed the Castle Finish Line FIRST!`
             );
           }
         }
@@ -2763,7 +2763,7 @@ export class ThreeGrandPrixEngine {
             });
             this.callbacks.onFeed(
               '🛡️',
-              `<strong>${p.target.name}</strong>'s Shield deflected <strong>${p.attacker.name}</strong>'s Red Shell!`
+              `${p.target.name}'s Shield deflected ${p.attacker.name}'s Red Shell!`
             );
           } else {
             p.target.freezeUntil = now + 7.5;
@@ -2781,7 +2781,7 @@ export class ThreeGrandPrixEngine {
             });
             this.callbacks.onFeed(
               '❄️',
-              `<strong>${p.target.name}</strong> was <strong>FROZEN</strong> by <strong>${p.attacker.name}</strong>'s Red Shell!`
+              `${p.target.name} was FROZEN by ${p.attacker.name}'s Red Shell!`
             );
           }
         } else {

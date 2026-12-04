@@ -11,9 +11,9 @@ interface TestGameSpec {
   id: string;
   practiceKey: string;
   title: string;
-  vault: 1 | 2;
+  vault: 1 | 2 | 3;
   stageLabel: string;
-  difficulty: 'Easy' | 'Medium';
+  difficulty: 'Easy' | 'Medium' | 'Hard';
   durationLabel: string;
   route: string;
   description: string;
@@ -101,12 +101,12 @@ const TEST_GAMES: TestGameSpec[] = [
     id: 'bomb_pass',
     practiceKey: 'bomb_pass',
     title: 'Bomb Pass Arena',
-    vault: 2,
-    stageLabel: 'Vault 2 · Stage 3',
-    difficulty: 'Medium',
-    durationLabel: '7:00',
+    vault: 3,
+    stageLabel: 'Vault 3 · Game 1',
+    difficulty: 'Hard',
+    durationLabel: '15:00',
     route: '/bomb-pass',
-    description: 'Multiplayer hot-potato arena with 7 rapid challenges.',
+    description: 'Solve, pass, and stay alive. The last team standing wins.',
   },
 ];
 
@@ -130,7 +130,7 @@ function readPracticeResults(): Record<string, number> {
 
 export const GameTestBench: React.FC = () => {
   const [results, setResults] = useState<Record<string, number>>(() => readPracticeResults());
-  const [vaultFilter, setVaultFilter] = useState<'all' | 1 | 2>('all');
+  const [vaultFilter, setVaultFilter] = useState<'all' | TestGameSpec['vault']>('all');
   const [resetNotice, setResetNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -200,7 +200,7 @@ export const GameTestBench: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
+          <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setVaultFilter('all')}
@@ -228,6 +228,15 @@ export const GameTestBench: React.FC = () => {
             >
               Vault 2 · Medium
             </button>
+            <button
+              type="button"
+              onClick={() => setVaultFilter(3)}
+              className={`rounded-md px-3 py-1.5 transition-colors ${
+                vaultFilter === 3 ? 'bg-rose-600 text-white' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Vault 3 · Hard
+            </button>
           </div>
 
           <button
@@ -251,7 +260,11 @@ export const GameTestBench: React.FC = () => {
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {visibleGames.map((game) => {
           const testedScore = results[game.practiceKey];
-          const isEasy = game.difficulty === 'Easy';
+          const difficultyStyle = {
+            Easy: 'bg-emerald-100 text-emerald-800',
+            Medium: 'bg-amber-100 text-amber-800',
+            Hard: 'bg-rose-100 text-rose-800',
+          }[game.difficulty];
 
           return (
             <div
@@ -262,9 +275,7 @@ export const GameTestBench: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                      isEasy
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-amber-100 text-amber-800'
+                      difficultyStyle
                     }`}
                   >
                     {game.difficulty}

@@ -6,6 +6,7 @@ export type BombGamePhase =
   | 'GAME_OVER';
 
 export type BombTensionLevel = 0 | 1 | 2 | 3;
+export type BombEliminationReason = 'wrong_answer' | 'fuse' | 'left_room';
 
 export type BombCharacterId = 'spuddy' | 'zappy' | 'sprout' | 'mochi';
 
@@ -35,10 +36,9 @@ export interface BombPlayer {
   seatNo?: number;
   characterId: BombCharacterId;
   avatarColor: string;
-  isBot?: boolean;
   lives: number;
-  penaltyPoints: number;
   isEliminated: boolean;
+  eliminatedBy?: BombEliminationReason;
   roundsSurvived: number;
   timesHeldBomb: number;
   passesCompleted: number;
@@ -142,19 +142,17 @@ export interface BombRoundSummary {
   roundNumber: number;
   loserId: string;
   loserName: string;
-  loserEliminated: boolean;
-  loserRemainingLives: number;
-  totalPasses: number;
-  survivingCount: number;
+  reason: BombEliminationReason;
 }
 
 export interface BombRoomState {
   phase: BombGamePhase;
   players: BombPlayer[];
   roundNumber: number;
-  totalRounds: number;
   countdownValue: number;
   bombHolderId: string | null;
+  fuseEndsAt: number;
+  fuseDurationMs: number;
   isPassing: boolean;
   passingTransfer: BombPassingTransfer | null;
   challengeCompleted: boolean;
@@ -167,6 +165,60 @@ export interface BombRoomState {
   stageSecondsLeft: number;
 }
 
+export function eliminateBombHolder(
+  state: BombRoomState,
+  reason: 'wrong_answer' | 'fuse',
+): BombRoomState {
+  return eliminateBombPlayer(state, state.bombHolderId, reason);
+}
+
+export function eliminateBombPlayer(
+  state: BombRoomState,
+  playerId: string | null,
+  reason: BombEliminationReason,
+): BombRoomState {
+  if (state.phase !== 'PLAYING' || state.isPassing) return state;
+  const eliminated = state.players.find((player) => player.id === playerId && !player.isEliminated);
+  if (!eliminated) return state;
+
+  return {
+    ...state,
+    phase: 'EXPLOSION',
+    players: state.players.map((player) => {
+      if (player.isEliminated) return player;
+      if (player.id === eliminated.id) return { ...player, isEliminated: true, eliminatedBy: reason, lives: 0 };
+      return { ...player, roundsSurvived: player.roundsSurvived + 1 };
+    }),
+    activeChallenge: null,
+    challengeCompleted: false,
+    roundSummary: {
+      roundNumber: state.roundNumber,
+      loserId: eliminated.id,
+      loserName: eliminated.name,
+      reason,
+    },
+  };
+}
+
+export function advanceBombRound(state: BombRoomState): BombRoomState {
+  if (state.phase !== 'EXPLOSION') return state;
+  const survivors = state.players.filter((player) => !player.isEliminated);
+  if (survivors.length <= 1) {
+    return { ...state, phase: 'GAME_OVER', winnerId: survivors[0]?.id ?? null };
+  }
+
+  return {
+    ...state,
+    phase: 'COUNTDOWN',
+    roundNumber: state.roundNumber + 1,
+    countdownValue: 1,
+    bombHolderId: null,
+    fuseEndsAt: 0,
+    roundPasses: 0,
+    tensionLevel: 0,
+  };
+}
+
 export interface BombRunPayload {
   completed: boolean;
   challenges_solved: number;
@@ -176,7 +228,14 @@ export interface BombRunPayload {
   won_match: boolean;
 }
 
-export const BOMB_STAGE_DURATION_SEC = 420; // 7:00 Medium stage window
+export const BOMB_STAGE_DURATION_SEC = 15 * 60;
+
+export function createBombRoomToken(bytes = 16): string {
+  return Array.from(
+    crypto.getRandomValues(new Uint8Array(bytes)),
+    (byte) => byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
 
 export const BOMB_CHARACTER_CYCLE: Array<{ id: BombCharacterId; color: string }> = [
   { id: 'spuddy', color: '#F97316' },

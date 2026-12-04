@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bot,
-  Flag,
-  Heart,
+  Bomb,
+  Clipboard,
+  Clock3,
+  LogOut,
   Maximize2,
   Minimize2,
   Music,
   Shield,
   Skull,
-  Sparkles,
+  Send,
   Trophy,
-  Users,
   Volume2,
   VolumeX,
   Zap,
@@ -18,6 +18,10 @@ import {
 import {
   BOMB_CHARACTER_CYCLE,
   BOMB_STAGE_DURATION_SEC,
+  advanceBombRound,
+  createBombRoomToken,
+  eliminateBombHolder,
+  eliminateBombPlayer,
   evaluateBombPassRun,
   generateBombChallenge,
   getChallengeShortLabel,
@@ -31,10 +35,9 @@ import {
   type BombTensionLevel,
 } from '../../lib/bombPass';
 import { bombPassSound } from '../../lib/bombPassSound';
-import { formatSeatCode, getLivery } from '../../lib/liveries';
 import { soundEngine } from '../../lib/soundEngine';
 import { supabase } from '../../lib/supabase';
-import type { PlayerPuzzle, RivalSummary, SubmitAnswerResponse, TeamPublic } from '../../types/game';
+import type { PlayerPuzzle, SubmitAnswerResponse, TeamPublic } from '../../types/game';
 import { BombGraphic } from './bombpass/BombGraphic';
 import { CartoonCharacter } from './bombpass/CartoonCharacter';
 import { ChallengePanel } from './bombpass/ChallengePanel';
@@ -43,45 +46,46 @@ import './StageBombPass.css';
 export interface StageBombPassProps {
   puzzle?: PlayerPuzzle;
   team: TeamPublic;
-  rivals: RivalSummary[];
-  batchId?: string;
+  roomId: string;
+  practiceCode?: string;
   clockFormatted: string;
   starLapRemainingSec?: number;
   locked?: boolean;
+  paused?: boolean;
   muted?: boolean;
   onToggleMute?: () => void;
+  onLeave?: () => void;
   hasShield?: boolean;
   onOpenGlitchModal?: () => void;
   submitting: boolean;
   onSubmit: (answer: Record<string, unknown>) => Promise<SubmitAnswerResponse | null>;
 }
 
-const TOTAL_ROUNDS = 5;
-const STARTING_LIVES = 3;
+const OVERTIME_FUSE_MS = 6500;
 const TRANSFER_DURATION_MS = 720;
+const COUNTDOWN_STEP_MS = 900;
+const EXPLOSION_DURATION_MS = 650;
+const DISCONNECT_GRACE_MS = 12000;
 
-const BOT_PROFILES = [
-  { id: 'bot-zappy', name: 'Zappy AI', seatNo: 91, charIdx: 1 },
-  { id: 'bot-sprout', name: 'Sprout AI', seatNo: 92, charIdx: 2 },
-  { id: 'bot-mochi', name: 'Mochi AI', seatNo: 93, charIdx: 3 },
-];
+type BombPeer = {
+  id: string;
+  name: string;
+  seatNo: number;
+  connectionId: string;
+  joinedAt: number;
+};
 
-function createPlayerEntry(
-  id: string,
-  name: string,
-  seatNo: number,
-  isBot = false
-): BombPlayer {
-  const charMeta = BOMB_CHARACTER_CYCLE[Math.abs(seatNo - 1) % BOMB_CHARACTER_CYCLE.length];
+type BombRoomConnection = 'connecting' | 'connected' | 'offline';
+
+function createPlayerEntry(id: string, name: string, seatNo: number): BombPlayer {
+  const charMeta = BOMB_CHARACTER_CYCLE[(seatNo - 1) % BOMB_CHARACTER_CYCLE.length];
   return {
     id,
     name,
     seatNo,
     characterId: charMeta.id,
     avatarColor: charMeta.color,
-    isBot,
-    lives: STARTING_LIVES,
-    penaltyPoints: 0,
+    lives: 1,
     isEliminated: false,
     roundsSurvived: 0,
     timesHeldBomb: 0,
@@ -91,16 +95,24 @@ function createPlayerEntry(
   };
 }
 
+function rankPlayers(players: BombPlayer[]): BombPlayer[] {
+  return [...players].sort(
+    (a, b) => b.lives - a.lives || b.roundsSurvived - a.roundsSurvived || b.challengesSolved - a.challengesSolved
+  );
+}
+
 export const StageBombPass: React.FC<StageBombPassProps> = ({
   puzzle,
   team,
-  rivals,
-  batchId = 'local',
+  roomId,
+  practiceCode,
   clockFormatted,
   starLapRemainingSec = 0,
   locked = false,
+  paused = false,
   muted = false,
   onToggleMute,
+  onLeave,
   hasShield = false,
   onOpenGlitchModal,
   submitting,
@@ -108,7 +120,11 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
 }) => {
   const myId = team.id;
   const maxPoints = puzzle?.max_points ?? 75;
-  const livery = getLivery(team.livery_index);
+
+  const configuredDuration = puzzle?.public_payload.stage_seconds;
+  const durationSec = typeof configuredDuration === 'number' && Number.isSafeInteger(configuredDuration) && configuredDuration > 0
+    ? configuredDuration
+    : BOMB_STAGE_DURATION_SEC;
 
   const [musicEnabled, setMusicEnabled] = useState(true);
   const [volume, setVolume] = useState(0.65);
@@ -116,31 +132,32 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [justReceivedId, setJustReceivedId] = useState<string | null>(null);
   const [explosionFlash, setExplosionFlash] = useState(false);
-  const [feedback, setFeedback] = useState<{ ok: boolean; message?: string; seq: number } | null>(
-    null
-  );
   const [flightPos, setFlightPos] = useState<{
     x: number;
     y: number;
     trail: Array<{ x: number; y: number; opacity: number }>;
   } | null>(null);
 
-  const [onlinePeers, setOnlinePeers] = useState<
-    Array<{ id: string; name: string; seatNo: number }>
-  >(() => [{ id: team.id, name: team.team_name, seatNo: team.seat_no }]);
+  const [isHost, setIsHost] = useState(false);
+  const [connection, setConnection] = useState<BombRoomConnection>('connecting');
+  const [onlineIds, setOnlineIds] = useState<Set<string>>(() => new Set());
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [scoreSaved, setScoreSaved] = useState(false);
+  const [connectionId] = useState(createBombRoomToken);
+  const joinedAt = useRef(Date.now());
+  const peersRef = useRef<BombPeer[]>([]);
+  const disconnectedAtRef = useRef(new Map<string, number>());
+  const hostIdRef = useRef<string | null>(null);
 
   const [roomState, setRoomState] = useState<BombRoomState>(() => {
-    const initialPlayers = [
-      createPlayerEntry(team.id, team.team_name, team.seat_no, false),
-      ...BOT_PROFILES.map((b) => createPlayerEntry(b.id, b.name, b.seatNo, true)),
-    ];
     return {
-      phase: 'COUNTDOWN',
-      players: initialPlayers,
+      phase: 'LOBBY',
+      players: [],
       roundNumber: 1,
-      totalRounds: TOTAL_ROUNDS,
       countdownValue: 3,
       bombHolderId: null,
+      fuseEndsAt: 0,
+      fuseDurationMs: 0,
       isPassing: false,
       passingTransfer: null,
       challengeCompleted: false,
@@ -150,29 +167,23 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       roundPasses: 0,
       roundSummary: null,
       winnerId: null,
-      stageSecondsLeft: BOMB_STAGE_DURATION_SEC,
+      stageSecondsLeft: durationSec,
     };
   });
 
   const stateRef = useRef<BombRoomState>(roomState);
-  stateRef.current = roomState;
-
-  const isHost = useMemo(() => {
-    if (onlinePeers.length === 0) return true;
-    const sorted = [...onlinePeers].sort((a, b) => a.seatNo - b.seatNo);
-    return sorted[0]?.id === myId;
-  }, [myId, onlinePeers]);
+  const initialRoom = useRef(roomState);
 
   const isHostRef = useRef(isHost);
-  isHostRef.current = isHost;
 
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>['channel']> | null>(null);
   const arenaRef = useRef<HTMLDivElement | null>(null);
   const handAnchorRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  const fuseEndRef = useRef<number>(0);
-  const fuseDurationRef = useRef<number>(18000);
   const challengeStartRef = useRef<number>(0);
+  const pausedAtRef = useRef<number | null>(null);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const lastChallengeTypeRef = useRef<BombChallengeType | null>(null);
   const autoSubmittedRef = useRef(false);
 
@@ -183,109 +194,22 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   const prevCompletedRef = useRef(roomState.challengeCompleted);
 
   const broadcastState = useCallback((next: BombRoomState) => {
+    if (!isHostRef.current) return;
     stateRef.current = next;
     setRoomState(next);
-    if (channelRef.current && isHostRef.current) {
+    if (channelRef.current) {
       void channelRef.current.send({
         type: 'broadcast',
         event: 'state_sync',
-        payload: next,
+        payload: { hostId: hostIdRef.current, state: next },
       });
     }
   }, []);
 
   // =========================================================================
-  // SUPABASE REALTIME MULTIPLAYER CHANNEL (bomb-pass-${batchId})
-  // =========================================================================
-  useEffect(() => {
-    const client = supabase;
-    if (!client || !batchId || batchId === 'local') return;
-
-    const ch = client.channel(`bomb-pass-${batchId}`, {
-      config: { presence: { key: myId } },
-    });
-    channelRef.current = ch;
-
-    ch.on('presence', { event: 'sync' }, () => {
-      const state = ch.presenceState<{ id: string; name: string; seatNo: number }>();
-      const peers: Array<{ id: string; name: string; seatNo: number }> = [];
-      for (const entries of Object.values(state)) {
-        const first = entries[0];
-        if (first?.id) peers.push(first);
-      }
-      if (!peers.some((p) => p.id === myId)) {
-        peers.push({ id: myId, name: team.team_name, seatNo: team.seat_no });
-      }
-      peers.sort((a, b) => a.seatNo - b.seatNo);
-      setOnlinePeers(peers);
-
-      // Merge newly joined live teams into roomState if host
-      const cur = stateRef.current;
-      const humans = peers.map((p) => {
-        const existing = cur.players.find((ep) => ep.id === p.id);
-        return existing ?? createPlayerEntry(p.id, p.name, p.seatNo, false);
-      });
-      const botsNeeded = Math.max(0, 4 - humans.length);
-      const bots = BOT_PROFILES.slice(0, botsNeeded).map((b) => {
-        const existing = cur.players.find((ep) => ep.id === b.id);
-        return existing ?? createPlayerEntry(b.id, b.name, b.seatNo, true);
-      });
-      const merged = [...humans, ...bots];
-      const changed =
-        merged.length !== cur.players.length ||
-        merged.some((p, i) => cur.players[i]?.id !== p.id);
-      if (changed) {
-        const next: BombRoomState = { ...cur, players: merged };
-        stateRef.current = next;
-        setRoomState(next);
-      }
-    });
-
-    ch.on('broadcast', { event: 'state_sync' }, ({ payload }) => {
-      if (isHostRef.current) return;
-      const incoming = payload as BombRoomState;
-      if (incoming && Array.isArray(incoming.players)) {
-        stateRef.current = incoming;
-        setRoomState(incoming);
-      }
-    });
-
-    ch.on('broadcast', { event: 'feedback' }, ({ payload }) => {
-      const fb = payload as { targetPlayerId: string; ok: boolean; message?: string };
-      if (fb.targetPlayerId === myId) {
-        setFeedback({ ok: fb.ok, message: fb.message, seq: Date.now() });
-      }
-    });
-
-    ch.subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') {
-        await ch.track({
-          id: myId,
-          name: team.team_name,
-          seatNo: team.seat_no,
-        });
-      }
-    });
-
-    return () => {
-      channelRef.current = null;
-      void client.removeChannel(ch);
-    };
-  }, [batchId, myId, team.seat_no, team.team_name]);
-
-  // =========================================================================
   // HOST AUTHORITATIVE ROUND, FUSE, CHALLENGE & PASS ENGINE
   // =========================================================================
   const assignChallengeForHolder = useCallback((state: BombRoomState, holderId: string) => {
-    const holder = state.players.find((p) => p.id === holderId);
-    if (!holder || holder.isBot) {
-      const label = getChallengeShortLabel(
-        (['QUICK_MATH', 'COLOR_CONFUSION', 'ODD_ONE_OUT', 'SEQUENCE_SNAP'] as BombChallengeType[])[
-          Math.floor(Math.random() * 4)
-        ]
-      );
-      return { activeChallenge: null, holderChallengeLabel: label };
-    }
     const tier = state.roundNumber >= 4 || state.roundPasses >= 6 ? 3 : state.roundNumber >= 2 ? 2 : 1;
     const ch = generateBombChallenge(lastChallengeTypeRef.current, tier);
     lastChallengeTypeRef.current = ch.type;
@@ -296,12 +220,15 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   const executeTransfer = useCallback(
     (senderId: string, targetId: string) => {
       const cur = stateRef.current;
-      if (!cur || cur.phase !== 'PLAYING' || cur.isPassing) return;
-      const sender = cur.players.find((p) => p.id === senderId);
+      if (pausedRef.current || cur.phase !== 'PLAYING' || cur.isPassing || cur.bombHolderId !== senderId) return;
+      if (Date.now() >= cur.fuseEndsAt) {
+        broadcastState(eliminateBombHolder(cur, 'fuse'));
+        return;
+      }
+      const sender = cur.players.find((p) => p.id === senderId && !p.isEliminated);
       const target = cur.players.find((p) => p.id === targetId && !p.isEliminated && p.id !== senderId);
-      if (!sender || !target) return;
+      if (!sender || !target || !peersRef.current.some((player) => player.id === targetId)) return;
 
-      fuseEndRef.current += TRANSFER_DURATION_MS;
       const transfer: BombPassingTransfer = {
         id: `xfer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         fromId: sender.id,
@@ -318,45 +245,27 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
           p.id === sender.id ? { ...p, passesCompleted: p.passesCompleted + 1 } : p
         ),
         isPassing: true,
+        fuseEndsAt: cur.fuseEndsAt + (cur.stageSecondsLeft > 0 ? TRANSFER_DURATION_MS : 0),
         passingTransfer: transfer,
         roundPasses: cur.roundPasses + 1,
       };
       broadcastState(next);
-
-      window.setTimeout(() => {
-        const after = stateRef.current;
-        if (!after || after.phase !== 'PLAYING' || after.passingTransfer?.id !== transfer.id) return;
-        const aliveTarget =
-          after.players.find((p) => p.id === target.id && !p.isEliminated) ??
-          after.players.find((p) => !p.isEliminated);
-        if (!aliveTarget) return;
-
-        const chInfo = assignChallengeForHolder(after, aliveTarget.id);
-        broadcastState({
-          ...after,
-          players: after.players.map((p) =>
-            p.id === aliveTarget.id ? { ...p, timesHeldBomb: p.timesHeldBomb + 1 } : p
-          ),
-          bombHolderId: aliveTarget.id,
-          isPassing: false,
-          passingTransfer: null,
-          challengeCompleted: false,
-          activeChallenge: chInfo.activeChallenge,
-          holderChallengeLabel: chInfo.holderChallengeLabel,
-        });
-      }, TRANSFER_DURATION_MS);
     },
-    [assignChallengeForHolder, broadcastState]
+    [broadcastState]
   );
 
   const handleChallengeSubmitHost = useCallback(
     (playerId: string, challengeId: string, answer: unknown) => {
       const cur = stateRef.current;
-      if (!cur || cur.phase !== 'PLAYING' || cur.isPassing) return;
+      if (pausedRef.current || cur.phase !== 'PLAYING' || cur.isPassing) return;
       if (cur.bombHolderId !== playerId || !cur.activeChallenge || cur.activeChallenge.id !== challengeId) {
         return;
       }
       if (cur.challengeCompleted) return;
+      if (Date.now() >= cur.fuseEndsAt) {
+        broadcastState(eliminateBombHolder(cur, 'fuse'));
+        return;
+      }
 
       const { solved } = validateBombChallenge(cur.activeChallenge, answer);
       if (solved) {
@@ -376,88 +285,187 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
           challengeCompleted: true,
         };
         broadcastState(next);
-        if (playerId === myId) {
-          setFeedback({ ok: true, message: 'Defused! Pick a target & PASS!', seq: Date.now() });
-        } else if (channelRef.current) {
-          void channelRef.current.send({
-            type: 'broadcast',
-            event: 'feedback',
-            payload: { targetPlayerId: playerId, ok: true, message: 'Defused! Pick a target & PASS!' },
-          });
-        }
       } else {
-        const chInfo = assignChallengeForHolder(cur, playerId);
-        broadcastState({
-          ...cur,
-          activeChallenge: chInfo.activeChallenge,
-          holderChallengeLabel: chInfo.holderChallengeLabel,
-        });
-        if (playerId === myId) {
-          setFeedback({ ok: false, message: 'Wrong! New challenge!', seq: Date.now() });
-        } else if (channelRef.current) {
-          void channelRef.current.send({
-            type: 'broadcast',
-            event: 'feedback',
-            payload: { targetPlayerId: playerId, ok: false, message: 'Wrong! New challenge!' },
-          });
-        }
+        broadcastState(eliminateBombHolder(cur, 'wrong_answer'));
       }
     },
-    [assignChallengeForHolder, broadcastState, myId]
+    [broadcastState]
   );
 
-  // Listen for guest challenge/pass actions when Host
   useEffect(() => {
-    const ch = channelRef.current;
-    if (!ch) return;
+    if (!supabase) {
+      setConnection('offline');
+      return;
+    }
+
+    const client = supabase;
+    const ch = client.channel(`bomb-pass-v2-${roomId}`, {
+      config: { presence: { key: connectionId } },
+    });
+    channelRef.current = ch;
+
+    const peer: BombPeer = { id: myId, name: team.team_name, seatNo: team.seat_no, connectionId, joinedAt: joinedAt.current };
+    ch.on('presence', { event: 'sync' }, () => {
+      const connections = Object.values(ch.presenceState<BombPeer>())
+        .flat()
+        .filter((entry) => entry.connectionId && entry.id)
+        .sort((a, b) => a.joinedAt - b.joinedAt || a.connectionId.localeCompare(b.connectionId));
+      const distinctTeams = new Map<string, BombPeer>();
+      for (const entry of connections) {
+        if (!distinctTeams.has(entry.id)) distinctTeams.set(entry.id, entry);
+      }
+      const peers = [...distinctTeams.values()];
+      peersRef.current = peers;
+      const memberIds = new Set(distinctTeams.keys());
+      setOnlineIds(memberIds);
+      hostIdRef.current = peers[0]?.connectionId ?? null;
+      const hosting = hostIdRef.current === connectionId;
+      isHostRef.current = hosting;
+      setIsHost(hosting);
+      if (!hosting) return;
+
+      const latest = stateRef.current;
+      for (const player of latest.players) {
+        if (player.isEliminated || memberIds.has(player.id)) {
+          disconnectedAtRef.current.delete(player.id);
+        } else if (!disconnectedAtRef.current.has(player.id)) {
+          disconnectedAtRef.current.set(player.id, Date.now());
+        }
+      }
+      const finishedRaceMatch = !practiceCode && latest.phase === 'GAME_OVER' &&
+        latest.players.every((player) => !memberIds.has(player.id));
+      const current = finishedRaceMatch ? initialRoom.current : latest;
+      const newcomers = peers
+        .filter(({ id }) => !current.players.some((player) => player.id === id))
+        .map(({ id, name, seatNo }, index) => {
+          // Practice entrants have no assigned racing seat. Use lobby order for their characters.
+          return createPlayerEntry(id, name, practiceCode ? current.players.length + index + 1 : seatNo);
+        });
+
+      if (current.phase === 'LOBBY' || (current.phase === 'COUNTDOWN' && current.roundNumber === 1)) {
+        const players = [...current.players.filter((player) => memberIds.has(player.id)), ...newcomers];
+        broadcastState({ ...current, players, phase: players.length < 2 ? 'LOBBY' : current.phase });
+      } else if (!practiceCode && current.phase !== 'GAME_OVER') {
+        broadcastState({ ...current, players: [...current.players, ...newcomers] });
+      } else {
+        broadcastState(current);
+      }
+    });
+
+    ch.on('broadcast', { event: 'state_sync' }, ({ payload }) => {
+      const incoming = payload?.state as BombRoomState | undefined;
+      if (isHostRef.current || payload?.hostId !== hostIdRef.current || !Array.isArray(incoming?.players)) return;
+      const current = stateRef.current;
+      const next = {
+        ...incoming,
+        activeChallenge: current.activeChallenge?.id === incoming.activeChallenge?.id
+          ? current.activeChallenge
+          : incoming.activeChallenge,
+        passingTransfer: current.passingTransfer?.id === incoming.passingTransfer?.id
+          ? current.passingTransfer
+          : incoming.passingTransfer,
+      };
+      stateRef.current = next;
+      setRoomState(next);
+    });
+
     ch.on('broadcast', { event: 'player_action' }, ({ payload }) => {
       if (!isHostRef.current) return;
       const act = payload as
-        | { kind: 'challenge'; playerId: string; challengeId: string; answer: unknown }
-        | { kind: 'pass'; playerId: string; targetId: string };
-      if (act.kind === 'challenge') {
-        handleChallengeSubmitHost(act.playerId, act.challengeId, act.answer);
-      } else if (act.kind === 'pass') {
-        const cur = stateRef.current;
-        if (cur.phase === 'PLAYING' && cur.bombHolderId === act.playerId && cur.challengeCompleted) {
-          executeTransfer(act.playerId, act.targetId);
-        }
+        | { kind: 'challenge'; connectionId: string; challengeId: string; answer: unknown }
+        | { kind: 'pass'; connectionId: string; targetId: string };
+      const sender = peersRef.current.find((entry) => entry.connectionId === act?.connectionId);
+      if (!sender) return;
+      if (act.kind === 'challenge') handleChallengeSubmitHost(sender.id, act.challengeId, act.answer);
+      else if (act.kind === 'pass' && stateRef.current.challengeCompleted) executeTransfer(sender.id, act.targetId);
+    });
+
+    ch.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        void ch.track(peer).then((result) => {
+          if (channelRef.current === ch) setConnection(result === 'ok' ? 'connected' : 'offline');
+        });
+      } else {
+        isHostRef.current = false;
+        setIsHost(false);
+        setConnection('offline');
       }
     });
-  }, [executeTransfer, handleChallengeSubmitHost]);
 
-  // Host main game loop (Countdown -> Fuse -> Explosion -> Next Round -> Game Over + 7:00 limit)
+    return () => {
+      channelRef.current = null;
+      isHostRef.current = false;
+      hostIdRef.current = null;
+      void client.removeChannel(ch);
+    };
+  }, [broadcastState, connectionId, executeTransfer, handleChallengeSubmitHost, myId, practiceCode, roomId, team.seat_no, team.team_name]);
+
+  const startMatch = useCallback(() => {
+    const current = stateRef.current;
+    if (!isHostRef.current || pausedRef.current || current.phase !== 'LOBBY' || current.players.length < 2) return;
+    broadcastState({ ...current, phase: 'COUNTDOWN', countdownValue: 3, stageSecondsLeft: durationSec });
+  }, [broadcastState, durationSec]);
+
+  const { phase, countdownValue, bombHolderId, isPassing } = roomState;
+  const matchFinished = phase === 'GAME_OVER';
+  const inLobby = phase === 'LOBBY';
+  const isParticipant = roomState.players.some((player) => player.id === myId);
+
   useEffect(() => {
-    const stageTick = window.setInterval(() => {
-      if (locked) return;
-      setRoomState((prev) => {
-        if (prev.phase === 'GAME_OVER') return prev;
-        const nextSec = Math.max(0, prev.stageSecondsLeft - 1);
-        if (nextSec === 0 && isHostRef.current) {
-          const alive = prev.players.filter((p) => !p.isEliminated);
-          const sorted = [...(alive.length > 0 ? alive : prev.players)].sort(
-            (a, b) => b.lives - a.lives || b.challengesSolved - a.challengesSolved
-          );
-          const finished: BombRoomState = {
-            ...prev,
-            phase: 'GAME_OVER',
-            stageSecondsLeft: 0,
-            winnerId: sorted[0]?.id ?? null,
-          };
-          broadcastState(finished);
-          return finished;
-        }
-        return { ...prev, stageSecondsLeft: nextSec };
+    if (isHost && inLobby && !practiceCode && !paused && roomState.players.length >= 2) startMatch();
+  }, [inLobby, isHost, paused, practiceCode, roomState.players.length, startMatch]);
+
+  // A presence update or reconnect can arrive before the elected host is known locally.
+  useEffect(() => {
+    if (!isHost) return;
+    const heartbeat = window.setInterval(() => broadcastState(stateRef.current), 1500);
+    return () => window.clearInterval(heartbeat);
+  }, [broadcastState, isHost]);
+
+  useEffect(() => {
+    if (paused) {
+      pausedAtRef.current ??= Date.now();
+      return;
+    }
+    const pausedAt = pausedAtRef.current;
+    pausedAtRef.current = null;
+    const latest = stateRef.current;
+    if (!isHost || pausedAt === null || latest.phase !== 'PLAYING') return;
+    const delay = Date.now() - pausedAt;
+    challengeStartRef.current += delay;
+    const transfer = latest.passingTransfer;
+    broadcastState({
+      ...latest,
+      fuseEndsAt: latest.fuseEndsAt + delay,
+      passingTransfer: transfer ? { ...transfer, startedAt: transfer.startedAt + delay } : null,
+    });
+  }, [broadcastState, isHost, paused]);
+
+  useEffect(() => {
+    if (!isHost || paused || inLobby || matchFinished) return;
+
+    const deadline = performance.now() + stateRef.current.stageSecondsLeft * 1000;
+    const timer = window.setInterval(() => {
+      const latest = stateRef.current;
+      if (latest.phase === 'GAME_OVER') return;
+      const secondsLeft = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+      if (secondsLeft === latest.stageSecondsLeft) return;
+
+      broadcastState({
+        ...latest,
+        stageSecondsLeft: secondsLeft,
+        fuseEndsAt: secondsLeft === 0
+          ? Math.min(latest.fuseEndsAt, Date.now() + OVERTIME_FUSE_MS)
+          : latest.fuseEndsAt,
       });
-    }, 1000);
-    return () => window.clearInterval(stageTick);
-  }, [broadcastState, locked]);
+    }, 200);
+
+    return () => window.clearInterval(timer);
+  }, [broadcastState, inLobby, isHost, matchFinished, paused]);
 
   useEffect(() => {
-    if (!isHost || locked) return;
-    const cur = roomState;
-
-    if (cur.phase === 'COUNTDOWN') {
+    if (!isHost || paused) return;
+    if (phase === 'COUNTDOWN') {
       const t = window.setTimeout(() => {
         const latest = stateRef.current;
         if (latest.phase !== 'COUNTDOWN') return;
@@ -465,16 +473,19 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
           broadcastState({ ...latest, countdownValue: latest.countdownValue - 1 });
         } else {
           const alive = latest.players.filter((p) => !p.isEliminated);
-          const firstHolder = alive[Math.floor(Math.random() * alive.length)] ?? latest.players[0];
-          const fuseMs = 15000 + Math.floor(Math.random() * 8000);
-          fuseDurationRef.current = fuseMs;
-          fuseEndRef.current = Date.now() + fuseMs;
+          const firstHolder = alive[Math.floor(Math.random() * alive.length)];
+          if (!firstHolder) return;
+          const fuseMs = latest.stageSecondsLeft === 0
+            ? OVERTIME_FUSE_MS
+            : 15000 + Math.floor(Math.random() * 8000);
           const chInfo = assignChallengeForHolder(latest, firstHolder.id);
           broadcastState({
             ...latest,
             phase: 'PLAYING',
             countdownValue: 0,
             bombHolderId: firstHolder.id,
+            fuseEndsAt: Date.now() + fuseMs,
+            fuseDurationMs: fuseMs,
             isPassing: false,
             passingTransfer: null,
             challengeCompleted: false,
@@ -488,57 +499,51 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
             ),
           });
         }
-      }, 900);
+      }, COUNTDOWN_STEP_MS);
       return () => window.clearTimeout(t);
     }
 
-    if (cur.phase === 'PLAYING') {
+    if (phase === 'PLAYING') {
       const iv = window.setInterval(() => {
         const latest = stateRef.current;
         if (latest.phase !== 'PLAYING') return;
-        if (latest.isPassing) return;
-
-        const remaining = fuseEndRef.current - Date.now();
-        const progress = 1 - Math.max(0, remaining) / Math.max(1, fuseDurationRef.current);
-        const tension: BombTensionLevel =
-          progress >= 0.78 ? 3 : progress >= 0.52 ? 2 : progress >= 0.28 ? 1 : 0;
-
-        if (remaining <= 0) {
-          const holder = latest.players.find((p) => p.id === latest.bombHolderId);
-          if (!holder) return;
-          const updatedPlayers = latest.players.map((p) => {
-            if (p.id === holder.id) {
-              const nextLives = Math.max(0, p.lives - 1);
-              return {
-                ...p,
-                lives: nextLives,
-                penaltyPoints: p.penaltyPoints + 1,
-                isEliminated: nextLives <= 0,
-              };
-            }
-            return p.isEliminated ? p : { ...p, roundsSurvived: p.roundsSurvived + 1 };
-          });
-          const updatedHolder = updatedPlayers.find((p) => p.id === holder.id)!;
-          const aliveAfter = updatedPlayers.filter((p) => !p.isEliminated);
+        const now = Date.now();
+        const transfer = latest.passingTransfer;
+        if (transfer) {
+          if (now < transfer.startedAt + transfer.durationMs) return;
+          const target = latest.players.find((p) => p.id === transfer.toId && !p.isEliminated);
+          if (!target) return;
           broadcastState({
             ...latest,
-            phase: 'EXPLOSION',
-            players: updatedPlayers,
-            activeChallenge: null,
+            ...assignChallengeForHolder(latest, target.id),
+            players: latest.players.map((p) =>
+              p.id === target.id ? { ...p, timesHeldBomb: p.timesHeldBomb + 1 } : p
+            ),
+            bombHolderId: target.id,
+            isPassing: false,
+            passingTransfer: null,
             challengeCompleted: false,
-            tensionLevel: 3,
-            roundSummary: {
-              roundNumber: latest.roundNumber,
-              loserId: holder.id,
-              loserName: holder.name,
-              loserEliminated: updatedHolder.isEliminated,
-              loserRemainingLives: updatedHolder.lives,
-              totalPasses: latest.roundPasses,
-              survivingCount: aliveAfter.length,
-            },
           });
           return;
         }
+
+        const disconnected = latest.players.find((player) => {
+          const leftAt = disconnectedAtRef.current.get(player.id);
+          return !player.isEliminated && leftAt !== undefined && now - leftAt >= DISCONNECT_GRACE_MS;
+        });
+        if (disconnected) {
+          broadcastState(eliminateBombPlayer(latest, disconnected.id, 'left_room'));
+          return;
+        }
+
+        const remaining = latest.fuseEndsAt - now;
+        if (remaining <= 0) {
+          broadcastState(eliminateBombHolder(latest, 'fuse'));
+          return;
+        }
+        const progress = 1 - remaining / Math.max(1, latest.fuseDurationMs);
+        const tension: BombTensionLevel =
+          progress >= 0.78 ? 3 : progress >= 0.52 ? 2 : progress >= 0.28 ? 1 : 0;
 
         if (tension !== latest.tensionLevel) {
           broadcastState({ ...latest, tensionLevel: tension });
@@ -547,52 +552,14 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       return () => window.clearInterval(iv);
     }
 
-    if (cur.phase === 'EXPLOSION') {
+    if (phase === 'EXPLOSION') {
       const t = window.setTimeout(() => {
         const latest = stateRef.current;
-        if (latest.phase !== 'EXPLOSION') return;
-        const alive = latest.players.filter((p) => !p.isEliminated);
-        if (alive.length <= 1 || latest.roundNumber >= latest.totalRounds) {
-          const sorted = [...(alive.length > 0 ? alive : latest.players)].sort(
-            (a, b) => b.lives - a.lives || b.challengesSolved - a.challengesSolved
-          );
-          broadcastState({
-            ...latest,
-            phase: 'GAME_OVER',
-            winnerId: sorted[0]?.id ?? null,
-          });
-        } else {
-          broadcastState({
-            ...latest,
-            phase: 'COUNTDOWN',
-            roundNumber: latest.roundNumber + 1,
-            countdownValue: 3,
-            bombHolderId: null,
-            tensionLevel: 0,
-          });
-        }
-      }, 2700);
+        broadcastState(advanceBombRound(latest));
+      }, EXPLOSION_DURATION_MS);
       return () => window.clearTimeout(t);
     }
-  }, [assignChallengeForHolder, broadcastState, isHost, locked, roomState]);
-
-  // Bot AI solver when a bot holds the bomb
-  useEffect(() => {
-    if (!isHost || locked || roomState.phase !== 'PLAYING' || roomState.isPassing) return;
-    const holder = roomState.players.find((p) => p.id === roomState.bombHolderId);
-    if (!holder?.isBot) return;
-
-    const delay = 2400 + Math.floor(Math.random() * 1900);
-    const t = window.setTimeout(() => {
-      const latest = stateRef.current;
-      if (latest.phase !== 'PLAYING' || latest.isPassing || latest.bombHolderId !== holder.id) return;
-      const targets = latest.players.filter((p) => !p.isEliminated && p.id !== holder.id);
-      if (targets.length === 0) return;
-      const target = targets[Math.floor(Math.random() * targets.length)];
-      executeTransfer(holder.id, target.id);
-    }, delay);
-    return () => window.clearTimeout(t);
-  }, [executeTransfer, isHost, locked, roomState.bombHolderId, roomState.isPassing, roomState.phase, roomState.players]);
+  }, [assignChallengeForHolder, broadcastState, countdownValue, isHost, paused, phase]);
 
   // =========================================================================
   // AUDIO, MUSIC, FLIGHT TRAIL & AUTO-SUBMIT
@@ -629,8 +596,10 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       bombPassSound.playCountdownBeep(true);
     }
     if (roomState.phase === 'EXPLOSION' && prevPhaseRef.current !== 'EXPLOSION') {
-      bombPassSound.playExplosion();
-      setExplosionFlash(true);
+      const wasBombed = roomState.roundSummary?.reason === 'fuse';
+      if (wasBombed) bombPassSound.playExplosion();
+      else if (roomState.roundSummary?.reason === 'wrong_answer') bombPassSound.playError();
+      setExplosionFlash(wasBombed);
       const t = window.setTimeout(() => setExplosionFlash(false), 380);
       prevPhaseRef.current = roomState.phase;
       prevCountdownRef.current = roomState.countdownValue;
@@ -641,7 +610,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     }
     prevPhaseRef.current = roomState.phase;
     prevCountdownRef.current = roomState.countdownValue;
-  }, [roomState.countdownValue, roomState.phase]);
+  }, [roomState.countdownValue, roomState.phase, roomState.roundSummary?.reason]);
 
   useEffect(() => {
     if (
@@ -693,6 +662,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       prevTransferIdRef.current = transfer.id;
     }
     let rafId = 0;
+    const started = performance.now();
     const trail: Array<{ x: number; y: number; opacity: number }> = [];
     const step = () => {
       const arenaEl = arenaRef.current;
@@ -709,7 +679,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       const sy = fRect.top - aRect.top + fRect.height / 2;
       const ex = tRect.left - aRect.left + tRect.width / 2;
       const ey = tRect.top - aRect.top + tRect.height / 2;
-      const elapsed = Date.now() - transfer.startedAt;
+      const elapsed = performance.now() - started;
       const rawT = Math.min(1, Math.max(0, elapsed / transfer.durationMs));
       const t = 1 - Math.pow(1 - rawT, 2);
       const x = sx + (ex - sx) * t;
@@ -728,7 +698,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   }, [roomState.isPassing, roomState.passingTransfer]);
 
   // Auto-submit on GAME_OVER
-  const me = roomState.players.find((p) => p.id === myId) ?? roomState.players[0];
+  const me = roomState.players.find((p) => p.id === myId);
   const myRunPayload: BombRunPayload = useMemo(
     () => ({
       completed: true,
@@ -746,14 +716,13 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   );
 
   const submitMatch = useCallback(async () => {
-    if (autoSubmittedRef.current || submitting || locked) return;
+    if (!isParticipant || autoSubmittedRef.current || submitting || locked) return;
     autoSubmittedRef.current = true;
     soundEngine.playGameCue('lander-finish');
     const res = await onSubmit({ bomb_run: myRunPayload });
-    if (res && !res.ok) {
-      autoSubmittedRef.current = false;
-    }
-  }, [locked, myRunPayload, onSubmit, submitting]);
+    if (res?.ok) setScoreSaved(true);
+    else autoSubmittedRef.current = false;
+  }, [isParticipant, locked, myRunPayload, onSubmit, submitting]);
 
   useEffect(() => {
     if (roomState.phase !== 'GAME_OVER') {
@@ -762,7 +731,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     }
     const t = window.setTimeout(() => {
       void submitMatch();
-    }, 1800);
+    }, 5500);
     return () => window.clearTimeout(t);
   }, [roomState.phase, submitMatch]);
 
@@ -775,11 +744,11 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
         void channelRef.current.send({
           type: 'broadcast',
           event: 'player_action',
-          payload: { kind: 'challenge', playerId: myId, challengeId, answer },
+          payload: { kind: 'challenge', connectionId, challengeId, answer },
         });
       }
     },
-    [handleChallengeSubmitHost, myId]
+    [connectionId, handleChallengeSubmitHost, myId]
   );
 
   const passBombAction = useCallback(
@@ -790,34 +759,32 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
         void channelRef.current.send({
           type: 'broadcast',
           event: 'player_action',
-          payload: { kind: 'pass', playerId: myId, targetId: targetPlayerId },
+          payload: { kind: 'pass', connectionId, targetId: targetPlayerId },
         });
       }
     },
-    [executeTransfer, myId]
+    [connectionId, executeTransfer, myId]
   );
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    onFs();
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = async () => {
     try {
-      if (!document.fullscreenElement) {
-        void document.documentElement.requestFullscreen();
-      } else {
-        void document.exitFullscreen();
-      }
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
     } catch {
-      // ignore
+      // The browser can deny fullscreen in an embedded page.
     }
   };
 
   const holder = roomState.players.find((p) => p.id === roomState.bombHolderId) ?? null;
-  const isHolding = roomState.bombHolderId === myId && roomState.phase === 'PLAYING';
-  const opponents = roomState.players.filter((p) => !p.isEliminated && p.id !== myId);
+  const isHolding = connection === 'connected' && phase === 'PLAYING' && bombHolderId === myId && !isPassing;
+  const opponents = roomState.players.filter((p) => !p.isEliminated && p.id !== myId && onlineIds.has(p.id));
 
   const getPlayerPose = (p: BombPlayer): BombCharacterPose => {
     if (roomState.phase === 'GAME_OVER') {
@@ -842,419 +809,316 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     secLeft % 60
   ).padStart(2, '0')}`;
 
+  const survivors = roomState.players.filter((player) => !player.isEliminated);
+  const knockout = roomState.roundSummary;
+  const showingKnockout = phase === 'EXPLOSION' && knockout;
+  const knockedOutId = showingKnockout ? knockout.loserId : null;
+  const arenaPlayers = roomState.players.filter((player) => !player.isEliminated || player.id === knockedOutId);
+  const eliminated = roomState.players.filter((player) => player.isEliminated);
+  const ranked = matchFinished ? rankPlayers(roomState.players) : [];
+  const winner = ranked.find((player) => player.id === roomState.winnerId);
+  const transfer = roomState.passingTransfer;
+  const canChooseTarget = isHolding && roomState.challengeCompleted && !locked;
+
+  const waitingTitle = connection === 'offline' ? 'Connection interrupted'
+    : connection === 'connecting' ? 'Connecting to the room'
+    : roomState.players.length < 2 ? 'Waiting for another team'
+    : 'Ready for the bomb';
+
+  const statusTitle = connection !== 'connected' ? 'Reconnecting to the arena'
+    : locked ? 'Arena paused'
+    : transfer ? `Bomb on its way to ${transfer.toName}`
+    : me?.isEliminated || !me ? 'You’re spectating'
+    : `${holder?.name ?? 'A team'} has the bomb`;
+
   return (
-    <div
-      className={`fixed inset-0 z-10 flex h-dvh w-screen flex-col overflow-hidden bg-[#0a0c12] text-slate-100 select-none ${
-        roomState.phase === 'EXPLOSION' ? 'animate-screen-shake' : ''
-      } ${starLapRemainingSec > 0 ? 'star-lap-pulse' : ''}`}
-    >
-      {/* Flash */}
-      {explosionFlash && (
-        <div className="pointer-events-none fixed inset-0 z-50 bg-orange-500/35 transition-opacity" />
-      )}
-
-      {/* Top F1 Kerb */}
-      <div className="f1-kerb-stripe h-1.5 w-full shrink-0" aria-hidden="true" />
-
-      {/* Code Heist Telemetry Header */}
-      <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-950/95 px-3 py-2 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-2.5 py-1 font-display text-xs font-extrabold italic tracking-wide text-white">
-            <Flag size={12} />
-            <span>CODE HEIST</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-xs font-bold">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: livery.primary }} />
-            <span>{formatSeatCode(team.seat_no)}</span>
-          </span>
-          <span className="truncate text-sm font-bold text-white">{team.team_name}</span>
-          <span className="hidden text-xs font-mono font-bold text-amber-400 md:inline">
-            · VAULT 2 GAME 3 · BOMB PASS · R{roomState.roundNumber}/{roomState.totalRounds}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-3">
-          <span className="hidden items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-[11px] font-bold text-emerald-300 sm:inline-flex">
-            <Users size={12} />
-            <span>{onlinePeers.length} LIVE</span>
-          </span>
-
-          <div className="text-right">
-            <span className="block text-[9px] font-bold text-slate-400">7:00 STAGE</span>
-            <span
-              className={`font-mono text-base font-black tabular-nums ${
-                secLeft <= 30 ? 'text-rose-400 animate-pulse' : 'text-white'
-              }`}
-            >
-              {stageClockStr}
-            </span>
-          </div>
-
-          {clockFormatted !== 'Practice' && (
-            <div className="hidden text-right sm:block">
-              <span className="block text-[9px] font-bold text-slate-400">RACE</span>
-              <span className="font-mono text-sm font-black tabular-nums text-slate-300">
-                {clockFormatted}
-              </span>
-            </div>
-          )}
-
-          <div className="hidden text-right sm:block">
-            <span className="block text-[9px] font-bold text-slate-400">SCORE</span>
-            <span className="font-mono text-base font-black tabular-nums text-emerald-400">
-              {team.score}
-            </span>
-          </div>
-
-          {hasShield && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-400/10 px-2 py-1 font-mono text-[11px] font-bold text-amber-300">
-              <Shield size={13} />
-            </span>
-          )}
-
-          {team.pending_glitch_cards > 0 && onOpenGlitchModal && (
-            <button
-              type="button"
-              onClick={onOpenGlitchModal}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-rose-500 bg-rose-500/20 px-2 py-1 font-mono text-[11px] font-bold text-rose-300"
-            >
-              <Zap size={13} />
-              <span>{team.pending_glitch_cards}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setMusicEnabled((v) => !v)}
-            title="Toggle Arcade Music"
-            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border ${
-              musicEnabled && !muted
-                ? 'border-orange-500/50 bg-orange-500/15 text-orange-300'
-                : 'border-white/15 bg-white/5 text-slate-400'
-            }`}
-          >
-            <Music size={14} />
-          </button>
-
-          {onToggleMute && (
-            <button
-              type="button"
-              onClick={onToggleMute}
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
-            >
-              {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
-          >
-            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Arena */}
-      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-4 overflow-y-auto p-3 sm:p-5 lg:grid-cols-12">
-        {/* Left/Center: Multiplayer Ring & Flying Bomb */}
-        <section
-          ref={arenaRef}
-          className="relative flex flex-col justify-between rounded-2xl border border-white/10 bg-[#141720] p-4 sm:p-6 lg:col-span-7"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className={`bomb-pass fixed inset-0 z-10 overflow-y-auto overscroll-contain ${starLapRemainingSec > 0 ? 'star-lap-pulse' : ''}`}>
+      <header className="bp-header">
+        <div className="bp-header-inner">
+          <div className="bp-brand">
+            <span className="bp-brand-icon"><Bomb size={22} aria-hidden="true" /></span>
             <div>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-rose-400">
-                HOT POTATO CHALLENGE ARENA
-              </span>
-              <h2 className="font-display text-xl font-black tracking-tight text-white">
-                {roomState.phase === 'COUNTDOWN'
-                  ? `ROUND ${roomState.roundNumber} STARTING IN ${roomState.countdownValue}…`
-                  : roomState.phase === 'EXPLOSION'
-                    ? 'BOOM! ROUND DETONATION!'
-                    : roomState.phase === 'GAME_OVER'
-                      ? 'ARENA COMPLETE!'
-                      : isHolding
-                        ? 'YOU HAVE THE BOMB — DEFUSE & PASS!'
-                        : `${holder?.name ?? 'PLAYER'} HOLDS THE BOMB`}
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-xs font-bold text-slate-300">
-                PASSES: {roomState.roundPasses}
-              </span>
-              {me && (
-                <span className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 font-mono text-xs font-bold text-rose-300">
-                  {Array.from({ length: STARTING_LIVES }, (_, i) => (
-                    <Heart
-                      key={i}
-                      size={13}
-                      className={i < me.lives ? 'fill-rose-500 text-rose-500' : 'text-slate-600'}
-                    />
-                  ))}
-                </span>
-              )}
+              <h1>Bomb Pass</h1>
+              <p>Hard · Game 1{practiceCode && ' · Practice'}</p>
             </div>
           </div>
 
-          {/* Players Grid */}
-          <div className="relative my-auto grid grid-cols-2 gap-3 py-4 sm:grid-cols-2 md:gap-4">
-            {roomState.players.map((p) => {
-              const isSelf = p.id === myId;
-              const hasBomb =
-                roomState.bombHolderId === p.id &&
-                !roomState.isPassing &&
-                roomState.phase === 'PLAYING';
-              const isSelectedTarget = selectedTargetId === p.id;
-              const canTarget =
-                isHolding && roomState.challengeCompleted && !p.isEliminated && p.id !== myId;
-
-              return (
-                <div
-                  key={p.id}
-                  onClick={() => {
-                    if (canTarget) setSelectedTargetId(p.id);
-                  }}
-                  className={`relative flex flex-col items-center rounded-2xl border-2 p-3 transition-all ${
-                    p.isEliminated
-                      ? 'border-white/5 bg-black/30 opacity-45'
-                      : hasBomb
-                        ? 'border-orange-500 bg-orange-500/12 shadow-[0_0_28px_rgba(249,115,22,0.3)]'
-                        : isSelectedTarget
-                          ? 'border-emerald-400 bg-emerald-500/15 scale-[1.02] cursor-pointer'
-                          : canTarget
-                            ? 'border-amber-400/60 bg-[#1B1E27] hover:border-amber-300 cursor-pointer'
-                            : isSelf
-                              ? 'border-sky-400/40 bg-[#181C26]'
-                              : 'border-white/10 bg-[#181C26]'
-                  }`}
-                >
-                  {/* Targetable badge */}
-                  {canTarget && (
-                    <span className="absolute -top-2.5 right-3 rounded-full bg-amber-400 px-2 py-0.5 font-mono text-[10px] font-black text-slate-950">
-                      {isSelectedTarget ? 'TARGET LOCKED' : 'CLICK TO PASS'}
-                    </span>
-                  )}
-
-                  <div
-                    ref={(el) => {
-                      handAnchorRefs.current[p.id] = el;
-                    }}
-                    className="relative flex h-24 w-24 items-center justify-center sm:h-28 sm:w-28"
-                  >
-                    <CartoonCharacter
-                      characterId={p.characterId}
-                      pose={getPlayerPose(p)}
-                    />
-                    {hasBomb && (
-                      <div className="absolute -right-4 -top-2">
-                        <BombGraphic tension={roomState.tensionLevel} size="sm" />
-                      </div>
-                    )}
-                    {roomState.phase === 'EXPLOSION' && roomState.roundSummary?.loserId === p.id && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <BombGraphic exploded size="md" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-1 flex w-full items-center justify-between gap-1">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      {p.isBot && <Bot size={13} className="shrink-0 text-sky-400" />}
-                      <span className="truncate text-xs font-extrabold text-white sm:text-sm">
-                        {p.name}
-                      </span>
-                      {isSelf && (
-                        <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-sky-300">
-                          YOU
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-0.5">
-                      {p.isEliminated ? (
-                        <Skull size={14} className="text-slate-500" />
-                      ) : (
-                        Array.from({ length: STARTING_LIVES }, (_, i) => (
-                          <Heart
-                            key={i}
-                            size={12}
-                            className={
-                              i < p.lives ? 'fill-rose-500 text-rose-500' : 'text-slate-700'
-                            }
-                          />
-                        ))
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Flying Bomb Projectile + Trail */}
-            {flightPos && (
-              <>
-                {flightPos.trail.map((pt, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      left: pt.x,
-                      top: pt.y,
-                      opacity: pt.opacity,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                    className="pointer-events-none absolute z-30 h-5 w-5 rounded-full bg-orange-400 blur-[2px]"
-                  />
-                ))}
-                <div
-                  style={{
-                    left: flightPos.x,
-                    top: flightPos.y,
-                    transform: 'translate(-50%, -50%)',
-                  }}
-                  className="pointer-events-none absolute z-40"
-                >
-                  <BombGraphic tension={roomState.tensionLevel} size="sm" />
-                </div>
-              </>
+          <div className="bp-hud">
+            <div className="bp-stat">
+              <span>Round</span>
+              <strong>{roomState.roundNumber}</strong>
+            </div>
+            <div className="bp-stat">
+              <span>Remaining</span>
+              <strong>{survivors.length} / {roomState.players.length}</strong>
+            </div>
+            <div className="bp-stat bp-clock">
+              <span>{secLeft === 0 ? 'Overtime' : 'Stage time'}</span>
+              <strong aria-label="Stage time remaining">{stageClockStr}</strong>
+            </div>
+            {!practiceCode && (
+              <div className="bp-stat bp-race-clock">
+                <span>Race time</span>
+                <strong>{clockFormatted}</strong>
+              </div>
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 pt-3 font-mono text-[11px] text-slate-400">
-            <span>SOLVED: {me?.challengesSolved ?? 0}</span>
-            <span>PASSES: {me?.passesCompleted ?? 0}</span>
-            <span>ROUNDS SURVIVED: {me?.roundsSurvived ?? 0}</span>
-            <span className="text-emerald-400 font-bold">STAGE EST: +{projectedPts} PTS</span>
+          <div className="bp-tools">
+            {hasShield && <Shield size={16} aria-label="Shield active" />}
+            {team.pending_glitch_cards > 0 && onOpenGlitchModal && (
+              <button type="button" className="bp-tool" onClick={onOpenGlitchModal} aria-label="Open glitch cards">
+                <Zap size={16} /> {team.pending_glitch_cards}
+              </button>
+            )}
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={muted ? 0 : volume}
+              onChange={(event) => setVolume(Number(event.target.value))}
+              aria-label="Master volume"
+              className="bp-volume"
+            />
+            <button
+              type="button"
+              className="bp-tool"
+              aria-label="Arcade music"
+              aria-pressed={musicEnabled && !muted}
+              onClick={() => setMusicEnabled((enabled) => !enabled)}
+            >
+              <Music size={16} />
+            </button>
+            {onToggleMute && (
+              <button type="button" className="bp-tool" onClick={onToggleMute} aria-label={muted ? 'Unmute audio' : 'Mute audio'}>
+                {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </button>
+            )}
+            {document.fullscreenEnabled && (
+              <button type="button" className="bp-tool bp-fullscreen" onClick={toggleFullscreen} aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}>
+                {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              </button>
+            )}
+            {onLeave && (
+              <button type="button" className="bp-tool" onClick={onLeave} aria-label="Leave practice">
+                <LogOut size={16} />
+              </button>
+            )}
           </div>
-        </section>
+        </div>
+      </header>
 
-        {/* Right: Challenge Panel / Status / Podium */}
-        <section className="flex flex-col gap-4 lg:col-span-5">
-          {roomState.phase === 'GAME_OVER' ? (
-            <div className="flex flex-1 flex-col justify-between rounded-2xl border border-amber-400/40 bg-[#181B23] p-6 text-center space-y-4">
-              <div className="space-y-2">
-                <Trophy className="mx-auto h-12 w-12 text-amber-400" />
-                <h3 className="font-display text-2xl font-black text-white">
-                  BOMB PASS COMPLETE!
-                </h3>
-                <p className="text-sm text-slate-300">
-                  {roomState.winnerId === myId
-                    ? 'You survived at the top of the arena!'
-                    : `${roomState.players.find((p) => p.id === roomState.winnerId)?.name ?? 'Arena Leader'} took 1st place.`}
+      {inLobby ? (
+        <main className="bp-main">
+          <section className="bp-arena" aria-labelledby="bp-lobby-teams">
+            <div className="bp-arena-heading">
+              <h2 id="bp-lobby-teams">Teams in the room</h2>
+              <span>{roomState.players.length} connected</span>
+            </div>
+            <ul className="bp-lobby-teams">
+              {roomState.players.map((player) => (
+                <li key={player.id}>
+                  <span className="bp-color" style={{ backgroundColor: player.avatarColor }} />
+                  <strong>{player.name}</strong>
+                  {player.id === myId && <span>You</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="bp-status bp-lobby" aria-label="Match lobby">
+            <BombGraphic size="md" />
+            <h2>{waitingTitle}</h2>
+            <p>
+              {connection === 'offline' ? 'Check your connection. The game will resume syncing when you reconnect.'
+                : practiceCode ? 'Share the invite so your opponents can join.' : 'The match starts when two teams reach Bomb Pass.'}
+            </p>
+            {practiceCode && (
+              <>
+                <div className="bp-invite">
+                  <span>Room code</span>
+                  <strong>{practiceCode}</strong>
+                  {navigator.clipboard && <button type="button" className="bp-secondary" onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(window.location.href);
+                      setInviteCopied(true);
+                    } catch {
+                      setInviteCopied(false);
+                    }
+                  }}>
+                    <Clipboard size={16} /> {inviteCopied ? 'Invite copied' : 'Copy invite'}
+                  </button>}
+                </div>
+                {isHost ? (
+                  <button type="button" className="bp-primary" onClick={startMatch} disabled={connection !== 'connected' || roomState.players.length < 2}>
+                    Start match
+                  </button>
+                ) : roomState.players.length >= 2 && <p>Waiting for the host to start.</p>}
+              </>
+            )}
+          </section>
+        </main>
+      ) : matchFinished ? (
+        <main className="bp-result">
+          <section className="bp-champion">
+            <span className="bp-result-icon"><Trophy size={20} aria-hidden="true" /></span>
+            {winner && <CartoonCharacter characterId={winner.characterId} pose="victory" size="lg" />}
+            <p>Last team standing</p>
+            <h2>{winner?.name ?? 'Match complete'}</h2>
+            {isParticipant && (
+              <button type="button" className="bp-primary" disabled={submitting || locked || scoreSaved} onClick={() => void submitMatch()}>
+                {scoreSaved ? 'Score saved' : submitting ? 'Saving score…' : `Claim ${projectedPts} points`}
+              </button>
+            )}
+            {onLeave && <button type="button" className="bp-secondary" onClick={onLeave}>Back to rooms</button>}
+            {!isParticipant && !practiceCode && <p>Waiting for the next match.</p>}
+          </section>
+          <section className="bp-standings">
+            <h2>Final standings</h2>
+            <ol>
+              {ranked.map((player, index) => (
+                <li key={player.id}>
+                  <span className="bp-place">{index + 1}</span>
+                  <span className="bp-color" style={{ backgroundColor: player.avatarColor }} />
+                  <div className="bp-standing-name">
+                    <strong>{player.name}{player.id === myId ? ' (You)' : ''}</strong>
+                    <span>{player.challengesSolved} solved · {player.passesCompleted} passes</span>
+                  </div>
+                  <span className="bp-standing-status">{player.id === roomState.winnerId ? 'Winner' : 'Eliminated'}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </main>
+      ) : (
+        <main className="bp-main">
+          <section
+            className={`bp-arena ${showingKnockout && knockout.reason === 'fuse' ? 'animate-screen-shake' : ''}`}
+            ref={arenaRef}
+            aria-label="Arena"
+          >
+            {explosionFlash && <div className="bp-impact" aria-hidden="true" />}
+            <div className="bp-arena-heading">
+              <h2>In the arena</h2>
+              <span>{roomState.roundPasses} {roomState.roundPasses === 1 ? 'pass' : 'passes'} this round</span>
+            </div>
+            <div className="bp-players" data-compact={arenaPlayers.length > 8}>
+              {arenaPlayers.map((player) => {
+                const hasBomb = phase === 'PLAYING' && bombHolderId === player.id && !isPassing;
+                const canTarget = canChooseTarget && player.id !== myId && !player.isEliminated && onlineIds.has(player.id);
+                const selected = selectedTargetId === player.id;
+                const card = (
+                  <>
+                    <span className="bp-player-status">
+                      {player.isEliminated ? 'Eliminated' : !onlineIds.has(player.id) ? 'Offline' : hasBomb ? 'Has bomb' : selected ? 'Target' : player.id === myId ? 'You' : ''}
+                    </span>
+                    <div className="bp-avatar">
+                      <CartoonCharacter
+                        characterId={player.characterId}
+                        pose={getPlayerPose(player)}
+                        tension={roomState.tensionLevel}
+                        showBombInHands={hasBomb}
+                        size="md"
+                        handAnchorRef={(element) => { handAnchorRefs.current[player.id] = element; }}
+                      />
+                    </div>
+                    <span className="bp-player-name" title={player.name}>
+                      <span>{player.name}</span>
+                    </span>
+                  </>
+                );
+                const classes = `bp-player ${hasBomb ? 'bp-player-holder' : ''} ${selected ? 'bp-player-target' : ''}`;
+
+                return canTarget ? (
+                  <button
+                    key={player.id}
+                    type="button"
+                    className={classes}
+                    aria-label={`Target ${player.name}`}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      bombPassSound.playTap();
+                      setSelectedTargetId(player.id);
+                    }}
+                  >
+                    {card}
+                  </button>
+                ) : <div key={player.id} className={classes}>{card}</div>;
+              })}
+            </div>
+            {isPassing && flightPos && (
+              <div className="bp-flight" aria-hidden="true">
+                {flightPos.trail.map((point, index) => (
+                  <div key={index} className="bp-flight-trail" style={{ left: point.x, top: point.y, opacity: point.opacity }} />
+                ))}
+                <div className="bp-projectile" style={{ left: flightPos.x, top: flightPos.y }}>
+                  <BombGraphic tension={roomState.tensionLevel} size="hand" />
+                </div>
+              </div>
+            )}
+            {eliminated.length > 0 && (
+              <div className="bp-out-list">
+                <h3>Eliminated</h3>
+                <ul>
+                  {eliminated.map((player) => (
+                    <li key={player.id}><Skull size={14} aria-hidden="true" /> {player.name}{player.id === myId ? ' (You)' : ''}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          <section className="bp-control" aria-label="Play">
+            {showingKnockout ? (
+              <div className="bp-status bp-knockout" role="status">
+                {knockout.reason === 'fuse' ? <BombGraphic exploded size="md" /> : <Skull size={32} aria-hidden="true" />}
+                <h2>{knockout.loserId === myId ? 'You’re eliminated' : `${knockout.loserName} is eliminated`}</h2>
+                <p>{knockout.reason === 'wrong_answer' ? 'Incorrect answer' : knockout.reason === 'fuse' ? 'The fuse ran out' : 'The team disconnected'}</p>
+              </div>
+            ) : phase === 'COUNTDOWN' ? (
+              <div className="bp-status" role="status">
+                <span className="bp-count">{countdownValue}</span>
+                <h2>{me?.isEliminated ? 'You’re spectating' : `Round ${roomState.roundNumber} starts soon`}</h2>
+                <p>{roomState.roundNumber === 1 ? 'One mistake and you’re out. Solve, pass, and stay in the game.' : 'The bomb goes to a surviving team.'}</p>
+              </div>
+            ) : isHolding && !locked ? (
+              <>
+                <div className="bp-turn" data-urgent={roomState.tensionLevel >= 2}>
+                  <div><Bomb size={16} aria-hidden="true" /> {roomState.challengeCompleted ? 'Ready to pass' : 'You have the bomb'}</div>
+                  <span>{roomState.tensionLevel >= 2 ? 'Fuse is short' : 'One wrong answer and you’re out'}</span>
+                </div>
+                <ChallengePanel
+                  key={roomState.activeChallenge?.id}
+                  challenge={roomState.activeChallenge}
+                  challengeCompleted={roomState.challengeCompleted}
+                  opponents={opponents}
+                  selectedTargetId={selectedTargetId}
+                  onSelectTarget={setSelectedTargetId}
+                  onSubmitChallenge={submitChallengeAction}
+                  onPassBomb={passBombAction}
+                />
+              </>
+            ) : (
+              <div className="bp-status" role="status">
+                {transfer ? <Send size={28} aria-hidden="true" /> : <BombGraphic tension={roomState.tensionLevel} size="md" />}
+                <h2>{statusTitle}</h2>
+                <p>
+                  {connection !== 'connected' ? 'Waiting for the room connection.'
+                    : locked ? 'Play resumes when the arena unlocks.'
+                    : transfer?.toId === myId ? 'Get ready for your challenge.'
+                    : me?.eliminatedBy === 'wrong_answer' ? 'Your answer was incorrect. The remaining teams are still playing.'
+                    : me?.eliminatedBy === 'fuse' ? 'Your fuse ran out. The remaining teams are still playing.'
+                    : me?.eliminatedBy === 'left_room' ? 'You disconnected from the room. The remaining teams are still playing.'
+                    : !me ? 'This match has already started.'
+                    : roomState.challengeCompleted ? 'They’re choosing who gets it next.'
+                    : roomState.holderChallengeLabel}
                 </p>
               </div>
-
-              <div className="space-y-2 rounded-xl border border-white/10 bg-black/40 p-4 text-left font-mono text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Challenges Defused</span>
-                  <span className="font-bold text-white">{me?.challengesSolved ?? 0}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Rounds Survived</span>
-                  <span className="font-bold text-white">{me?.roundsSurvived ?? 0}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Lives Remaining</span>
-                  <span className="font-bold text-rose-400">{me?.lives ?? 0}</span>
-                </div>
-                <div className="flex justify-between border-t border-white/10 pt-2 text-sm">
-                  <span className="text-emerald-300 font-bold">VAULT 2 POINTS</span>
-                  <span className="font-black text-emerald-400">+{projectedPts} PTS</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={submitting || locked}
-                onClick={() => void submitMatch()}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3.5 font-display text-sm font-black uppercase tracking-wider text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
-              >
-                <Sparkles size={16} />
-                <span>{submitting ? 'SUBMITTING TELEMETRY…' : `CLAIM +${projectedPts} PTS`}</span>
-              </button>
-            </div>
-          ) : roomState.phase === 'EXPLOSION' && roomState.roundSummary ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-rose-500/40 bg-rose-950/25 p-6 text-center space-y-3">
-              <BombGraphic exploded size="md" />
-              <h3 className="font-display text-2xl font-black text-rose-400">
-                {roomState.roundSummary.loserName} TOOK THE BLAST!
-              </h3>
-              <p className="text-sm text-slate-300">
-                {roomState.roundSummary.loserEliminated
-                  ? `${roomState.roundSummary.loserName} was eliminated!`
-                  : `${roomState.roundSummary.loserRemainingLives} lives left — next round starting…`}
-              </p>
-            </div>
-          ) : roomState.phase === 'PLAYING' && isHolding ? (
-            <ChallengePanel
-              challenge={roomState.activeChallenge}
-              challengeCompleted={roomState.challengeCompleted}
-              isPassing={roomState.isPassing}
-              opponents={opponents}
-              selectedTargetId={selectedTargetId}
-              onSelectTarget={setSelectedTargetId}
-              feedback={feedback}
-              onSubmitChallenge={submitChallengeAction}
-              onPassBomb={passBombAction}
-            />
-          ) : (
-            <div className="flex flex-1 flex-col justify-between rounded-2xl border border-white/10 bg-[#181B23] p-5 space-y-4">
-              <div className="text-center space-y-2 py-4">
-                {roomState.isPassing && roomState.passingTransfer ? (
-                  <>
-                    <p className="font-display text-xl font-bold text-orange-400">
-                      {roomState.passingTransfer.fromName} threw the bomb to{' '}
-                      {roomState.passingTransfer.toName}!
-                    </p>
-                    <p className="text-xs text-slate-400">
-                      {roomState.passingTransfer.toId === myId
-                        ? 'Get ready to catch and defuse!'
-                        : 'Watch the fuse…'}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-display text-lg font-bold text-white">
-                      {roomState.phase === 'COUNTDOWN'
-                        ? 'Brace for the Bomb Drop!'
-                        : roomState.challengeCompleted
-                          ? `${holder?.name ?? 'Player'} solved it — incoming throw!`
-                          : `${holder?.name ?? 'Player'} is solving: ${
-                              roomState.holderChallengeLabel ?? 'Challenge'
-                            }`}
-                    </p>
-                    <p className="text-xs text-slate-400">
-                      Solve challenges fast when the bomb lands on your seat, then pass it to a rival!
-                    </p>
-                  </>
-                )}
-              </div>
-
-              <div className="rounded-xl border border-white/10 bg-black/35 p-3.5 space-y-2">
-                <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                  LIVE ARENA STANDINGS
-                </div>
-                {roomState.players.map((p) => (
-                  <div
-                    key={p.id}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs ${
-                      p.id === myId ? 'bg-sky-500/15 text-white font-bold' : 'text-slate-300'
-                    }`}
-                  >
-                    <span className="truncate">
-                      {p.name} {p.isEliminated ? '(OUT)' : ''}
-                    </span>
-                    <span className="font-mono text-[11px] text-amber-300">
-                      {p.challengesSolved} defused · {p.lives}♥
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-      </main>
+            )}
+            {secLeft === 0 && <p className="bp-overtime"><Clock3 size={16} aria-hidden="true" /> Shorter fuses until one team remains</p>}
+          </section>
+        </main>
+      )}
     </div>
   );
 };

@@ -751,8 +751,8 @@ export const PlayerPage: React.FC = () => {
         <p className="race-result-notice" role="status">
           {batch.status === 'PAUSED' ? 'The Race Director paused the round.'
             : !round || roundClosed ? 'Syncing the next round…'
-            : lapDokuExhausted ? 'All three lives used. The next round starts when the timer ends.'
-            : hasFinished || stageTransition ? 'Your result is saved. The next round starts when the timer ends.'
+            : lapDokuExhausted ? 'All three lives used. Moving on once other teams finish or timer ends.'
+            : hasFinished || stageTransition ? 'Your result is saved. Moving to next round as soon as all teams finish…'
             : 'Waiting for round sync…'}
         </p>
         {glitchNotice && <p className="race-result-notice" role="status">{glitchNotice}</p>}

@@ -13,7 +13,7 @@ import {
   Star,
   Zap,
 } from 'lucide-react';
-import type { BombActiveChallenge, BombPlayer } from '../../../lib/bombPass';
+import { validateBombChallenge, type BombActiveChallenge, type BombPlayer } from '../../../lib/bombPass';
 import { bombPassSound } from '../../../lib/bombPassSound';
 
 interface ChallengePanelProps {
@@ -135,13 +135,29 @@ export function ChallengePanel({
   const [memoryVisible, setMemoryVisible] = useState(true);
   const [reactionReady, setReactionReady] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [wrongMsg, setWrongMsg] = useState<string | null>(null);
+  const [wrongShake, setWrongShake] = useState(false);
   const [targetFilter, setTargetFilter] = useState('');
 
+  const triggerWrongRetry = useCallback((msg = 'Wrong answer! Try another option.') => {
+    bombPassSound.playWrong();
+    setWrongMsg(msg);
+    setWrongShake(true);
+    window.setTimeout(() => setWrongShake(false), 400);
+  }, []);
+
   const submitAnswer = useCallback((id: string, answer: unknown) => {
-    if (submitted) return;
+    if (submitted || !challenge) return;
+    const { solved } = validateBombChallenge(challenge, answer);
+    if (!solved) {
+      triggerWrongRetry();
+      return;
+    }
+    setWrongMsg(null);
     setSubmitted(true);
+    bombPassSound.playCorrect();
     onSubmitChallenge(id, answer);
-  }, [onSubmitChallenge, submitted]);
+  }, [challenge, onSubmitChallenge, submitted, triggerWrongRetry]);
 
   // Memory Flash reveal timer
   useEffect(() => {
@@ -210,7 +226,8 @@ export function ChallengePanel({
               submitAnswer(challenge.id, next);
             }
           } else {
-            submitAnswer(challenge.id, [...comboProgress, dir]);
+            setComboProgress([]);
+            triggerWrongRetry('Wrong arrow! Combo reset — try again.');
           }
         }
       }
@@ -249,7 +266,7 @@ export function ChallengePanel({
       )}
 
       {!challengeCompleted && challenge && (
-        <div className="bp-challenge">
+        <div className={`bp-challenge ${wrongShake ? 'animate-wrong-shake' : ''}`}>
           <div>
             <p className="bp-challenge-label font-extrabold uppercase tracking-wider">{challenge.title}</p>
             <h3 className="font-display text-xl font-extrabold text-slate-900">
@@ -261,6 +278,11 @@ export function ChallengePanel({
                     ? 'Memorize the symbols, then tap them in the SAME order!'
                     : challenge.prompt}
             </h3>
+            {wrongMsg && (
+              <p role="alert" className="mt-2 rounded-lg bg-rose-100 border border-rose-300 px-3 py-1.5 text-xs font-extrabold text-rose-800">
+                {wrongMsg}
+              </p>
+            )}
           </div>
 
           {/* 1. QUICK MATH */}
@@ -382,7 +404,8 @@ export function ChallengePanel({
                               submitAnswer(challenge.id, next);
                             }
                           } else {
-                            submitAnswer(challenge.id, [...memoryProgress, sym]);
+                            setMemoryProgress([]);
+                            triggerWrongRetry('Wrong symbol! Sequence reset — try again.');
                           }
                         }}
                         className="py-4 rounded-xl bg-white hover:bg-amber-50 border-2 border-slate-300 border-b-4 active:border-b-2 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer"
@@ -424,7 +447,7 @@ export function ChallengePanel({
                   bombPassSound.playTap();
                   submitAnswer(challenge.id, true);
                 } else {
-                  submitAnswer(challenge.id, false);
+                  triggerWrongRetry('Too early! Wait for GREEN.');
                 }
               }}
               className={`w-full py-7 px-6 rounded-xl font-display font-extrabold text-2xl border-2 border-b-4 transition-colors cursor-pointer ${
@@ -511,7 +534,8 @@ export function ChallengePanel({
                           submitAnswer(challenge.id, next);
                         }
                       } else {
-                        submitAnswer(challenge.id, [...comboProgress, dir]);
+                        setComboProgress([]);
+                        triggerWrongRetry('Wrong arrow! Combo reset — try again.');
                       }
                     }}
                     className="py-3.5 rounded-xl bg-white hover:bg-amber-100 border-2 border-slate-300 border-b-4 active:border-b-2 text-slate-900 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer"

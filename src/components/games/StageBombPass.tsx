@@ -296,21 +296,11 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
         };
         broadcastState(next);
       } else {
-        const holder = cur.players.find((p) => p.id === playerId);
-        const nextLives = Math.max(0, (holder?.lives ?? 1) - 1);
-        if (nextLives > 0) {
-          const nextCh = assignChallengeForHolder(cur, playerId);
-          broadcastState({
-            ...cur,
-            ...nextCh,
-            players: cur.players.map((p) =>
-              p.id === playerId ? { ...p, lives: nextLives } : p
-            ),
-            challengeCompleted: false,
-          });
-        } else {
-          broadcastState(eliminateBombHolder(cur, 'wrong_answer'));
-        }
+        // Wrong answers never eliminate — only deduct 1.5s from the fuse so player can retry
+        broadcastState({
+          ...cur,
+          fuseEndsAt: Math.max(raceNow() + 800, cur.fuseEndsAt - 1500),
+        });
       }
     },
     [broadcastState, raceNow]
@@ -1171,7 +1161,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
               <>
                 <div className="bp-turn" data-urgent={roomState.tensionLevel >= 2}>
                   <div><Bomb size={16} aria-hidden="true" /> {roomState.challengeCompleted ? 'Solved — Pick a rival & pass!' : 'You have the bomb!'}</div>
-                  <span>{fuseSec}s fuse · {me?.lives ?? 3} ♥</span>
+                  <span>{fuseSec}s fuse · {me?.lives ?? 3} ♥ · Wrong = retry</span>
                   <div className="bp-fuse-track" aria-hidden="true">
                     <div className="bp-fuse-fill" style={{ width: `${fusePct}%` }} data-urgent={roomState.tensionLevel >= 2} />
                   </div>

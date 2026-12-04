@@ -242,52 +242,28 @@
   box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(0, 0, 0, 0.12);
 }
 
-.ticket-flip-scene {
-  perspective: 1200px;
-  -webkit-perspective: 1200px;
+/* Keep the inactive artwork out of Safari's paint and hit-test layers. */
+.ticket-face[aria-hidden='true'] {
+  display: none;
 }
 
-.ticket-flip-inner {
-  position: relative;
-  width: 100%;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .ticket-face[aria-hidden='false'] {
+    animation: ticket-turn-in 280ms ease-out;
+  }
 
-.ticket-flip-inner.is-flipped {
-  transform: rotateY(180deg);
-}
+  @keyframes ticket-turn-in {
+    from { transform: perspective(1200px) rotateY(var(--ticket-turn-angle)); }
+    to { transform: none; }
+  }
 
-.ticket-face {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform: translateZ(0.01px);
-  -webkit-transform: translateZ(0.01px);
-  transition:
-    opacity 0s linear 0.33s,
-    visibility 0s linear 0.33s;
-}
+  .ticket-flip-scene {
+    --ticket-turn-angle: -80deg;
+  }
 
-.ticket-face-front {
-  position: relative;
-  z-index: 1;
-}
-
-.ticket-face-back {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  transform: rotateY(180deg) translateZ(0.01px);
-  -webkit-transform: rotateY(180deg) translateZ(0.01px);
-}
-
-.ticket-flip-inner.is-flipped .ticket-face-front,
-.ticket-flip-inner:not(.is-flipped) .ticket-face-back {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  [aria-pressed='true'] > .ticket-flip-scene {
+    --ticket-turn-angle: 80deg;
+  }
 }
 
 

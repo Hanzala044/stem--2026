@@ -44,7 +44,7 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       setFlipped((prev) => !prev);
     }
@@ -76,7 +76,7 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
         )}
       </div>
 
-      {/* 3D Flip Ticket */}
+      {/* Team pass */}
       <div
         role="button"
         tabIndex={0}
@@ -84,13 +84,13 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
         aria-label="F1 Team Pass — click to flip and reveal code"
         onClick={() => setFlipped((prev) => !prev)}
         onKeyDown={handleKeyDown}
-        className="ticket-flip-scene cursor-pointer select-none focus:outline-none"
+        className="cursor-pointer select-none"
       >
-        <div className={`ticket-flip-inner ${flipped ? 'is-flipped' : ''}`}>
+        <div className="ticket-flip-scene">
           {/* FRONT FACE — Exact F1 Scratch Pass Design */}
           <article
             aria-hidden={flipped}
-            className="ticket-face ticket-face-front relative rounded-[24px] overflow-hidden shadow-xl ticket-paper-texture border border-slate-200/80"
+            className="ticket-face relative rounded-[24px] overflow-hidden shadow-xl ticket-paper-texture border border-slate-200/80"
           >
             {/* Semicircular Ticket Tear Notches */}
             <div
@@ -256,7 +256,7 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
           {/* BACK FACE — Revealed Code & Pit Lane Details */}
           <article
             aria-hidden={!flipped}
-            className="ticket-face ticket-face-back rounded-[24px] overflow-hidden shadow-xl bg-[#16181d] text-white border border-white/10 flex flex-col justify-between"
+            className="ticket-face relative rounded-[24px] overflow-hidden shadow-xl bg-[#16181d] text-white border border-white/10 flex flex-col justify-between"
           >
             {/* Semicircular Notches */}
             <div
@@ -269,7 +269,7 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
             />
 
             {/* Back Top Strip */}
-            <div className="bg-[#1e2028] px-6 pt-4 pb-3 flex items-center justify-between border-b border-dashed border-white/20">
+            <div className="bg-[#1e2028] px-6 pt-4 pb-3 flex flex-wrap items-center justify-between gap-x-2 border-b border-dashed border-white/20">
               <div className="min-w-0">
                 <p className="text-[10px] font-mono font-bold uppercase tracking-widest text-rose-400">
                   {isApproved ? 'Official Pit Lane Pass' : 'Encrypted Desk Ticket'}
@@ -278,7 +278,7 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
                   {registration.team_name}
                 </p>
               </div>
-              <span className="text-[11px] font-mono font-bold text-slate-400 shrink-0">
+              <span className="min-w-0 wrap-anywhere text-[11px] font-mono font-bold text-slate-400">
                 {registration.player1_name}
                 {registration.player2_name ? ` & ${registration.player2_name}` : ''}
               </span>
@@ -304,7 +304,7 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
                   <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
                     Encrypted Reference Code
                   </p>
-                  <p className="mt-1 font-mono text-lg sm:text-xl font-black tracking-wider text-white">
+                  <p className="mt-1 max-w-full wrap-anywhere font-mono text-lg sm:text-xl font-black tracking-wider text-white">
                     {registration.encrypted_ref}
                   </p>
                   <p className="mt-1.5 text-[11px] text-slate-400 max-w-xs">
@@ -375,7 +375,7 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
       </div>
 
       <p className="text-center text-xs font-medium text-slate-400">
-        Click on the card to flip
+        Tap or click the card to flip
       </p>
     </div>
   );

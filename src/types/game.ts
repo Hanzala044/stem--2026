@@ -53,6 +53,7 @@ export interface Batch {
   status: BatchStatus;
   max_seats: number;
   duration_sec: number;
+  shared_rounds?: boolean;
   starts_at: string | null;
   ends_at: string | null;
   paused_at: string | null;
@@ -134,6 +135,13 @@ export interface RivalSummary {
   frozen: boolean;
 }
 
+export interface RaceRound {
+  vault: number;
+  stage: number;
+  starts_at: string;
+  ends_at: string;
+}
+
 export interface PlayerStateResponse {
   ok: boolean;
   error?: string;
@@ -142,6 +150,7 @@ export interface PlayerStateResponse {
   batch?: Batch;
   team?: TeamPublic;
   puzzles?: PlayerPuzzle[];
+  round?: RaceRound | null;
   rivals?: RivalSummary[];
   lobby?: {
     seated_count: number;

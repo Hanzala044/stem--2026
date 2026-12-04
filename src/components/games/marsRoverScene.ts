@@ -945,6 +945,7 @@ export function createMarsRoverScene(
     x: number;
     z: number;
     heading: number;
+    panel: number;
     liveryIndex: number;
   }
   const remoteRigs = new Map<string, RemoteRigEntry>();
@@ -1209,11 +1210,13 @@ export function createMarsRoverScene(
           x: pose.x,
           z: pose.z,
           heading: pose.heading,
+          panel: pose.panel,
           liveryIndex: pose.liveryIndex,
         };
         remoteRigs.set(pose.teamId, entry);
       }
 
+      entry.rig.root.visible = true;
       const prevRx = entry.x;
       const prevRz = entry.z;
       entry.x += (pose.x - entry.x) * remoteLerp;
@@ -1226,7 +1229,9 @@ export function createMarsRoverScene(
       const ry = getLunarTerrainHeight(entry.x, entry.z);
       entry.rig.root.position.set(entry.x, ry, entry.z);
       entry.rig.root.rotation.y = -entry.heading;
-      entry.rig.solarPivot.rotation.y = entry.heading - pose.panel;
+      const panelDelta = Math.atan2(Math.sin(pose.panel - entry.panel), Math.cos(pose.panel - entry.panel));
+      entry.panel += panelDelta * remoteLerp;
+      entry.rig.solarPivot.rotation.y = entry.heading - entry.panel;
 
       const rDisp = Math.hypot(entry.x - prevRx, entry.z - prevRz);
       entry.wheelRot += rDisp * (pose.speed < 0 ? -1 : 1) * 1.4;
@@ -1235,9 +1240,7 @@ export function createMarsRoverScene(
 
     for (const [id, entry] of remoteRigs.entries()) {
       if (!seenIds.has(id)) {
-        scene.remove(entry.rig.root);
-        entry.spriteTex.dispose();
-        remoteRigs.delete(id);
+        entry.rig.root.visible = false;
       }
     }
 

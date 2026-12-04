@@ -3,6 +3,7 @@ import type { BatchStatus } from '../types/game';
 
 export interface ServerClockState {
   nowMs: number;
+  offsetMs: number;
   remainingMs: number;
   remainingSec: number;
   formatted: string;
@@ -19,22 +20,21 @@ export function useServerClock(
   status: BatchStatus | undefined,
   pausedAtIso?: string | null
 ): ServerClockState {
-  const offsetMs = useMemo(() => {
-    if (!serverNowIso) return 0;
-    const parsed = Date.parse(serverNowIso);
-    if (Number.isNaN(parsed)) return 0;
-    return parsed - Date.now();
+  const anchor = useMemo(() => {
+    const localTime = Date.now();
+    const serverTime = serverNowIso ? Date.parse(serverNowIso) : NaN;
+    const epochMs = Number.isFinite(serverTime) ? serverTime : localTime;
+    return { epochMs, receivedAt: performance.now(), offsetMs: epochMs - localTime };
   }, [serverNowIso]);
 
-  const [tickNow, setTickNow] = useState<number>(() => Date.now() + offsetMs);
+  const [tickNow, setTickNow] = useState(anchor.epochMs);
 
   useEffect(() => {
-    setTickNow(Date.now() + offsetMs);
-    const id = window.setInterval(() => {
-      setTickNow(Date.now() + offsetMs);
-    }, 200);
+    const tick = () => setTickNow(anchor.epochMs + performance.now() - anchor.receivedAt);
+    tick();
+    const id = window.setInterval(tick, 200);
     return () => window.clearInterval(id);
-  }, [offsetMs]);
+  }, [anchor]);
 
   const effectiveNow = useMemo(() => {
     if (status === 'PAUSED' && pausedAtIso) {
@@ -65,6 +65,7 @@ export function useServerClock(
 
   return {
     nowMs: tickNow,
+    offsetMs: anchor.offsetMs,
     remainingMs,
     remainingSec,
     formatted,

@@ -38,9 +38,9 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
   if (!open) return null;
 
   const needsTarget = selectedPower === 'RED_SHELL' || selectedPower === 'CODE_GLITCH';
-  const activeRivals = rivals.filter((r) => r.status !== 'FINISHED');
+  const activeRivals = rivals.filter((r) => r.status === 'RACING');
 
-  const canDeploy = !busy && (!needsTarget || Boolean(targetId));
+  const canDeploy = !busy && (!needsTarget || activeRivals.some((rival) => rival.id === targetId && !rival.immune));
 
   return (
     <div
@@ -49,7 +49,7 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
       aria-modal="true"
       aria-label="Deploy Glitch Card Power"
     >
-      <div className="w-full max-w-2xl overflow-hidden rounded-2xl border-2 border-amber-400 bg-white text-slate-900 shadow-2xl">
+      <div className="w-full max-w-2xl max-h-[calc(100dvh-32px)] overflow-y-auto rounded-2xl border border-slate-300 bg-white text-slate-900 shadow-xl">
         <div className="flex items-center justify-between bg-slate-950 px-6 py-4 text-white">
           <div className="flex items-center gap-2.5">
             <Sparkles className="h-5 w-5 text-amber-400" />
@@ -57,7 +57,7 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
               className="font-display text-3xl font-black italic tracking-wide"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              ? ITEM BOX — DEPLOY GLITCH CARD
+              Use a glitch card
             </h2>
           </div>
           <button
@@ -83,7 +83,7 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
               }`}
             >
               <Crosshair className="h-6 w-6 text-rose-600" />
-              <p className="mt-2 text-sm font-extrabold text-slate-900">1. Red Shell</p>
+              <p className="mt-2 text-sm font-extrabold text-slate-900">Red Shell</p>
               <p className="mt-1 text-xs text-slate-600">
                 EMP freezes a rival&apos;s controls for 10 seconds.
               </p>
@@ -99,9 +99,9 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
               }`}
             >
               <Zap className="h-6 w-6 text-violet-600" />
-              <p className="mt-2 text-sm font-extrabold text-slate-900">2. Code Glitch</p>
+              <p className="mt-2 text-sm font-extrabold text-slate-900">Code Glitch</p>
               <p className="mt-1 text-xs text-slate-600">
-                Flips a rival&apos;s puzzle screen 180° upside-down for 15s!
+                Flips a rival&apos;s game screen for 15 seconds.
               </p>
             </button>
 
@@ -115,9 +115,9 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
               }`}
             >
               <Flame className="h-6 w-6 text-sky-600" />
-              <p className="mt-2 text-sm font-extrabold text-slate-900">3. DRS Nitro Boost</p>
+              <p className="mt-2 text-sm font-extrabold text-slate-900">DRS Nitro</p>
               <p className="mt-1 text-xs text-slate-600">
-                Self-buff: +50% bonus points on your next correct answer!
+                Adds 50% to the points from your next correct answer.
               </p>
             </button>
           </div>
@@ -126,12 +126,12 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
           {needsTarget && (
             <div>
               <p className="text-xs font-extrabold tracking-wider text-slate-600 uppercase">
-                Select Rival Target
+                Choose a rival
               </p>
               <div className="mt-2 max-h-52 space-y-2 overflow-y-auto pr-1">
                 {activeRivals.length === 0 ? (
                   <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
-                    No active rivals available to target — choose DRS Nitro Boost instead!
+                    No active rivals. You can use DRS Nitro or hold your card.
                   </p>
                 ) : (
                   activeRivals.map((rival) => {
@@ -185,7 +185,7 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
           )}
 
           {error && (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-800">
+            <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-800">
               {error}
             </p>
           )}
@@ -196,7 +196,7 @@ export const GlitchCardModal: React.FC<GlitchCardModalProps> = ({
               onClick={onClose}
               className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
-              Hold Card
+              Hold card
             </button>
             <button
               type="button"

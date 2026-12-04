@@ -37,6 +37,7 @@ export interface StageTripleThreatProps {
   team: TeamPublic;
   rivals: RivalSummary[];
   clockFormatted: string;
+  sharedSecondsLeft?: number;
   vaultFragmentCount?: number;
   starLapRemainingSec?: number;
   locked?: boolean;
@@ -350,6 +351,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
   team,
   rivals,
   clockFormatted,
+  sharedSecondsLeft,
   starLapRemainingSec = 0,
   locked = false,
   muted = false,
@@ -375,7 +377,8 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
   const [phase, setPhase] = useState<TripleThreatStagePhase>('briefing');
   const [railStep, setRailStep] = useState<number>(0);
   const [rawScores, setRawScores] = useState<[number, number, number]>([0, 0, 0]);
-  const [stageSecondsLeft, setStageSecondsLeft] = useState(TRIPLE_STAGE_DURATION_SEC);
+  const [localSecondsLeft, setStageSecondsLeft] = useState(TRIPLE_STAGE_DURATION_SEC);
+  const stageSecondsLeft = sharedSecondsLeft ?? localSecondsLeft;
   const [scoreBump, setScoreBump] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
 
@@ -711,12 +714,12 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
 
   // Enforce strict 5-minute overall Easy-stage countdown (never pauses on retry)
   useEffect(() => {
-    if (phase === 'briefing' || phase === 'final' || locked) return;
+    if (sharedSecondsLeft !== undefined || phase === 'briefing' || phase === 'final' || locked) return;
     const iv = window.setInterval(() => {
       setStageSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => window.clearInterval(iv);
-  }, [locked, phase]);
+  }, [locked, phase, sharedSecondsLeft]);
 
   useEffect(() => {
     if (stageSecondsLeft > 0) return;
@@ -1531,46 +1534,25 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
       <main className="tt-stage">
         {phase === 'briefing' && (
           <section className="tt-screen">
-            <div className="tt-home-layout">
-              <div className="tt-eyebrow">
-                <span className="dot" /> VAULT 1 FINALE · STAGE 05 // AITM DS LAB
-              </div>
-
-              <div className="tt-poster-title">
-                <div className="tt-pt-top">CODE</div>
-                <div className="tt-pt-bottom">
-                  <span className="tt-check-flag" />
-                  <div className="tt-pt-heist">HEIST</div>
-                  <span className="tt-check-flag" />
-                </div>
-                <div className="tt-pt-sub">
-                  <b>TRIPLE THREAT</b> // REMEMBER · DECODE · TYPE · WIN
-                </div>
-              </div>
-
-              <div className="tt-home-stages">
-                <div className="tt-stage-tile">
-                  <div className="tt-st-num">STAGE 01</div>
-                  <div className="tt-st-name">MEMORY MATRIX</div>
-                  <div className="tt-st-desc">
-                    Replicate escalating node sequences across 3×3 and 4×4 grids.
-                  </div>
-                </div>
-                <div className="tt-stage-tile">
-                  <div className="tt-st-num">STAGE 02</div>
-                  <div className="tt-st-name">PHRASE HUNTER</div>
-                  <div className="tt-st-desc">
-                    Crack five visual rebus codes under a 30-second countdown.
-                  </div>
-                </div>
-                <div className="tt-stage-tile">
-                  <div className="tt-st-num">STAGE 03</div>
-                  <div className="tt-st-name">WORD NINJA</div>
-                  <div className="tt-st-desc">
-                    Type airborne code words to sever targets and chain multipliers.
-                  </div>
-                </div>
-              </div>
+            <div className="tt-home-layout tt-mission-brief">
+              <header>
+                <p className="tt-mission-context">Vault 1 finale</p>
+                <h1>Triple Threat</h1>
+              </header>
+              <ol className="tt-home-stages">
+                <li className="tt-stage-tile">
+                  <h2 className="tt-st-name">Memory Matrix</h2>
+                  <p className="tt-st-desc">Repeat the sequence of lit nodes.</p>
+                </li>
+                <li className="tt-stage-tile">
+                  <h2 className="tt-st-name">Phrase Hunter</h2>
+                  <p className="tt-st-desc">Decode five picture clues.</p>
+                </li>
+                <li className="tt-stage-tile">
+                  <h2 className="tt-st-name">Word Ninja</h2>
+                  <p className="tt-st-desc">Type the words before they fall.</p>
+                </li>
+              </ol>
 
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
@@ -1580,9 +1562,9 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
                     sfx.ok();
                     launchGantry(0);
                   }}
-                  className="tt-btn-primary"
+                  className="tt-btn-primary tt-mission-start"
                 >
-                  INITIATE RUN (STAGE 01)
+                  Start Memory Matrix
                 </button>
               </div>
             </div>

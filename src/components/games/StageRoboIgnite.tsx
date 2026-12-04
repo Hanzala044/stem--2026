@@ -120,6 +120,7 @@ export interface StageRoboIgniteProps {
   team: TeamPublic;
   rivals: RivalSummary[];
   clockFormatted: string;
+  sharedSecondsLeft?: number;
   vaultFragmentCount?: number;
   starLapRemainingSec?: number;
   latestTicker?: string;
@@ -348,6 +349,7 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   team,
   rivals,
   clockFormatted,
+  sharedSecondsLeft,
   vaultFragmentCount,
   starLapRemainingSec = 0,
   latestTicker,
@@ -365,7 +367,8 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   const [flowStep, setFlowStep] = useState<number>(0);
   const [toast, setToast] = useState<{ msg: string; type: 'info' | 'success' | 'error' | 'warn' } | null>(null);
   const [savedFinish, setSavedFinish] = useState(false);
-  const [stageSecondsLeft, setStageSecondsLeft] = useState(ROBO_STAGE_DURATION_SEC);
+  const [localSecondsLeft, setStageSecondsLeft] = useState(ROBO_STAGE_DURATION_SEC);
+  const stageSecondsLeft = sharedSecondsLeft ?? localSecondsLeft;
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   // Phase 1: Assembly State
@@ -495,18 +498,18 @@ export const StageRoboIgnite: React.FC<StageRoboIgniteProps> = ({
   const timeoutSubmittedRef = useRef(false);
 
   useEffect(() => {
-    if (savedFinish) return;
+    if (sharedSecondsLeft !== undefined || savedFinish) return;
     const timer = window.setInterval(() => {
       setStageSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [savedFinish]);
+  }, [savedFinish, sharedSecondsLeft]);
 
   useEffect(() => {
-    if (stageSecondsLeft !== 0 || savedFinish || clockFormatted === 'Practice' || timeoutSubmittedRef.current) return;
+    if (sharedSecondsLeft !== undefined || stageSecondsLeft !== 0 || savedFinish || clockFormatted === 'Practice' || timeoutSubmittedRef.current) return;
     timeoutSubmittedRef.current = true;
     void onSubmit({ bot_run: { completed: false, timed_out: true }, stage_timeout: true });
-  }, [clockFormatted, onSubmit, savedFinish, stageSecondsLeft]);
+  }, [clockFormatted, onSubmit, savedFinish, sharedSecondsLeft, stageSecondsLeft]);
 
   useEffect(() => {
     simTokenRef.current++;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatSeatCode } from '../../lib/liveries';
 import { soundEngine } from '../../lib/soundEngine';
 import { supabase } from '../../lib/supabase';
@@ -12,6 +12,8 @@ interface StageApexFormulaProps {
   batchId?: string;
   rivals?: RivalSummary[];
   clockFormatted?: string;
+  sharedSecondsLeft?: number;
+  paused?: boolean;
   starLapRemainingSec?: number;
   muted?: boolean;
   onSubmit: (answer: Record<string, unknown>) => Promise<SubmitAnswerResponse | null>;
@@ -32,6 +34,7 @@ export interface ApexPeerTelemetry {
   shieldActive: boolean;
   wreckTimer: number;
   phase: string;
+  finishTime?: number;
   updatedAt: number;
 }
 
@@ -43,6 +46,8 @@ export function StageApexFormula({
   batchId,
   rivals = [],
   clockFormatted,
+  sharedSecondsLeft,
+  paused = false,
   starLapRemainingSec = 0,
   muted = false,
   onSubmit,
@@ -53,8 +58,11 @@ export function StageApexFormula({
   const localBcRef = useRef<BroadcastChannel | null>(null);
   const peersRef = useRef<Record<string, ApexPeerTelemetry>>({});
   const lastBroadcastRef = useRef(0);
+  const rivalsRef = useRef(rivals);
+  rivalsRef.current = rivals;
 
-  const myTeamId = team?.id ?? 'local-self';
+  const [practiceId] = useState(() => `practice-${Math.random().toString(36).slice(2)}`);
+  const myTeamId = batchId && batchId !== 'local' ? team?.id ?? practiceId : practiceId;
   const seatCode = team ? formatSeatCode(team.seat_no) : 'PC-01';
   const teamName = team?.team_name ?? 'APEX DUO';
   const liveryIndex = team?.livery_index ?? 0;
@@ -65,11 +73,12 @@ export function StageApexFormula({
     params.set('seat', seatCode);
     params.set('livery', String(liveryIndex));
     params.set('race', '1');
+    if (batchId && batchId !== 'local') params.set('live', '1');
     params.set('maxpts', String(maxPoints));
     if (muted) params.set('muted', '1');
     return `/games/apex-formula.html#${params.toString()}`;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamName, seatCode, liveryIndex, maxPoints]);
+  }, [teamName, seatCode, liveryIndex, maxPoints, batchId]);
 
   const pushMpStateToFrame = useCallback(() => {
     const win = frameRef.current?.contentWindow;
@@ -79,7 +88,7 @@ export function StageApexFormula({
         type: 'apex-formula-mp-state',
         myTeamId,
         peers: Object.values(peersRef.current),
-        batchRivals: rivals.map((r) => ({
+        batchRivals: (batchId && batchId !== 'local' ? rivalsRef.current.filter((r) => r.status === 'RACING' || r.status === 'SEATED' || r.status === 'FINISHED') : []).map((r) => ({
           id: r.id,
           teamName: r.team_name,
           seatNo: r.seat_no,
@@ -89,12 +98,13 @@ export function StageApexFormula({
       },
       window.location.origin
     );
-  }, [myTeamId, rivals]);
+  }, [batchId, myTeamId]);
 
   // Supabase Realtime multiplayer channel (apex-gp-${batchId}) or local multi-tab BroadcastChannel
   useEffect(() => {
     const client = supabase;
-    if (!client || !batchId || batchId === 'local') {
+    if (!client && batchId && batchId !== 'local') return;
+    if (!batchId || batchId === 'local') {
       if (typeof BroadcastChannel !== 'undefined') {
         const bc = new BroadcastChannel('apex_formula_local_mp');
         localBcRef.current = bc;
@@ -142,6 +152,7 @@ export function StageApexFormula({
       };
     }
 
+    if (!client) return;
     const ch = client.channel(`apex-gp-${batchId}`, {
       config: { presence: { key: myTeamId } },
     });
@@ -180,7 +191,7 @@ export function StageApexFormula({
         }
       }
       for (const id of Object.keys(peersRef.current)) {
-        if (!activeIds.has(id)) {
+        if (!activeIds.has(id) && peersRef.current[id].phase !== 'finished') {
           delete peersRef.current[id];
         }
       }
@@ -222,7 +233,7 @@ export function StageApexFormula({
 
   useEffect(() => {
     pushMpStateToFrame();
-  }, [pushMpStateToFrame]);
+  }, [pushMpStateToFrame, rivals]);
 
   const handleBank = useCallback(
     async (payload: Record<string, unknown>) => {
@@ -230,8 +241,9 @@ export function StageApexFormula({
       submittedRef.current = true;
       soundEngine.playGameCue('lander-finish');
       const res = await onSubmit({ apex_run: payload });
-      if (!res?.ok) {
+      if (!res?.is_correct) {
         submittedRef.current = false;
+        frameRef.current?.contentWindow?.postMessage({ type: 'apex-formula-retry-submit' }, window.location.origin);
       }
     },
     [locked, onSubmit, submitting]
@@ -249,7 +261,7 @@ export function StageApexFormula({
         void onSubmit({ apex_run: { finished: false, timed_out: true }, stage_timeout: true });
       } else if (msg?.type === 'apex-formula-telemetry' && msg.payload) {
         const now = Date.now();
-        if (now - lastBroadcastRef.current >= 95) {
+        if (msg.payload.phase === 'finished' || now - lastBroadcastRef.current >= 95) {
           lastBroadcastRef.current = now;
           const fullPayload = {
             ...(msg.payload as Record<string, unknown>),
@@ -268,7 +280,7 @@ export function StageApexFormula({
             localBcRef.current.postMessage({ kind: 'telemetry', payload: fullPayload });
           }
         }
-      } else if (msg?.type === 'apex-formula-attack' && msg.payload) {
+      } else if (msg?.type === 'apex-formula-attack' && msg.payload && !locked && !submittedRef.current) {
         const fullAttack = {
           ...(msg.payload as Record<string, unknown>),
           fromName: teamName,
@@ -286,14 +298,16 @@ export function StageApexFormula({
     }
     window.addEventListener('message', receiveMessage);
     return () => window.removeEventListener('message', receiveMessage);
-  }, [handleBank, liveryIndex, myTeamId, onSubmit, team?.seat_no, teamName]);
+  }, [handleBank, liveryIndex, locked, myTeamId, onSubmit, team?.seat_no, teamName]);
 
-  useEffect(() => {
+  const syncToFrame = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage(
-      { type: 'apex-formula-race-sync', muted },
+      { type: 'apex-formula-race-sync', muted, paused, seconds: sharedSecondsLeft },
       window.location.origin
     );
-  }, [muted]);
+  }, [muted, paused, sharedSecondsLeft]);
+
+  useEffect(syncToFrame, [syncToFrame]);
 
   return (
     <div
@@ -303,14 +317,14 @@ export function StageApexFormula({
     >
       {clockFormatted && (
         <div className="pointer-events-none fixed top-2.5 left-4 z-30 rounded-full border border-white/20 bg-slate-950/85 px-3 py-1 font-mono text-[11px] font-bold tracking-wider text-amber-300 shadow-lg backdrop-blur-sm">
-          RACE {clockFormatted}
+          {sharedSecondsLeft === undefined ? 'Race' : 'Round'} {clockFormatted}
         </div>
       )}
       <iframe
         ref={frameRef}
         title="Apex Formula — Co-Op Combat GP"
         src={iframeSrc}
-        onLoad={pushMpStateToFrame}
+        onLoad={() => { pushMpStateToFrame(); syncToFrame(); }}
         allowFullScreen
         className="block h-full w-full border-0"
       />

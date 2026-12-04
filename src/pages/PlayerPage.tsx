@@ -35,6 +35,7 @@ import type {
   PlayerPuzzle,
   PlayerStateResponse,
   RaceEvent,
+  RaceRound,
   RivalSummary,
   SubmitAnswerResponse,
   TeamPublic,
@@ -140,6 +141,7 @@ export const PlayerPage: React.FC = () => {
     }
   });
 
+  const [round, setRound] = useState<RaceRound | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [team, setTeam] = useState<TeamPublic | null>(null);
   const [puzzles, setPuzzles] = useState<PlayerPuzzle[]>([]);
@@ -163,6 +165,7 @@ export const PlayerPage: React.FC = () => {
   const [glitchModalOpen, setGlitchModalOpen] = useState(false);
   const [glitchBusy, setGlitchBusy] = useState(false);
   const [glitchError, setGlitchError] = useState<string | null>(null);
+  const [glitchNotice, setGlitchNotice] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [stageTransition, setStageTransition] = useState<RaceStageResult | null>(null);
   const [continuing, setContinuing] = useState(false);
@@ -188,6 +191,7 @@ export const PlayerPage: React.FC = () => {
     let run: Promise<PlayerStateResponse | null> | null = null;
     run = (async (): Promise<PlayerStateResponse | null> => {
       try {
+        const requestedAt = performance.now();
         const { data, error: rpcError } = await supabase.rpc('rpc_get_player_state', {
           p_session_token: token,
         });
@@ -206,10 +210,14 @@ export const PlayerPage: React.FC = () => {
         }
 
         setBatch(res.batch);
+        setRound(res.round ?? null);
         setTeam(res.team);
         setPuzzles(res.puzzles ?? []);
         setRivals(res.rivals ?? []);
-        if (res.server_now) setServerNow(res.server_now);
+        if (res.server_now) {
+          const estimatedNow = Date.parse(res.server_now) + (performance.now() - requestedAt) / 2;
+          setServerNow(new Date(estimatedNow).toISOString());
+        }
         setSeatedCount(res.lobby?.seated_count ?? 1);
         setMaxSeats(res.lobby?.max_seats ?? res.batch.max_seats ?? 20);
         setError(null);
@@ -243,31 +251,31 @@ export const PlayerPage: React.FC = () => {
     }
   }, [sessionToken, hydrateState]);
 
+  const latestTeam = useRef(team);
+  latestTeam.current = team;
+
   // Live Supabase Realtime sync for Batch, Own Team attacks/freezes, and Race Events ticker
   useEffect(() => {
     if (!batch?.id || !sessionToken || !isSupabaseConfigured) return;
 
     const channel = subscribeToBatchRealtime(batch.id, {
-      onBatchChange: (updatedBatch) => {
-        setBatch(updatedBatch);
-        // Refresh full state when race starts or resumes
-        if (updatedBatch.status === 'RUNNING' || updatedBatch.status === 'FINISHED') {
-          void hydrateState(sessionToken, true);
-        }
+      onStatusChange: (status) => {
+        if (status === 'SUBSCRIBED') void hydrateState(sessionToken, true);
+      },
+      onBatchChange: () => {
+        void hydrateState(sessionToken, true);
       },
       onTeamChange: (updatedTeam) => {
-        if (team && updatedTeam.id === team.id) {
-          setTeam((prev) => (prev ? { ...prev, ...updatedTeam } : updatedTeam));
-          if (updatedTeam.freeze_reason === 'RED_SHELL' && updatedTeam.frozen_until) {
+        const ownTeam = latestTeam.current;
+        if (ownTeam?.id === updatedTeam.id) {
+          if (updatedTeam.freeze_reason === 'RED_SHELL' && updatedTeam.frozen_until !== ownTeam.frozen_until) {
             soundEngine.playRedShell();
           }
-          if (updatedTeam.glitch_until) {
+          if (updatedTeam.glitch_until && updatedTeam.glitch_until !== ownTeam.glitch_until) {
             soundEngine.playCodeGlitch();
           }
-        } else {
-          // Keep lobby seated count & rival scores fresh
-          void hydrateState(sessionToken, true);
         }
+        void hydrateState(sessionToken, true);
       },
       onRaceEvent: (ev: RaceEvent) => {
         setLatestTicker(ev.message);
@@ -280,16 +288,37 @@ export const PlayerPage: React.FC = () => {
     return () => unsubscribeChannel(channel);
   }, [batch?.id, sessionToken, team?.id, hydrateState]);
 
-  // Periodic 30s server clock & state resync so all PCs stay locked to the exact same timer
+  // Poll as a fallback for missed Realtime events and resync on tab wake.
   useEffect(() => {
-    if (!sessionToken || batch?.status !== 'RUNNING' || !isSupabaseConfigured) return;
-    const id = window.setInterval(() => {
-      void hydrateState(sessionToken, true);
-    }, 30000);
-    return () => window.clearInterval(id);
-  }, [sessionToken, batch?.status, hydrateState]);
+    if (!sessionToken || !batch?.id || !isSupabaseConfigured) return;
+    const refresh = () => void hydrateState(sessionToken, true);
+    const id = window.setInterval(refresh, 4000);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [sessionToken, batch?.id, hydrateState]);
 
   const clock = useServerClock(serverNow, batch?.ends_at, batch?.status, batch?.paused_at);
+  const roundClock = useServerClock(serverNow, round?.ends_at, batch?.status, batch?.paused_at);
+  const scheduled = batch?.shared_rounds === true;
+  const roundClosed = scheduled && round !== null && roundClock.remainingMs === 0;
+  const displayedClock = scheduled && round ? roundClock.formatted : clock.formatted;
+  const countdownEnded = scheduled && batch?.status === 'COUNTDOWN' &&
+    Boolean(batch.starts_at && clock.nowMs >= Date.parse(batch.starts_at));
+
+  useEffect(() => {
+    if (!scheduled || !sessionToken) return;
+    const waitingForRound = batch?.status === 'RUNNING' && round?.vault !== 4 && (!round?.ends_at || roundClosed);
+    if (!waitingForRound && !countdownEnded) return;
+    const refresh = () => void hydrateState(sessionToken, true);
+    refresh();
+    const id = window.setInterval(refresh, 750);
+    return () => window.clearInterval(id);
+  }, [scheduled, batch?.status, sessionToken, round?.ends_at, round?.vault, roundClosed, countdownEnded, hydrateState]);
 
   const freezeRemainingSec = clock.secondsUntil(team?.frozen_until);
   const glitchRemainingSec = clock.secondsUntil(team?.glitch_until);
@@ -336,6 +365,7 @@ export const PlayerPage: React.FC = () => {
     setSessionToken(null);
     setTeam(null);
     setBatch(null);
+    setRound(null);
     setPuzzles([]);
     setExpiredPuzzleId(null);
     setStageTransition(null);
@@ -346,8 +376,9 @@ export const PlayerPage: React.FC = () => {
   };
 
   const activePuzzle = useMemo(() => {
-    return puzzles.find((p) => p.status === 'OPEN') ?? null;
-  }, [puzzles]);
+    return puzzles.find((p) => p.status === 'OPEN' && (!scheduled ||
+      (p.vault === round?.vault && p.stage === round?.stage))) ?? null;
+  }, [puzzles, scheduled, round?.vault, round?.stage]);
 
   const keyFragments = getKeyFragments(puzzles);
   const raceExpired = batch?.status === 'RUNNING' && Boolean(batch.ends_at) && clock.remainingMs === 0;
@@ -356,7 +387,7 @@ export const PlayerPage: React.FC = () => {
     answer: Record<string, unknown>
   ): Promise<SubmitAnswerResponse | null> => {
     if (!supabase || !sessionToken || !activePuzzle || submitInFlight.current) return null;
-    if (raceExpired) return { ok: false, error: 'Race time expired' };
+    if (batch?.status !== 'RUNNING' || raceExpired || roundClosed) return { ok: false, error: 'The round is closed.' };
     if (retiredGame(activePuzzle)) return { ok: false, error: 'The next game is awaiting activation' };
     submitInFlight.current = true;
     soundEngine.unlock();
@@ -389,12 +420,11 @@ export const PlayerPage: React.FC = () => {
       submissionRetry.current = null;
       ++hydrationRequest.current;
       const res = data as SubmitAnswerResponse;
-      if (res.server_now) setServerNow(res.server_now);
       if (res.team) setTeam(res.team);
 
       if (!res.ok) {
         setResultBanner({ type: 'err', text: res.error ?? 'Submission rejected.' });
-        if (answer.stage_timeout === true) await hydrateState(sessionToken, true);
+        await hydrateState(sessionToken, true);
         return res;
       }
 
@@ -466,6 +496,8 @@ export const PlayerPage: React.FC = () => {
             res.first_unlock ? ' — FIRST UNLOCK BONUS: +Glitch Card +Shield!' : ''
           }${res.streak_card ? ' — 4× STREAK ? ITEM BOX!' : ''}`,
         });
+      } else if (scheduled && activePuzzle.puzzle_type === 'lapdoku' && (answer.laptops === 'miss' || res.extra?.lives_remaining !== undefined)) {
+        // LapDoku displays the remaining lives directly on its board.
       } else if (answer.stage_timeout === true) {
         setStageTransition(null);
         setResultBanner({ type: 'warn', text: res.feedback ?? 'Stage time expired — moving to next game.' });
@@ -528,6 +560,7 @@ export const PlayerPage: React.FC = () => {
   }, [advancingExpiredStage, canAdvanceTimeout, expiredPuzzleId, hydrateState, sessionToken, stageAlreadyCleared]);
 
   const handleSubmitAnswer = async (answer: Record<string, unknown>): Promise<SubmitAnswerResponse | null> => {
+    if (answer.stage_timeout === true && scheduled) return null;
     if (answer.stage_timeout === true && activePuzzle) {
       setExpiredPuzzleId(activePuzzle.question_id);
       return null;
@@ -535,6 +568,19 @@ export const PlayerPage: React.FC = () => {
     if (advancingExpiredStage) return null;
     return submitAnswer(answer);
   };
+
+  useEffect(() => {
+    if (!scheduled || !round || !stageTransition || stageTransition.questionId === activePuzzle?.question_id) return;
+    if (activePuzzle || round.vault === 4 || batch?.status === 'FINISHED') {
+      setStageTransition(null);
+      setResultBanner(null);
+    }
+  }, [scheduled, round, stageTransition, activePuzzle, batch?.status]);
+
+  useEffect(() => {
+    setResultBanner(null);
+    setGlitchNotice(null);
+  }, [round?.vault, round?.stage]);
 
   const continueRace = async () => {
     if (!sessionToken || !stageTransition || continuing) return;
@@ -566,6 +612,7 @@ export const PlayerPage: React.FC = () => {
     if (!supabase || !sessionToken) return;
     setGlitchBusy(true);
     setGlitchError(null);
+    setGlitchNotice(null);
     try {
       const { data, error: rpcError } = await supabase.rpc('rpc_use_glitch_card', {
         p_session_token: sessionToken,
@@ -588,7 +635,9 @@ export const PlayerPage: React.FC = () => {
       else soundEngine.playCodeGlitch();
 
       setGlitchModalOpen(false);
-      setResultBanner({ type: 'ok', text: res.message ?? 'Glitch Card deployed!' });
+      const message = res.message ?? 'Glitch card used';
+      setGlitchNotice(message);
+      setResultBanner({ type: 'ok', text: message });
       await hydrateState(sessionToken, true);
     } catch (err) {
       setGlitchError(err instanceof Error ? err.message : 'Failed to deploy Glitch Card.');
@@ -624,8 +673,26 @@ export const PlayerPage: React.FC = () => {
   }
 
   // Checkered Flag / Finished Lock Screen
-  const isFinished = raceExpired || batch.status === 'FINISHED' || team.status === 'FINISHED' || team.current_vault > 3;
-  if (isFinished && !stageTransition) {
+  const isFinished = batch.status === 'FINISHED' ||
+    (scheduled ? round?.vault === 4 : raceExpired || team.status === 'FINISHED' || team.current_vault > 3);
+  const holdingForRound = scheduled && !isFinished && (batch.status !== 'RUNNING' || !activePuzzle || roundClosed);
+  const readyToHold = holdingForRound && (batch.status !== 'PAUSED' || !activePuzzle || roundClosed);
+  const roundTitle = round && [
+    [], ['Robo Ignite', 'Gravity Rush', 'Mars Rover Crew', 'LapDoku', 'Triple Threat', 'Vault key'],
+    ['Slop Shift', 'Apex Formula GP'], ['Bomb Pass'],
+  ][round.vault]?.[round.stage];
+  const roundRoomId = scheduled ? `${batch.id}-${batch.starts_at}` : batch.id;
+  const waitingCard = (
+    <GlitchCardModal
+      open={glitchModalOpen && team.pending_glitch_cards > 0 && batch.status === 'RUNNING' && !roundClosed}
+      rivals={rivals}
+      busy={glitchBusy}
+      error={glitchError}
+      onClose={() => setGlitchModalOpen(false)}
+      onDeploy={handleDeployGlitch}
+    />
+  );
+  if (isFinished && (scheduled || !stageTransition)) {
     return (
       <main className="min-h-screen w-full gp-sky-backdrop flex flex-col">
         <div className="checkered-flag h-4 w-full shrink-0" aria-hidden="true" />
@@ -636,7 +703,7 @@ export const PlayerPage: React.FC = () => {
               className="mt-4 font-display text-6xl font-black italic text-slate-900"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              {raceExpired ? 'Race time expired' : 'CHECKERED FLAG!'}
+              {raceExpired && !scheduled ? 'Race time expired' : 'Checkered flag'}
             </h1>
             <p className="mt-2 text-sm font-semibold text-slate-600">
               {formatSeatCode(team.seat_no)} · {team.team_name} — Watch the Projector for the Official Podium Reveal!
@@ -654,9 +721,9 @@ export const PlayerPage: React.FC = () => {
                 </p>
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-500">VAULTS CLEARED</span>
+                <span className="text-xs font-bold text-slate-500">{scheduled ? 'VAULTS PLAYED' : 'VAULTS CLEARED'}</span>
                 <p className="mt-1 font-mono text-3xl font-black tabular-nums text-slate-900">
-                  {Math.min(3, team.current_vault > 3 ? 3 : team.current_vault - 1)} / 3
+                  {scheduled ? (round?.vault === 4 ? 3 : Math.max(0, (round?.vault ?? 1) - 1)) : Math.min(3, team.current_vault - 1)} / 3
                 </p>
               </div>
               <div>
@@ -673,7 +740,55 @@ export const PlayerPage: React.FC = () => {
     );
   }
 
-  if (stageTransition) {
+  if (scheduled && readyToHold) {
+    const lapDokuExhausted = round?.vault === 1 && round.stage === 3 &&
+      puzzles.some((p) => p.puzzle_type === 'lapdoku' && p.status === 'EXHAUSTED' && p.attempts >= 3);
+    const hasFinished = Boolean(round && (puzzles.some((p) => p.vault === round.vault && p.stage === round.stage && p.status !== 'OPEN') ||
+      team.current_vault > round.vault ||
+      (team.current_vault === round.vault && team.current_stage > round.stage)));
+    const waitContent = (
+      <>
+        <p className="race-result-notice" role="status">
+          {batch.status === 'PAUSED' ? 'The Race Director paused the round.'
+            : !round || roundClosed ? 'Syncing the next round…'
+            : lapDokuExhausted ? 'All three lives used. The next round starts when the timer ends.'
+            : hasFinished || stageTransition ? 'Your result is saved. The next round starts when the timer ends.'
+            : 'Waiting for round sync…'}
+        </p>
+        {glitchNotice && <p className="race-result-notice" role="status">{glitchNotice}</p>}
+        {round && <output className="text-4xl font-mono tabular-nums text-slate-900" role="timer" aria-label="Round time remaining">{roundClock.formatted}</output>}
+        {batch.status === 'RUNNING' && !roundClosed && team.pending_glitch_cards > 0 && team.status !== 'FINISHED' && (
+          <StageContinue onClick={() => setGlitchModalOpen(true)}>Use glitch card</StageContinue>
+        )}
+      </>
+    );
+    return (
+      <>
+        {batch.status === 'COUNTDOWN' && <LightsOutOverlay startsAtIso={batch.starts_at} serverNowIso={serverNow} playAudio={!muted} />}
+        {waitingCard}
+        {stageTransition ? (
+          <StageResult
+            title={stageTransition.completedGame}
+            earned={stageTransition.pointsDelta}
+            total={stageTransition.totalScore}
+            rank={stageTransition.rank}
+            fragments={stageTransition.fragments}
+            earnedIndex={stageTransition.earnedIndex}
+            seatNo={team.seat_no}
+            teamName={team.team_name}
+            liveryIndex={team.livery_index}
+            standings={buildStageStandings(team, rivals)}
+          >{waitContent}</StageResult>
+        ) : (
+          <RaceResultFrame title={roundTitle || 'Starting grid'} label="Live race" seatNo={team.seat_no} teamName={team.team_name}>
+            <div className="race-result-actions">{waitContent}</div>
+          </RaceResultFrame>
+        )}
+      </>
+    );
+  }
+
+  if (stageTransition && !scheduled) {
     const progress = getResultProgress(stageTransition, puzzles, isFinished);
     const next = progress.nextPuzzle;
     const syncing = continuing || submitting;
@@ -831,7 +946,7 @@ export const PlayerPage: React.FC = () => {
             <p className="text-sm text-slate-300">Use the fragments you collected across the five games.</p>
             <VaultOneKey fragments={keyFragments} />
             {resultBanner?.type === 'err' && <p role="alert" className="text-sm text-rose-200">{resultBanner.text}</p>}
-            <StageContinue disabled={submitting || keyFragments.some((fragment) => !fragment)}
+            <StageContinue disabled={batch.status !== 'RUNNING' || submitting || keyFragments.some((fragment) => !fragment)}
               onClick={() => void handleSubmitAnswer({ key: keyFragments.join('') })}>
               {submitting ? 'Opening Vault 1…' : 'Open Vault 1'}
             </StageContinue>
@@ -842,12 +957,13 @@ export const PlayerPage: React.FC = () => {
           {isGlitched && (
             <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />
           )}
-          <StageRoboIgnite key={activePuzzle.question_id}
+          <StageRoboIgnite key={`${roundRoomId}-${activePuzzle.question_id}`}
             puzzle={activePuzzle}
             vaultFragmentCount={keyFragments.filter(Boolean).length}
             team={team}
             rivals={rivals}
-            clockFormatted={clock.formatted}
+            clockFormatted={displayedClock}
+            sharedSecondsLeft={scheduled ? roundClock.remainingSec : undefined}
             starLapRemainingSec={starLapRemainingSec}
             latestTicker={latestTicker}
             muted={muted}
@@ -863,12 +979,13 @@ export const PlayerPage: React.FC = () => {
           {isGlitched && (
             <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />
           )}
-          <StageGravityRush key={activePuzzle.question_id}
+          <StageGravityRush key={`${roundRoomId}-${activePuzzle.question_id}`}
             puzzle={activePuzzle}
             vaultFragmentCount={keyFragments.filter(Boolean).length}
             team={team}
             rivals={rivals}
-            clockFormatted={clock.formatted}
+            clockFormatted={displayedClock}
+            sharedSecondsLeft={scheduled ? roundClock.remainingSec : undefined}
             starLapRemainingSec={starLapRemainingSec}
             muted={muted}
             onToggleMute={toggleMute}
@@ -881,12 +998,12 @@ export const PlayerPage: React.FC = () => {
       ) : activePuzzle?.puzzle_type === 'mars_rover_crew' ? (
         <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
           {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
-          <StageMarsRover key={activePuzzle.question_id}
+          <StageMarsRover key={`${roundRoomId}-${activePuzzle.question_id}`}
             puzzle={activePuzzle}
             team={team}
             rivals={rivals}
-            batchId={batch.id}
-            clockFormatted={clock.formatted}
+            batchId={roundRoomId}
+            clockFormatted={displayedClock}
             locked={batch.status !== 'RUNNING' || freezeRemainingSec > 0 || (glitchModalOpen && team.pending_glitch_cards > 0)}
             muted={muted}
             onToggleMute={toggleMute}
@@ -899,14 +1016,16 @@ export const PlayerPage: React.FC = () => {
         <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
           {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
           <StageLapDoku
-            key={activePuzzle.question_id}
+            key={`${roundRoomId}-${activePuzzle.question_id}`}
             boards={String(activePuzzle.public_payload.boards ?? '')}
+            livesRemaining={scheduled ? Math.max(0, 3 - activePuzzle.attempts) : undefined}
             maxPoints={activePuzzle.max_points}
             locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
             submitting={submitting}
             team={team}
             rivals={rivals}
-            clockFormatted={clock.formatted}
+            clockFormatted={displayedClock}
+            sharedSecondsLeft={scheduled ? roundClock.remainingSec : undefined}
             starLapRemainingSec={starLapRemainingSec}
             muted={muted}
             onToggleMute={toggleMute}
@@ -919,11 +1038,12 @@ export const PlayerPage: React.FC = () => {
         <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
           {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
           <StageTripleThreat
-            key={activePuzzle.question_id}
+            key={`${roundRoomId}-${activePuzzle.question_id}`}
             puzzle={activePuzzle}
             team={team}
             rivals={rivals}
-            clockFormatted={clock.formatted}
+            clockFormatted={displayedClock}
+            sharedSecondsLeft={scheduled ? roundClock.remainingSec : undefined}
             vaultFragmentCount={keyFragments.filter(Boolean).length}
             starLapRemainingSec={starLapRemainingSec}
             locked={batch.status !== 'RUNNING' || freezeRemainingSec > 0 || (glitchModalOpen && team.pending_glitch_cards > 0)}
@@ -939,12 +1059,14 @@ export const PlayerPage: React.FC = () => {
         <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
           {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
           <StageSlopShift
-            key={activePuzzle.question_id}
+            key={`${roundRoomId}-${activePuzzle.question_id}`}
             maxPoints={activePuzzle.max_points}
             locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
             submitting={submitting}
             team={team}
-            clockFormatted={clock.formatted}
+            clockFormatted={displayedClock}
+            sharedSecondsLeft={scheduled ? roundClock.remainingSec : undefined}
+            paused={batch.status !== 'RUNNING' || freezeRemainingSec > 0}
             starLapRemainingSec={starLapRemainingSec}
             muted={muted}
             onSubmit={handleSubmitAnswer}
@@ -954,14 +1076,16 @@ export const PlayerPage: React.FC = () => {
         <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
           {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
           <StageApexFormula
-            key={activePuzzle.question_id}
+            key={`${roundRoomId}-${activePuzzle.question_id}`}
             maxPoints={activePuzzle.max_points}
             locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
             submitting={submitting}
             team={team}
-            batchId={batch.id}
+            batchId={roundRoomId}
             rivals={rivals}
-            clockFormatted={clock.formatted}
+            clockFormatted={displayedClock}
+            sharedSecondsLeft={scheduled ? roundClock.remainingSec : undefined}
+            paused={batch.status !== 'RUNNING' || freezeRemainingSec > 0}
             starLapRemainingSec={starLapRemainingSec}
             muted={muted}
             onSubmit={handleSubmitAnswer}
@@ -971,11 +1095,13 @@ export const PlayerPage: React.FC = () => {
         <div className={`relative w-full flex-1 ${isGlitched ? 'code-glitch-active' : ''}`}>
           {isGlitched && <div className="code-glitch-scanlines fixed inset-0 z-30 pointer-events-none" />}
           <StageBombPass
-            key={activePuzzle.question_id}
+            key={`${roundRoomId}-${activePuzzle.question_id}`}
             puzzle={activePuzzle}
             team={team}
-            roomId={`race-${batch.id}`}
-            clockFormatted={clock.formatted}
+            roomId={`race-${roundRoomId}`}
+            clockFormatted={displayedClock}
+            sharedSecondsLeft={scheduled ? roundClock.remainingSec : undefined}
+            serverOffsetMs={clock.offsetMs}
             starLapRemainingSec={starLapRemainingSec}
             locked={submitting || freezeRemainingSec > 0 || raceExpired || batch.status !== 'RUNNING'}
             paused={batch.status !== 'RUNNING'}

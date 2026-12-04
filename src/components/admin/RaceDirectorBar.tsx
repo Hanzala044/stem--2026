@@ -52,7 +52,7 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
         p_meta: meta,
       });
       if (error) throw error;
-      const res = data as { ok: boolean; error?: string };
+      const res = data as { ok: boolean; error?: string; batch?: Batch };
       if (!res.ok) {
         setStatusMsg(res.error ?? `Action ${action} failed.`);
         return;
@@ -67,7 +67,7 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
             .rpc('rpc_admin_batch_action', {
               p_batch_id: batch.id,
               p_action: 'START_RUNNING',
-              p_meta: {},
+              p_meta: { countdown_started_at: res.batch?.starts_at },
             })
             .then(() => onRefresh());
         }, 5100);
@@ -101,7 +101,7 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
         p_reason: adjustReason.trim() || 'Race Director steward ruling',
       });
       if (error) throw error;
-      const res = data as { ok: boolean; error?: string };
+      const res = data as { ok: boolean; error?: string; batch?: Batch };
       if (!res.ok) {
         setStatusMsg(res.error ?? 'Score adjustment failed.');
       } else {

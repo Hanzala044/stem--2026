@@ -226,7 +226,7 @@ export const GameTestBench: React.FC = () => {
                 vaultFilter === 2 ? 'bg-amber-600 text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Vault 2 · Medium
+              Vault 2 · Medium ({TEST_GAMES.filter((game) => game.vault === 2).length})
             </button>
             <button
               type="button"
@@ -235,7 +235,7 @@ export const GameTestBench: React.FC = () => {
                 vaultFilter === 3 ? 'bg-rose-600 text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Vault 3 · Hard
+              Vault 3 · Hard ({TEST_GAMES.filter((game) => game.vault === 3).length})
             </button>
           </div>
 

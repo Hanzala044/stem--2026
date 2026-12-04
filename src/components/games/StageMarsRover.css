@@ -181,3 +181,46 @@
   border-color: #00e5ff;
   transform: scale(0.95);
 }
+
+.mars-screen.mars-title-screen {
+  justify-content: center;
+  align-items: flex-start;
+  padding-inline: clamp(24px, 8vw, 144px);
+  background: linear-gradient(90deg, #0d1118 0%, rgb(13 17 24 / 95%) 30%, rgb(13 17 24 / 22%) 75%);
+}
+
+.mars-title-briefing {
+  width: min(100%, 30rem);
+}
+
+.mars-launch-button,
+.mars-briefing-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mars-launch-button {
+  background: #f1dbab;
+  color: #17140e;
+}
+
+.mars-launch-button:hover { background: #ffe8b5; }
+.mars-launch-button:disabled { opacity: 0.55; cursor: default; }
+.mars-briefing-button { background: #222830; color: #fff; }
+.mars-briefing-button:hover { background: #323943; }
+
+.mars-keycap-sm {
+  min-width: 2rem;
+  height: 2rem;
+  font-size: 0.875rem;
+}
+
+.mars-touch-btn { min-height: 44px; }

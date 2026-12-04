@@ -348,7 +348,35 @@ SOFTWARE. */
             background: #94a3b8;
             border-radius: 999px;
         }
-    </style>
+        #screen-race-brief:not(.hidden) {
+        width: min(100%, 52rem);
+        margin: auto;
+        padding: 16px;
+    }
+    .lap-race-brief {
+        display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 24px;
+        padding: clamp(16px, 4vw, 32px); background: #fbfcfd;
+        border: 1px solid #cbd5e1; border-radius: 16px; color: #172736;
+    }
+    .lap-brief-copy { display: grid; gap: 12px; }
+    .lap-brief-copy h1 { font-family: Fredoka, sans-serif; font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1; font-weight: 600; }
+    .lap-brief-copy p { color: #405565; }
+    #lap-brief-meta { font: 500 0.875rem 'JetBrains Mono', monospace; }
+    #lap-brief-launch {
+        justify-self: start; min-height: 48px; border-radius: 8px;
+        padding: 0 16px; background: #a93c27; color: white; font-weight: 600;
+    }
+    #lap-brief-launch:disabled { opacity: .5; }
+    .lap-brief-board {
+        width: min(100%, 17rem); aspect-ratio: 1; align-self: center;
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+        border: 2px solid #172736; background: #172736; border-radius: 8px; overflow: hidden;
+    }
+    @media (max-width: 550px) {
+        .lap-race-brief { grid-template-columns: 1fr; }
+        .lap-brief-board { width: min(100%, 9rem); }
+    }
+</style>
 </head>
 <body class="h-[100dvh] w-screen overflow-hidden flex flex-col relative">
 
@@ -625,6 +653,19 @@ SOFTWARE. */
                         </form>
                     </div>
                 </div>
+            </div>
+        </section>
+
+        <section id="screen-race-brief" class="hidden" aria-labelledby="race-brief-title">
+            <div class="lap-race-brief">
+                <div class="lap-brief-copy">
+                    <p id="lap-brief-seat"></p>
+                    <h1 id="race-brief-title">LapDoku</h1>
+                    <p>Place one laptop in each row, column, and color zone. Laptops cannot touch, including diagonally.</p>
+                    <p id="lap-brief-meta"></p>
+                    <button id="lap-brief-launch" onclick="GameController.startDirectlyOfficial()" disabled>Open the first grid</button>
+                </div>
+                <div class="lap-brief-board" id="lap-brief-board" aria-hidden="true"></div>
             </div>
         </section>
 
@@ -1539,6 +1580,10 @@ SOFTWARE. */
             board: [],
             history: [],
             lives: 3,
+            sharedRound: HASH_PARAMS.get('shared') === '1',
+            sharedTime: null,
+            raceLocked: HASH_PARAMS.get('shared') === '1',
+            missPending: false,
             hintsLeft: 1,
             stageTimeLeft: STAGE_DURATION_SEC,
             levelStartTimeLeft: STAGE_DURATION_SEC,
@@ -1572,12 +1617,53 @@ SOFTWARE. */
                 }
 
                 window.addEventListener('message', (event) => {
-                    if (event.origin !== location.origin) return;
+                    if (event.origin !== location.origin || event.source !== parent) return;
+                    if (event.data?.type === 'lapdoku-answer-result') {
+                        const result = event.data;
+                        if (result.laptops === 'miss') {
+                            this.missPending = false;
+                            if (typeof result.lives === 'number') this.lives = result.lives;
+                            if (!result.ok) this.setStatus('Life update did not reach race control. Try that move again.', 'error');
+                            if (this.levelActive) this.renderHUD();
+                        } else if (!result.correct) {
+                            const claim = document.getElementById('btn-final-claim');
+                            const next = document.getElementById('lc-next-btn');
+                            if (claim) {
+                                claim.disabled = false;
+                                const label = claim.querySelectorAll('span')[1];
+                                if (label) label.textContent = 'Submit grid';
+                            }
+                            if (next) {
+                                next.disabled = false;
+                                next.textContent = 'Submit grid';
+                            }
+                        }
+                        return;
+                    }
                     if (event.data?.type === 'lapdoku-set-muted' || event.data?.type === 'lapdoku-race-sync') {
                         if (typeof event.data.muted === 'boolean') {
                             SoundEngine.enabled = !event.data.muted;
                             const icon = document.getElementById('sound-icon');
                             if (icon) icon.textContent = SoundEngine.enabled ? '🔊' : '🔇';
+                        }
+                        this.raceLocked = Boolean(event.data.locked);
+                        if (this.sharedRound && typeof event.data.seconds === 'number') {
+                            const before = this.stageTimeLeft;
+                            this.sharedTime = event.data.seconds;
+                            this.stageTimeLeft = this.sharedTime;
+                            const clock = `${Math.floor(this.sharedTime / 60)}:${String(this.sharedTime % 60).padStart(2, '0')}`;
+                            document.getElementById('lap-brief-meta').textContent =
+                                `${clock} remaining · ${event.data.lives ?? this.lives} lives`;
+                            document.getElementById('lap-brief-launch').disabled = this.raceLocked || this.sharedTime <= 0;
+                            if (typeof event.data.lives === 'number') this.lives = event.data.lives;
+                            if (this.levelActive && !LEVELS[this.levelIndex].isPractice) {
+                                this.timeLeft = this.sharedTime;
+                                this.renderHUD();
+                                this.renderTimer();
+                                if (this.stageTimeLeft !== before && this.stageTimeLeft > 0 && this.stageTimeLeft <= 10) {
+                                    SoundEngine.playTick();
+                                }
+                            }
                         }
                         if (Array.isArray(event.data.standings)) {
                             this.liveStandings = event.data.standings;
@@ -1642,7 +1728,19 @@ SOFTWARE. */
                     // Dynamically resize puzzle board whenever viewport changes
                     window.addEventListener('resize', () => this.fitBoardToViewport());
 
-                    // Launch straight into Level 1 (5x5) just like Robo-Ignite & Gravity Rush
+                    if (this.sharedRound) {
+                        const palette = ['#d0dcee', '#e9b9ae', '#f0deab', '#a9cdb7', '#c3b9da'];
+                        document.getElementById('lap-brief-seat').textContent = `${seatLabel} · ${teamName}`;
+                        const preview = document.getElementById('lap-brief-board');
+                        for (const region of this.raceBoards?.[0] ?? '') {
+                            const cell = document.createElement('span');
+                            cell.style.backgroundColor = palette[Number(region)];
+                            preview.append(cell);
+                        }
+                        this.showScreen('race-brief');
+                        return;
+                    }
+
                     this.resetSessionStats();
                     this.showScreen('play');
                     this.startLevel(1);
@@ -1684,6 +1782,7 @@ SOFTWARE. */
             },
 
             startDirectlyOfficial() {
+                if (this.sharedRound && (this.raceLocked || this.sharedTime <= 0 || this.lives <= 0)) return;
                 SoundEngine.init();
                 const nameInput = document.getElementById('input-name');
                 const clsInput = document.getElementById('input-class');
@@ -1703,9 +1802,9 @@ SOFTWARE. */
                 this.setInputMode('cycle');
                 this.totalScore = 0;
                 this.levelScoreStart = 0;
-                this.stageTimeLeft = STAGE_DURATION_SEC;
-                this.levelStartTimeLeft = STAGE_DURATION_SEC;
-                this.timeLeft = STAGE_DURATION_SEC;
+                this.stageTimeLeft = this.sharedTime ?? STAGE_DURATION_SEC;
+                this.levelStartTimeLeft = this.stageTimeLeft;
+                this.timeLeft = this.stageTimeLeft;
                 this.totalTimeUsed = 0;
                 this.levelsCleared = 0;
                 this.stats = {
@@ -1721,7 +1820,7 @@ SOFTWARE. */
             },
 
             showScreen(name) {
-                ['screen-start', 'screen-play', 'screen-final'].forEach(id => {
+                ['screen-start', 'screen-race-brief', 'screen-play', 'screen-final'].forEach(id => {
                     document.getElementById(id).classList.add('hidden');
                 });
                 document.getElementById(`screen-${name}`).classList.remove('hidden');
@@ -1751,7 +1850,7 @@ SOFTWARE. */
                 }
                 this.board = Array.from({ length: cfg.size }, () => new Array(cfg.size).fill(0));
                 this.history = [];
-                this.lives = 3;
+                if (!this.sharedRound) this.lives = 3;
                 this.hintsLeft = 1;
                 if (cfg.isPractice) {
                     this.timeLeft = 0;
@@ -1777,6 +1876,7 @@ SOFTWARE. */
             startTimer() {
                 this.stopTimer();
                 this.renderTimer();
+                if (this.sharedRound) return;
                 this.timerInterval = setInterval(() => {
                     if (!this.levelActive) return;
                     this.stageTimeLeft = Math.max(0, this.stageTimeLeft - 1);
@@ -1789,6 +1889,7 @@ SOFTWARE. */
                     if (this.stageTimeLeft <= 0) {
                         this.stopTimer();
                         this.handleLevelFail('5:00 stage time expired!');
+                        if (this.isRaceEmbed && parent !== window) parent.postMessage({ type: 'lapdoku-expired' }, location.origin);
                     }
                 }, 1000);
             },
@@ -1954,7 +2055,7 @@ SOFTWARE. */
             },
 
             handleCellClick(r, c, evt) {
-                if (!this.levelActive) return;
+                if (!this.levelActive || this.raceLocked || this.missPending || this.lives <= 0) return;
                 SoundEngine.init();
                 const current = this.board[r][c];
                 if (current === 2) return; // Verified laptops stay locked
@@ -2034,7 +2135,12 @@ SOFTWARE. */
                     this.board[r][c] = 0;
                     this.updateCellVisual(r, c);
 
-                    this.lives--;
+                    if (this.sharedRound) {
+                        this.missPending = true;
+                        parent.postMessage({ type: 'lapdoku-miss' }, location.origin);
+                    } else {
+                        this.lives--;
+                    }
                     if (!cfg.isPractice) {
                         const penalty = Math.min(50, this.totalScore);
                         this.totalScore -= penalty;
@@ -2254,9 +2360,6 @@ SOFTWARE. */
                     retryBtn.innerHTML = this.stageTimeLeft <= 0
                         ? `<span>🔄</span><span>Restart 5:00 Run (Level 1)</span>`
                         : `<span>🔄</span><span>Retry Level</span>`;
-                }
-                if (this.isRaceEmbed && parent !== window && this.stageTimeLeft > 0) {
-                    parent.postMessage({ type: 'lapdoku-breakdown' }, location.origin);
                 }
                 this.openModal('modal-level-failed');
             },

@@ -844,7 +844,40 @@
                 height: 104px;
             }
         }
-    </style>
+        #title-screen {
+        background: linear-gradient(90deg, #111612e8, #111612a3 55%, #11161240);
+    }
+    #title-screen .title-content {
+        background: #171d18;
+        border-color: #ffffff24;
+        box-shadow: none;
+    }
+    #title-screen .main-title {
+        font-size: clamp(3rem, 9vw, 5rem);
+        text-shadow: none;
+    }
+    #title-screen .main-title span { color: #eff1e9; text-shadow: none; }
+    #title-screen .control-card, #title-screen .rules-box {
+        background: #252c25;
+        border: 1px solid #ffffff20;
+        box-shadow: none;
+    }
+    #title-screen .keycap {
+        font-size: 0.875rem;
+        min-height: 28px;
+        background: #131813;
+        color: #f7f9ee;
+        border-color: #ffffff32;
+    }
+    #title-screen .btn-lime {
+        min-height: 48px;
+        border-radius: 8px;
+        background: #cedc9c;
+        color: #1d2416;
+        box-shadow: none;
+        text-shadow: none;
+    }
+</style>
 </head>
 <body>
     <!-- 3D Viewport -->
@@ -871,12 +904,12 @@
         <div class="hazard-tape"></div>
 
         <div class="title-content">
-            <div id="title-eyebrow" class="eyebrow">GOBLIN INDUSTRIAL LOGISTICS PRESENTS</div>
+            <div id="title-eyebrow" class="eyebrow">Factory briefing</div>
             <h1 class="main-title">
-                <span class="title-slop">SLOP</span><span class="title-shift">SHIFT</span>
+                <span class="title-slop">Slop </span><span class="title-shift">Shift</span>
             </h1>
             <p class="tagline">
-                Two workers. One unstable vat. Zero safety inspections. Get the glowing slop to shipping before the whistle blows.
+                Carry the vat through the factory together and deliver it to the shipping bay.
             </p>
 
             <!-- Control Cards -->
@@ -931,7 +964,7 @@
 
             <!-- Start Button & Volume -->
             <div class="start-actions">
-                <button id="btn-clock-in" class="btn-lime">CLOCK IN</button>
+                <button id="btn-clock-in" class="btn-lime">Clock in</button>
                 <div class="volume-box">
                     <label for="volume-slider">
                         <span>FACTORY VOLUME</span>
@@ -942,7 +975,7 @@
             </div>
 
             <div class="title-footer">
-                ESCAPE PAUSES / SOUND BEGINS AFTER YOU CLOCK IN / COOPERATION TECHNICALLY MANDATORY
+                Press Esc for the pause menu
             </div>
         </div>
 
@@ -3963,7 +3996,7 @@
                 if (RACE_EMBED) {
                     const eyebrow = document.getElementById('title-eyebrow');
                     if (eyebrow) {
-                        eyebrow.textContent = `VAULT 2 · MEDIUM GAME 1 // ${RACE_SEAT || 'PC-01'} • ${RACE_TEAM || 'RACER'} (7:00 SHIFT)`;
+                        eyebrow.textContent = `Factory briefing · ${RACE_SEAT || 'PC-01'}`;
                     }
                     document.getElementById('btn-pause-title')?.classList.add('hidden');
                     document.getElementById('btn-pause-restart')?.classList.add('hidden');
@@ -3972,8 +4005,17 @@
                 }
 
                 window.addEventListener('message', (event) => {
-                    if (event.origin !== location.origin) return;
+                    if (event.origin !== location.origin || event.source !== parent) return;
+                    if (event.data?.type === 'slop-shift-retry-submit') {
+                        const button = document.getElementById('btn-win-retry');
+                        if (button) { button.disabled = false; button.textContent = 'Retry score submission'; }
+                    }
                     if (event.data?.type === 'slop-shift-race-sync' && typeof event.data.muted === 'boolean') {
+                        GameEngine.racePaused = Boolean(event.data.paused);
+                        if (typeof event.data.seconds === 'number') {
+                            GameEngine.sharedTime = event.data.seconds;
+                            GameEngine.timeLeft = GameEngine.sharedTime;
+                        }
                         if (AudioModule.muted !== event.data.muted) {
                             const muted = AudioModule.toggleMute();
                             this.el.soundBtn.classList.toggle('muted', muted);
@@ -4240,6 +4282,8 @@
 
             // Shift State
             timeLeft: TUNE.shiftDuration,
+            sharedTime: null,
+            racePaused: false,
             lastAlarmSec: 31,
             checkpoint: 1,
             samplesCollected: 0,
@@ -4326,7 +4370,7 @@
                 AudioModule.setAmbientActive(true);
                 InputModule.clearAll();
 
-                this.timeLeft = TUNE.shiftDuration;
+                this.timeLeft = this.sharedTime ?? TUNE.shiftDuration;
                 this.lastAlarmSec = 31;
                 this.checkpoint = 1;
                 this.samplesCollected = 0;
@@ -4412,7 +4456,7 @@
                 const frameDt = Math.min((now - this.lastFrameTime) / 1000, 0.1);
                 this.lastFrameTime = now;
 
-                if (this.state === 'playing') {
+                if (this.state === 'playing' && !this.racePaused) {
                     this.accumulator += frameDt;
                     while (this.accumulator >= TUNE.fixedDt) {
                         this.fixedStep(TUNE.fixedDt);
@@ -4439,7 +4483,7 @@
                 this.elapsed += dt;
 
                 // 1. Shift Countdown Timer
-                this.timeLeft = Math.max(0, this.timeLeft - dt);
+                this.timeLeft = this.sharedTime ?? Math.max(0, this.timeLeft - dt);
                 if (this.timeLeft <= 30 && this.timeLeft > 0) {
                     const wholeSec = Math.ceil(this.timeLeft);
                     if (wholeSec < this.lastAlarmSec) {
@@ -4519,7 +4563,7 @@
                     const fell = w1.pos.y < -3.6 || w2.pos.y < -3.6 || VatModule.pos.y < -3.4;
                     if (fell) {
                         this.respawnCooldown = 1.0;
-                        this.timeLeft = Math.max(0, this.timeLeft - TUNE.respawnTimePenalty);
+                        if (this.sharedTime === null) this.timeLeft = Math.max(0, this.timeLeft - TUNE.respawnTimePenalty);
                         VatModule.payload = Math.max(0, VatModule.payload - TUNE.respawnPayloadPenalty);
                         AudioModule.playClank(1.1);
                         AudioModule.playSplash(1.0);
@@ -4536,7 +4580,7 @@
 
                         this._resetShiftEntities(false);
                         const cpLabel = this.checkpoint >= 2 ? 'CENTER CP' : 'START';
-                        HUDModule.showBanner(`HAZARD FALL! RESPAWN AT ${cpLabel} (-${TUNE.respawnTimePenalty}s)`, true, 2.4);
+                        HUDModule.showBanner(`HAZARD FALL! RESPAWN AT ${cpLabel} ${this.sharedTime === null ? `(-${TUNE.respawnTimePenalty}s)` : ''}`, true, 2.4);
                     }
                 }
 

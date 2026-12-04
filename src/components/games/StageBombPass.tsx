@@ -49,6 +49,8 @@ export interface StageBombPassProps {
   roomId: string;
   practiceCode?: string;
   clockFormatted: string;
+  sharedSecondsLeft?: number;
+  serverOffsetMs?: number;
   starLapRemainingSec?: number;
   locked?: boolean;
   paused?: boolean;
@@ -107,6 +109,8 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   roomId,
   practiceCode,
   clockFormatted,
+  sharedSecondsLeft,
+  serverOffsetMs = 0,
   starLapRemainingSec = 0,
   locked = false,
   paused = false,
@@ -144,7 +148,13 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   const [inviteCopied, setInviteCopied] = useState(false);
   const [scoreSaved, setScoreSaved] = useState(false);
   const [connectionId] = useState(createBombRoomToken);
-  const joinedAt = useRef(Date.now());
+  const serverOffset = useRef(serverOffsetMs);
+  serverOffset.current = serverOffsetMs;
+  const raceNow = useCallback(() => Date.now() + serverOffset.current, []);
+  const joinedAt = useRef(raceNow());
+  const sharedClock = useRef(sharedSecondsLeft);
+  sharedClock.current = sharedSecondsLeft;
+  const usesSharedClock = sharedSecondsLeft !== undefined;
   const peersRef = useRef<BombPeer[]>([]);
   const disconnectedAtRef = useRef(new Map<string, number>());
   const hostIdRef = useRef<string | null>(null);
@@ -213,7 +223,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     const tier = state.roundNumber >= 4 || state.roundPasses >= 6 ? 3 : state.roundNumber >= 2 ? 2 : 1;
     const ch = generateBombChallenge(lastChallengeTypeRef.current, tier);
     lastChallengeTypeRef.current = ch.type;
-    challengeStartRef.current = Date.now();
+    challengeStartRef.current = raceNow();
     return { activeChallenge: ch, holderChallengeLabel: getChallengeShortLabel(ch.type) };
   }, []);
 
@@ -221,7 +231,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     (senderId: string, targetId: string) => {
       const cur = stateRef.current;
       if (pausedRef.current || cur.phase !== 'PLAYING' || cur.isPassing || cur.bombHolderId !== senderId) return;
-      if (Date.now() >= cur.fuseEndsAt) {
+      if (raceNow() >= cur.fuseEndsAt) {
         broadcastState(eliminateBombHolder(cur, 'fuse'));
         return;
       }
@@ -230,12 +240,12 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       if (!sender || !target || !peersRef.current.some((player) => player.id === targetId)) return;
 
       const transfer: BombPassingTransfer = {
-        id: `xfer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `xfer_${raceNow()}_${Math.random().toString(36).slice(2, 6)}`,
         fromId: sender.id,
         fromName: sender.name,
         toId: target.id,
         toName: target.name,
-        startedAt: Date.now(),
+        startedAt: raceNow(),
         durationMs: TRANSFER_DURATION_MS,
       };
 
@@ -251,7 +261,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       };
       broadcastState(next);
     },
-    [broadcastState]
+    [broadcastState, raceNow]
   );
 
   const handleChallengeSubmitHost = useCallback(
@@ -262,14 +272,14 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
         return;
       }
       if (cur.challengeCompleted) return;
-      if (Date.now() >= cur.fuseEndsAt) {
+      if (raceNow() >= cur.fuseEndsAt) {
         broadcastState(eliminateBombHolder(cur, 'fuse'));
         return;
       }
 
       const { solved } = validateBombChallenge(cur.activeChallenge, answer);
       if (solved) {
-        const solveMs = Math.max(150, Date.now() - challengeStartRef.current);
+        const solveMs = Math.max(150, raceNow() - challengeStartRef.current);
         const next: BombRoomState = {
           ...cur,
           players: cur.players.map((p) =>
@@ -289,7 +299,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
         broadcastState(eliminateBombHolder(cur, 'wrong_answer'));
       }
     },
-    [broadcastState]
+    [broadcastState, raceNow]
   );
 
   useEffect(() => {
@@ -329,13 +339,14 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
         if (player.isEliminated || memberIds.has(player.id)) {
           disconnectedAtRef.current.delete(player.id);
         } else if (!disconnectedAtRef.current.has(player.id)) {
-          disconnectedAtRef.current.set(player.id, Date.now());
+          disconnectedAtRef.current.set(player.id, raceNow());
         }
       }
-      const finishedRaceMatch = !practiceCode && latest.phase === 'GAME_OVER' &&
+      const finishedRaceMatch = !usesSharedClock && !practiceCode && latest.phase === 'GAME_OVER' &&
         latest.players.every((player) => !memberIds.has(player.id));
       const current = finishedRaceMatch ? initialRoom.current : latest;
-      const newcomers = peers
+      const newcomers = (usesSharedClock && current.phase === 'LOBBY' &&
+        (sharedClock.current ?? durationSec) < durationSec - 20 ? [] : peers)
         .filter(({ id }) => !current.players.some((player) => player.id === id))
         .map(({ id, name, seatNo }, index) => {
           // Practice entrants have no assigned racing seat. Use lobby order for their characters.
@@ -345,7 +356,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       if (current.phase === 'LOBBY' || (current.phase === 'COUNTDOWN' && current.roundNumber === 1)) {
         const players = [...current.players.filter((player) => memberIds.has(player.id)), ...newcomers];
         broadcastState({ ...current, players, phase: players.length < 2 ? 'LOBBY' : current.phase });
-      } else if (!practiceCode && current.phase !== 'GAME_OVER') {
+      } else if (!usesSharedClock && !practiceCode && current.phase !== 'GAME_OVER') {
         broadcastState({ ...current, players: [...current.players, ...newcomers] });
       } else {
         broadcastState(current);
@@ -398,12 +409,12 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       hostIdRef.current = null;
       void client.removeChannel(ch);
     };
-  }, [broadcastState, connectionId, executeTransfer, handleChallengeSubmitHost, myId, practiceCode, roomId, team.seat_no, team.team_name]);
+  }, [broadcastState, connectionId, executeTransfer, handleChallengeSubmitHost, myId, practiceCode, roomId, team.seat_no, team.team_name, durationSec, raceNow, usesSharedClock]);
 
   const startMatch = useCallback(() => {
     const current = stateRef.current;
     if (!isHostRef.current || pausedRef.current || current.phase !== 'LOBBY' || current.players.length < 2) return;
-    broadcastState({ ...current, phase: 'COUNTDOWN', countdownValue: 3, stageSecondsLeft: durationSec });
+    broadcastState({ ...current, phase: 'COUNTDOWN', countdownValue: 3, stageSecondsLeft: sharedClock.current ?? durationSec });
   }, [broadcastState, durationSec]);
 
   const { phase, countdownValue, bombHolderId, isPassing } = roomState;
@@ -424,14 +435,14 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
 
   useEffect(() => {
     if (paused) {
-      pausedAtRef.current ??= Date.now();
+      pausedAtRef.current ??= raceNow();
       return;
     }
     const pausedAt = pausedAtRef.current;
     pausedAtRef.current = null;
     const latest = stateRef.current;
     if (!isHost || pausedAt === null || latest.phase !== 'PLAYING') return;
-    const delay = Date.now() - pausedAt;
+    const delay = raceNow() - pausedAt;
     challengeStartRef.current += delay;
     const transfer = latest.passingTransfer;
     broadcastState({
@@ -439,10 +450,10 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       fuseEndsAt: latest.fuseEndsAt + delay,
       passingTransfer: transfer ? { ...transfer, startedAt: transfer.startedAt + delay } : null,
     });
-  }, [broadcastState, isHost, paused]);
+  }, [broadcastState, isHost, paused, raceNow]);
 
   useEffect(() => {
-    if (!isHost || paused || inLobby || matchFinished) return;
+    if (!isHost || paused || inLobby || matchFinished || usesSharedClock) return;
 
     const deadline = performance.now() + stateRef.current.stageSecondsLeft * 1000;
     const timer = window.setInterval(() => {
@@ -455,13 +466,29 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
         ...latest,
         stageSecondsLeft: secondsLeft,
         fuseEndsAt: secondsLeft === 0
-          ? Math.min(latest.fuseEndsAt, Date.now() + OVERTIME_FUSE_MS)
+          ? Math.min(latest.fuseEndsAt, raceNow() + OVERTIME_FUSE_MS)
           : latest.fuseEndsAt,
       });
     }, 200);
 
     return () => window.clearInterval(timer);
-  }, [broadcastState, inLobby, isHost, matchFinished, paused]);
+  }, [broadcastState, inLobby, isHost, matchFinished, paused, raceNow, usesSharedClock]);
+
+  useEffect(() => {
+    if (!isHost || paused || inLobby || matchFinished || sharedSecondsLeft === undefined) return;
+    const latest = stateRef.current;
+    if (sharedSecondsLeft <= 3) {
+      const [leader, runnerUp] = rankPlayers(latest.players.filter((player) => !player.isEliminated));
+      const tied = leader && runnerUp && leader.roundsSurvived === runnerUp.roundsSurvived &&
+        leader.challengesSolved === runnerUp.challengesSolved;
+      broadcastState({
+        ...latest, phase: 'GAME_OVER', stageSecondsLeft: sharedSecondsLeft,
+        winnerId: tied ? null : leader?.id ?? null, isPassing: false, passingTransfer: null,
+      });
+    } else if (latest.stageSecondsLeft !== sharedSecondsLeft) {
+      broadcastState({ ...latest, stageSecondsLeft: sharedSecondsLeft });
+    }
+  }, [broadcastState, inLobby, isHost, matchFinished, paused, sharedSecondsLeft]);
 
   useEffect(() => {
     if (!isHost || paused) return;
@@ -484,7 +511,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
             phase: 'PLAYING',
             countdownValue: 0,
             bombHolderId: firstHolder.id,
-            fuseEndsAt: Date.now() + fuseMs,
+            fuseEndsAt: raceNow() + fuseMs,
             fuseDurationMs: fuseMs,
             isPassing: false,
             passingTransfer: null,
@@ -507,7 +534,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       const iv = window.setInterval(() => {
         const latest = stateRef.current;
         if (latest.phase !== 'PLAYING') return;
-        const now = Date.now();
+        const now = raceNow();
         const transfer = latest.passingTransfer;
         if (transfer) {
           if (now < transfer.startedAt + transfer.durationMs) return;
@@ -559,7 +586,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       }, EXPLOSION_DURATION_MS);
       return () => window.clearTimeout(t);
     }
-  }, [assignChallengeForHolder, broadcastState, countdownValue, isHost, paused, phase]);
+  }, [assignChallengeForHolder, broadcastState, countdownValue, isHost, paused, phase, raceNow]);
 
   // =========================================================================
   // AUDIO, MUSIC, FLIGHT TRAIL & AUTO-SUBMIT
@@ -630,13 +657,13 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   }, [roomState.bombHolderId, roomState.isPassing, roomState.phase]);
 
   useEffect(() => {
-    if (roomState.phase !== 'PLAYING' || roomState.isPassing) return;
+    if (paused || roomState.phase !== 'PLAYING' || roomState.isPassing) return;
     const intervals = [950, 620, 400, 240];
     const id = window.setInterval(() => {
       bombPassSound.playTick(roomState.tensionLevel);
     }, intervals[roomState.tensionLevel]);
     return () => window.clearInterval(id);
-  }, [roomState.isPassing, roomState.phase, roomState.tensionLevel]);
+  }, [paused, roomState.isPassing, roomState.phase, roomState.tensionLevel]);
 
   useEffect(() => {
     if (roomState.challengeCompleted && !prevCompletedRef.current && roomState.bombHolderId === myId) {
@@ -662,7 +689,6 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       prevTransferIdRef.current = transfer.id;
     }
     let rafId = 0;
-    const started = performance.now();
     const trail: Array<{ x: number; y: number; opacity: number }> = [];
     const step = () => {
       const arenaEl = arenaRef.current;
@@ -679,7 +705,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       const sy = fRect.top - aRect.top + fRect.height / 2;
       const ex = tRect.left - aRect.left + tRect.width / 2;
       const ey = tRect.top - aRect.top + tRect.height / 2;
-      const elapsed = performance.now() - started;
+      const elapsed = (pausedAtRef.current ?? raceNow()) - transfer.startedAt;
       const rawT = Math.min(1, Math.max(0, elapsed / transfer.durationMs));
       const t = 1 - Math.pow(1 - rawT, 2);
       const x = sx + (ex - sx) * t;
@@ -695,7 +721,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     };
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [roomState.isPassing, roomState.passingTransfer]);
+  }, [raceNow, roomState.isPassing, roomState.passingTransfer]);
 
   // Auto-submit on GAME_OVER
   const me = roomState.players.find((p) => p.id === myId);
@@ -731,9 +757,9 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     }
     const t = window.setTimeout(() => {
       void submitMatch();
-    }, 5500);
+    }, usesSharedClock ? 0 : 5500);
     return () => window.clearTimeout(t);
-  }, [roomState.phase, submitMatch]);
+  }, [roomState.phase, submitMatch, usesSharedClock]);
 
   // Actions from local UI (either handle directly as Host or send over channel)
   const submitChallengeAction = useCallback(
@@ -804,7 +830,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     return 'waiting';
   };
 
-  const secLeft = roomState.stageSecondsLeft;
+  const secLeft = sharedSecondsLeft ?? roomState.stageSecondsLeft;
   const stageClockStr = `${String(Math.floor(secLeft / 60)).padStart(2, '0')}:${String(
     secLeft % 60
   ).padStart(2, '0')}`;
@@ -820,8 +846,10 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   const transfer = roomState.passingTransfer;
   const canChooseTarget = isHolding && roomState.challengeCompleted && !locked;
 
+  const entryClosed = usesSharedClock && inLobby && !isParticipant && secLeft < durationSec - 20;
   const waitingTitle = connection === 'offline' ? 'Connection interrupted'
     : connection === 'connecting' ? 'Connecting to the room'
+    : entryClosed ? 'Entry window closed'
     : roomState.players.length < 2 ? 'Waiting for another team'
     : 'Ready for the bomb';
 
@@ -931,7 +959,9 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
             <h2>{waitingTitle}</h2>
             <p>
               {connection === 'offline' ? 'Check your connection. The game will resume syncing when you reconnect.'
-                : practiceCode ? 'Share the invite so your opponents can join.' : 'The match starts when two teams reach Bomb Pass.'}
+                : practiceCode ? 'Share the invite so your opponents can join.'
+                : entryClosed ? 'Stay here for the final standings.'
+                : 'The match starts once two teams are ready.'}
             </p>
             {practiceCode && (
               <>

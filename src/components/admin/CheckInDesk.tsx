@@ -31,7 +31,6 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
 }) => {
   // Create Batch form
   const [newBatchLabel, setNewBatchLabel] = useState('');
-  const [newBatchDurationMin, setNewBatchDurationMin] = useState(36);
   const [creatingBatch, setCreatingBatch] = useState(false);
 
   // Team Check-In form
@@ -60,7 +59,6 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
           label: newBatchLabel.trim(),
           status: 'LOBBY',
           max_seats: 20,
-          duration_sec: Math.max(60, newBatchDurationMin * 60),
         })
         .select('*')
         .single();
@@ -212,15 +210,7 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
               placeholder="e.g. Batch 1 — 10:00 AM"
               className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-600 focus:outline-none"
             />
-            <input
-              type="number"
-              min={5}
-              max={60}
-              value={newBatchDurationMin}
-              onChange={(e) => setNewBatchDurationMin(Number(e.target.value) || 36)}
-              title="Race duration in minutes"
-              className="w-20 rounded-lg border border-slate-300 px-2.5 py-2 text-center font-mono text-sm font-bold tabular-nums focus:border-rose-600 focus:outline-none"
-            />
+            <span className="self-center text-sm text-slate-500">55 min</span>
             <button
               type="submit"
               disabled={creatingBatch}
@@ -231,7 +221,7 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
             </button>
           </div>
           <p className="text-[11px] text-slate-500">
-            Duration defaults to 36 minutes (40-min max session including Grid Lineup &amp; Podium).
+            A live race runs for 55 minutes, plus check-in and the podium.
           </p>
         </form>
 

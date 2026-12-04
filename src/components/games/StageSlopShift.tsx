@@ -9,6 +9,8 @@ interface StageSlopShiftProps {
   submitting?: boolean;
   team?: TeamPublic;
   clockFormatted?: string;
+  sharedSecondsLeft?: number;
+  paused?: boolean;
   starLapRemainingSec?: number;
   muted?: boolean;
   onSubmit: (answer: Record<string, unknown>) => Promise<SubmitAnswerResponse | null>;
@@ -20,6 +22,8 @@ export function StageSlopShift({
   submitting = false,
   team,
   clockFormatted,
+  sharedSecondsLeft,
+  paused = false,
   starLapRemainingSec = 0,
   muted = false,
   onSubmit,
@@ -47,8 +51,9 @@ export function StageSlopShift({
       submittedRef.current = true;
       soundEngine.playGameCue('lander-finish');
       const res = await onSubmit({ slop_run: payload });
-      if (!res?.ok) {
+      if (!res?.is_correct) {
         submittedRef.current = false;
+        frameRef.current?.contentWindow?.postMessage({ type: 'slop-shift-retry-submit' }, window.location.origin);
       }
     },
     [locked, onSubmit, submitting]
@@ -70,12 +75,14 @@ export function StageSlopShift({
     return () => window.removeEventListener('message', receiveMessage);
   }, [handleBank, onSubmit]);
 
-  useEffect(() => {
+  const syncToFrame = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage(
-      { type: 'slop-shift-race-sync', muted },
+      { type: 'slop-shift-race-sync', muted, paused, seconds: sharedSecondsLeft },
       window.location.origin
     );
-  }, [muted]);
+  }, [muted, paused, sharedSecondsLeft]);
+
+  useEffect(syncToFrame, [syncToFrame]);
 
   return (
     <div
@@ -85,13 +92,14 @@ export function StageSlopShift({
     >
       {clockFormatted && (
         <div className="pointer-events-none fixed top-2.5 left-1/2 -translate-x-1/2 z-30 rounded-full border border-white/20 bg-slate-950/85 px-3 py-1 font-mono text-[11px] font-bold tracking-wider text-amber-300 shadow-lg backdrop-blur-sm">
-          RACE {clockFormatted}
+          {sharedSecondsLeft === undefined ? 'Race' : 'Round'} {clockFormatted}
         </div>
       )}
       <iframe
         ref={frameRef}
         title="Slop Shift — Goblin Industrial Logistics"
         src={iframeSrc}
+        onLoad={syncToFrame}
         allowFullScreen
         className="block h-full w-full border-0"
       />

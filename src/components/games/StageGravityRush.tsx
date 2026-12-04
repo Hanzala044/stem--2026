@@ -77,6 +77,7 @@ export interface StageGravityRushProps {
   team: TeamPublic;
   rivals: RivalSummary[];
   clockFormatted: string;
+  sharedSecondsLeft?: number;
   vaultFragmentCount?: number;
   starLapRemainingSec?: number;
   muted?: boolean;
@@ -317,6 +318,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   team,
   rivals,
   clockFormatted,
+  sharedSecondsLeft,
   vaultFragmentCount,
   starLapRemainingSec = 0,
   muted = false,
@@ -345,7 +347,8 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
 
   const [screen, setScreen] = useState<'title' | 'setup' | 'flying' | 'quiz' | 'touchdown'>('title');
   const [showPlanetModal, setShowPlanetModal] = useState(false);
-  const [stageSecondsLeft, setStageSecondsLeft] = useState(GRAVITY_STAGE_DURATION_SEC);
+  const [localSecondsLeft, setStageSecondsLeft] = useState(GRAVITY_STAGE_DURATION_SEC);
+  const stageSecondsLeft = sharedSecondsLeft ?? localSecondsLeft;
   const [stageTimerActive, setStageTimerActive] = useState(false);
   const [angle, setAngle] = useState<number>(currentPlanet.defaultAngle);
   const [power, setPower] = useState<number>(currentPlanet.defaultPower);
@@ -539,10 +542,10 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   }, [puzzle.question_id, missions, worlds, resetProbeToPad]);
 
   useEffect(() => {
-    if (!stageTimerActive || stageSecondsLeft <= 0 || allMissionsCleared) return;
+    if (sharedSecondsLeft !== undefined || !stageTimerActive || stageSecondsLeft <= 0 || allMissionsCleared) return;
     const id = window.setTimeout(() => setStageSecondsLeft((s) => Math.max(0, s - 1)), 1000);
     return () => window.clearTimeout(id);
-  }, [stageTimerActive, stageSecondsLeft, allMissionsCleared]);
+  }, [stageTimerActive, stageSecondsLeft, allMissionsCleared, sharedSecondsLeft]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -1641,10 +1644,10 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
   const timeoutSubmittedRef = useRef(false);
 
   useEffect(() => {
-    if (!stageExpired || clockFormatted === 'Practice' || timeoutSubmittedRef.current) return;
+    if (sharedSecondsLeft !== undefined || !stageExpired || clockFormatted === 'Practice' || timeoutSubmittedRef.current) return;
     timeoutSubmittedRef.current = true;
     void onSubmit({ lander_run: { landed: false, timed_out: true }, stage_timeout: true });
-  }, [clockFormatted, onSubmit, stageExpired]);
+  }, [clockFormatted, onSubmit, sharedSecondsLeft, stageExpired]);
 
   const restartStageWindow = useCallback(() => {
     const first = missions[0] ?? worlds[1];
@@ -2049,28 +2052,19 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
       {/* TITLE OVERLAY (TRANSPARENT OVER LIVE PLANETARY WORLD)                 */}
       {/* ===================================================================== */}
       {screen === 'title' && !showPlanetModal && (
-        <section className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/35 backdrop-blur-[2px]">
-          <div className="max-w-xl w-full aero-panel rounded-3xl p-7 sm:p-10 text-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/15 text-slate-300 text-[11px] font-mono-tech tracking-widest uppercase mb-4">
-              Orbital &amp; Ballistic Landing Simulation
-            </div>
-
-            <h1 className="font-aero-display text-4xl sm:text-6xl font-bold tracking-tight text-white">
-              GRAVITY RUSH
+        <section className="fixed inset-0 z-40 flex items-center justify-start px-6 sm:px-16 bg-black/30">
+          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#10171e] p-6 sm:p-8">
+            <p className="text-sm font-mono-tech text-amber-300">Mission control</p>
+            <h1 className="mt-3 font-aero-display text-4xl sm:text-5xl font-semibold tracking-tight text-white">
+              Gravity Rush
             </h1>
-            <div className="mt-1.5 font-mono-tech text-xs sm:text-sm tracking-[0.35em] text-amber-400 uppercase">
-              Land The Probe
-            </div>
-
-            <p className="text-slate-300 text-sm sm:text-base max-w-md mx-auto mt-5 leading-relaxed">
-              Pilot an autonomous descent lander across{' '}
-              <span className="text-white font-medium">Moon, Earth, Mars, and Jupiter</span>.
-              Calculate trajectory pitch and thruster burn to touch down cleanly on the recovery pad.
+            <p className="mt-4 max-w-sm text-base leading-relaxed text-slate-300">
+              Set the launch angle and thrust, then land the probe on each assigned recovery pad.
             </p>
 
             <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-black/35 border border-white/10 text-xs text-slate-300">
               <span className="font-mono-tech text-slate-400 uppercase text-[10px] tracking-wider">
-                Race Targets:
+                Assigned worlds
               </span>
               {missions.map((m, idx) => (
                 <span key={m.id} className="inline-flex items-center gap-1.5 font-medium text-white">
@@ -2084,7 +2078,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
               ))}
             </div>
 
-            <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -2094,9 +2088,9 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
                   screenRef.current = 'setup';
                   setShowPlanetModal(true);
                 }}
-                className="btn-ignition w-full sm:w-auto px-9 py-3.5 rounded-xl font-aero-display text-sm sm:text-base font-bold tracking-wider text-white flex items-center justify-center gap-2.5 cursor-pointer"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-amber-300 px-4 font-semibold text-slate-950 hover:bg-amber-200 cursor-pointer"
               >
-                <span>ENTER MISSION CONTROL</span>
+                <span>Choose a world</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

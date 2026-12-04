@@ -203,7 +203,36 @@
     .aaa-scroll::-webkit-scrollbar { width: 5px; }
     .aaa-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
     .aaa-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
-  </style>
+    #menu-overlay:not(.hidden) {
+    display: flex;
+    align-items: safe center;
+    overflow: auto;
+    padding: clamp(16px, 4vw, 56px);
+    background: linear-gradient(90deg, #131819eb 0%, #13181992 48%, #13181922 85%);
+  }
+  .apex-garage {
+    width: min(100%, 34rem); padding: 24px; color: #f2f3ef;
+    background: #181f20; border: 1px solid #ffffff26; border-radius: 16px;
+    display: grid; gap: 16px; font-family: system-ui, sans-serif;
+  }
+  .apex-garage h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.05; margin: 4px 0 8px; font-weight: 600; }
+  .apex-garage h2 { font-size: 14px; font-weight: 600; }
+  .apex-meta { font-size: 13px; color: #d0d7d1; }
+  .apex-setup { display: grid; gap: 8px; font-size: 14px; }
+  .apex-setup input { background: #232d2d; border: 1px solid #ffffff26; min-height: 44px; padding: 0 12px; border-radius: 8px; }
+  .apex-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .apex-roles > div, .apex-grid { padding: 12px; border: 1px solid #ffffff26; border-radius: 8px; background: #232d2d; }
+  .apex-roles p { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 8px; color: #d0d7d1; font-size: 13px; }
+  .apex-roles kbd { display: inline-block; min-width: 20px; text-align: center; padding: 2px 4px; border-radius: 4px; border: 1px solid #ffffff26; background: #151b1a; color: white; }
+  .apex-launch { min-height: 48px; border-radius: 8px; background: #cee097; color: #1d2415; font-weight: 600; }
+  .apex-launch:hover:not(:disabled) { background: #e1efb5; }
+  .apex-launch:disabled { opacity: .55; cursor: default; }
+  @media (max-height: 800px) {
+    #menu-overlay:not(.hidden) { padding-block: 16px; }
+    .apex-garage { padding: 20px; gap: 12px; }
+  }
+  .apex-garage :is(button, input):focus-visible { outline: 2px solid #cee097; outline-offset: 2px; }
+</style>
 </head>
 <body>
   <!-- 3D WebGL Canvas (Main View + Live Scissor-Rendered Rear-View Mirror) -->
@@ -226,90 +255,43 @@
   <!-- ====================================================================== -->
   <!-- SCREEN 1: PLAYFUL ARCADE GRAND PRIX START SCREEN                       -->
   <!-- ====================================================================== -->
-  <div id="menu-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 sm:p-6 bg-sky-950/35 backdrop-blur-[4px] overflow-y-auto aaa-scroll">
-    <div class="w-full max-w-3xl rounded-[28px] border-4 border-slate-900 bg-white text-slate-900 shadow-[0_12px_0_#0f172a,0_26px_60px_rgba(0,0,0,0.45)] overflow-hidden my-auto">
-      <!-- Checkered Racing Flag Header Strip -->
-      <div class="checkered-strip border-b-2 border-slate-900"></div>
+  <div id="menu-overlay" class="fixed inset-0 z-40">
+    <section class="apex-garage" aria-labelledby="apex-title">
+      <header>
+        <p id="menu-eyebrow" class="apex-meta">Four-lap Grand Prix</p>
+        <h1 id="apex-title">Apex Formula</h1>
+        <p class="apex-meta">Two drivers share one car. One steers while the other handles combat.</p>
+      </header>
 
-      <div class="p-5 sm:p-7 space-y-5">
-        <!-- Header -->
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2 border-slate-100">
-          <div>
-            <div id="menu-eyebrow" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-100 border border-sky-300 font-mono-code text-[10px] font-extrabold tracking-wider text-sky-800 uppercase">
-              VAULT 2 · MEDIUM GAME 2
-            </div>
-            <h1 class="font-racing text-3xl sm:text-4xl italic tracking-tight text-slate-900 mt-1.5 leading-none flex items-center gap-2">
-              <span>APEX <span class="text-rose-600">FORMULA</span></span>
-              <span class="text-xs sm:text-sm not-italic font-hud font-extrabold px-2.5 py-0.5 rounded-lg bg-amber-300 text-slate-900 border border-amber-500">CO-OP GP</span>
-            </h1>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="px-3 py-1.5 rounded-xl bg-amber-100 border-2 border-amber-300 font-mono-code text-xs font-extrabold text-amber-900">4 LAPS</span>
-            <span class="px-3 py-1.5 rounded-xl bg-emerald-100 border-2 border-emerald-300 font-mono-code text-xs font-extrabold text-emerald-900">7:00 CLOCK</span>
-          </div>
-        </div>
-
-        <!-- Team & F1 Car Livery Row -->
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
-          <div class="sm:col-span-4">
-            <label id="team-name-label" class="block font-mono-code text-[10px] font-extrabold tracking-widest text-slate-500 uppercase mb-1.5">TEAM / SEAT</label>
-            <input id="team-name-input" type="text" maxlength="16" value="APEX DUO"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border-2 border-slate-300 focus:border-sky-500 focus:bg-white focus:outline-none font-hud font-extrabold text-sm text-slate-900 tracking-wider uppercase" />
-          </div>
-          <div class="sm:col-span-8">
-            <div class="font-mono-code text-[10px] font-extrabold tracking-widest text-slate-500 uppercase mb-1.5">PICK YOUR F1 RIDE</div>
-            <div id="livery-row" class="grid grid-cols-5 gap-2"></div>
-          </div>
-        </div>
-
-        <!-- Controls & Live Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
-          <!-- Controls (7 cols) -->
-          <div class="sm:col-span-7 grid grid-cols-2 gap-3">
-            <div class="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200 space-y-2">
-              <div class="flex items-center justify-between pb-1.5 border-b border-sky-200">
-                <span class="font-hud text-xs font-extrabold text-sky-900 tracking-wider uppercase">P1 · DRIVER</span>
-                <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
-              </div>
-              <div class="space-y-1.5 text-xs font-semibold text-slate-700">
-                <div class="flex items-center justify-between"><span>Drive</span><span><span class="keycap">W</span> <span class="keycap">S</span></span></div>
-                <div class="flex items-center justify-between"><span>Steer</span><span><span class="keycap">A</span> <span class="keycap">D</span></span></div>
-                <div class="flex items-center justify-between"><span>Drift</span><span><span class="keycap">SHIFT</span></span></div>
-              </div>
-            </div>
-            <div class="p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-200 space-y-2">
-              <div class="flex items-center justify-between pb-1.5 border-b border-amber-200">
-                <span class="font-hud text-xs font-extrabold text-amber-900 tracking-wider uppercase">P2 · COMBAT</span>
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-              </div>
-              <div class="space-y-1.5 text-xs font-semibold text-slate-700">
-                <div class="flex items-center justify-between"><span>Fire</span><span><span class="keycap">I</span></span></div>
-                <div class="flex items-center justify-between"><span>Lock</span><span><span class="keycap">J</span> <span class="keycap">L</span></span></div>
-                <div class="flex items-center justify-between"><span>Shield</span><span><span class="keycap">K</span></span></div>
-                <div class="flex items-center justify-between"><span>Nitro</span><span><span class="keycap">U</span>/<span class="keycap">O</span></span></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Multiplayer Grid (5 cols) -->
-          <div class="sm:col-span-5 p-3.5 rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="font-mono-code text-[10px] font-extrabold tracking-widest text-emerald-800 uppercase">STARTING GRID</span>
-                <span id="mp-grid-badge" class="font-mono-code text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900">LIVE</span>
-              </div>
-              <div id="mp-grid-roster" class="space-y-1.5 text-xs max-h-28 overflow-y-auto aaa-scroll"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tactile Arcade Launch CTA -->
-        <button onclick="startLightsOutSequence()"
-          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-105 active:translate-y-0.5 text-white font-racing text-xl tracking-wider border-2 border-slate-900 border-b-[6px] active:border-b-2 transition cursor-pointer shadow-lg">
-          START GRAND PRIX!
-        </button>
+      <div class="apex-setup">
+        <label for="team-name-input" id="team-name-label">Team</label>
+        <input id="team-name-input" type="text" maxlength="16" value="APEX DUO" />
+        <span>Choose your livery</span>
+        <div id="livery-row" class="grid grid-cols-5 gap-2"></div>
       </div>
-    </div>
+
+      <div class="apex-roles">
+        <div>
+          <h2>Driver</h2>
+          <p>Accelerate / reverse <span><kbd>W</kbd> <kbd>S</kbd></span></p>
+          <p>Steer <span><kbd>A</kbd> <kbd>D</kbd></span></p>
+          <p>Brake / drift <span><kbd>Space</kbd> <kbd>Shift</kbd></span></p>
+        </div>
+        <div>
+          <h2>Combat</h2>
+          <p>Fire <kbd>I</kbd></p>
+          <p>Target <span><kbd>J</kbd> <kbd>L</kbd></span></p>
+          <p>Deflect / boost <span><kbd>K</kbd> <kbd>U</kbd></span></p>
+        </div>
+      </div>
+
+      <div class="apex-grid">
+        <div class="flex justify-between items-center"><h2>Starting grid</h2><span id="mp-grid-badge" class="apex-meta"></span></div>
+        <div id="mp-grid-roster" class="space-y-1.5 max-h-28 overflow-y-auto aaa-scroll"></div>
+      </div>
+
+      <button type="button" class="apex-launch" id="apex-launch" onclick="startLightsOutSequence()">Start Grand Prix</button>
+    </section>
   </div>
 
   <!-- ====================================================================== -->
@@ -629,6 +611,7 @@
     // ========================================================================
     const HASH_PARAMS = new URLSearchParams(location.hash.slice(1));
     const RACE_EMBED = HASH_PARAMS.get('race') === '1' || Boolean(HASH_PARAMS.get('team')?.trim());
+    const LIVE_RACE = HASH_PARAMS.get('live') === '1';
     const RACE_TEAM = (HASH_PARAMS.get('team') || '').trim();
     const RACE_SEAT = (HASH_PARAMS.get('seat') || '').trim();
     const RACE_LIVERY = Number(HASH_PARAMS.get('livery') || 0);
@@ -640,6 +623,9 @@
     const WRECK_LOCK_SEC = 10.0;        // Strict 10-second crash recovery lockout!
     const SAMPLE_COUNT = 1200;          // Ultra-smooth ~2,900m closed circuit spline
     let lastFinishPayload = null;
+    let sharedTime = null;
+    let racePaused = false;
+    let menuRosterKey = null;
     const mpState = {
       myTeamId: '',
       batchRivals: [],
@@ -651,7 +637,7 @@
     const WALL_LIMIT = 18.2;
 
     const LIVERIES = [
-      { id: 0, name: 'Scuderia Rosso', color: 0xdc1e2e, hex: '#DC1E2E', accent: 0xf8fafc, tire: 0xef1a2d, symbol: '</>', aiName: 'NEONDAY' },
+      { id: 0, name: 'Scuderia Rosso', color: 0xdc1e2e, hex: '#DC1E2E', accent: 0xf8fafc, tire: 0xef1a2d, symbol: '</>' },
       { id: 1, name: 'Monaco White',   color: 0xf1f5f9, hex: '#F1F5F9', accent: 0x0284c7, tire: 0xfacc15, symbol: '{}',  aiName: 'FRACTAL DREAM' },
       { id: 2, name: 'Papaya Carbon',  color: 0xf97316, hex: '#F97316', accent: 0x0f172a, tire: 0xf97316, symbol: '[]',  aiName: 'MR. FREEMAN' },
       { id: 3, name: 'Silver Arrow',   color: 0x334155, hex: '#475569', accent: 0x2dd4bf, tire: 0x2dd4bf, symbol: '=>',  aiName: 'ETHAN C.' },
@@ -1226,10 +1212,9 @@
     let projectiles = [];    // Homing missiles
     let particles = [];      // Explosions, smoke, drift dust, sparks
 
-    let racers = [];         // racers[0] = Co-Op Team F1 Car; racers[1..5] = AI Rivals
+    let racers = [];         // Local car first, followed by live crew entries
     let gamePhase = 'menu';  // 'menu' | 'countdown' | 'racing' | 'paused' | 'finished'
     let selectedLiveryId = 0;
-    let difficulty = 'medium';
     let cameraMode = 0;      // 0 = CHASE, 1 = FORMULA E T-CAM, 2 = HOOD
     const CAM_LABELS = ['🎥 CHASE (H)', '🎥 T-CAM (H)', '🎥 HOOD (H)'];
 
@@ -2026,7 +2011,7 @@
           (f) => `
           <div class="aaa-glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-[11px] font-hud text-slate-100 border-l-2 border-l-sky-400">
             <span>${f.icon}</span>
-            <span class="truncate">${f.text}</span>
+            <span class="truncate">${escapeLabel(f.text)}</span>
           </div>`
         )
         .join('');
@@ -2054,60 +2039,54 @@
     }
 
     // ========================================================================
-    // 8. SPAWN 6-CAR FORMULA 1 GRID (1 SHARED CO-OP TEAM + 5 AI RIVALS)
+    // 8. Spawn the shared car and live grid
     // ========================================================================
+    function escapeLabel(value) {
+      return String(value).replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[char]));
+    }
+
     function spawnGrid() {
-      racers.forEach((r) => scene.remove(r.mesh.root));
+      racers.forEach(({ mesh }) => {
+        scene.remove(mesh.root);
+        const geometries = new Set();
+        const materials = new Set();
+        mesh.root.traverse((object) => {
+          if (object.geometry) geometries.add(object.geometry);
+          if (object.material && !Array.isArray(object.material) && ![carbonMat, visorMat, rubberMat].includes(object.material)) {
+            materials.add(object.material);
+          }
+        });
+        geometries.forEach((geometry) => geometry.dispose());
+        materials.forEach((material) => material.dispose());
+      });
       racers = [];
 
       const teamName = (document.getElementById('team-name-input').value || 'APEX DUO').trim().toUpperCase();
       const pLiv = LIVERIES.find((l) => l.id === selectedLiveryId) || LIVERIES[0];
-      const aiLivs = LIVERIES.filter((l) => l.id !== pLiv.id);
+      createRacer({ isPlayer: true, livery: pLiv, name: teamName, slot: LIVE_RACE ? localGridSlot : 2, remoteId: mpState.myTeamId });
+      syncRemoteGrid();
+      p2LockedIdx = -1;
+      updateP2WeaponHUD();
+    }
 
-      // Build rival slots strictly from real multiplayer peers & batch rivals (no mock AI data)
-      const liveList = Array.from(mpState.livePeers.values()).filter((lp) => lp.teamId && lp.teamId !== mpState.myTeamId);
-      const rivalPool = [];
-      const usedIds = new Set();
-      for (const lp of liveList) {
-        if (rivalPool.length >= 5) break;
-        usedIds.add(lp.teamId);
-        rivalPool.push({
-          remoteId: lp.teamId,
-          seatNo: lp.seatNo,
-          name: `${lp.seatNo ? `PC-${String(lp.seatNo).padStart(2, '0')} · ` : ''}${String(lp.teamName || 'RACER').toUpperCase()}`,
-          livery: LIVERIES[Math.abs(Number(lp.liveryIndex || 0)) % LIVERIES.length] || aiLivs[rivalPool.length],
-          isRemoteHuman: true,
-        });
-      }
-      for (const br of mpState.batchRivals) {
-        if (rivalPool.length >= 5) break;
-        if (!br?.id || br.id === mpState.myTeamId || usedIds.has(br.id)) continue;
-        usedIds.add(br.id);
-        rivalPool.push({
-          remoteId: br.id,
-          seatNo: br.seatNo,
-          name: `${br.seatNo ? `PC-${String(br.seatNo).padStart(2, '0')} · ` : ''}${String(br.teamName || 'RACER').toUpperCase()}`,
-          livery: LIVERIES[Math.abs(Number(br.liveryIndex || 0)) % LIVERIES.length] || aiLivs[rivalPool.length],
-          isRemoteHuman: true,
-        });
-      }
+    const localGridSlot = Math.max(0, (Number(RACE_SEAT.replace(/\D/g, '')) || 1) - 1);
 
-      const skills = [1.01, 0.97, 0.94, 0.91, 0.88];
-      const slots = [0, 1, 3, 4, 5];
-      const cfgs = [
-        { isPlayer: true, livery: pLiv, name: teamName, slot: 2, skill: 1.0, remoteId: mpState.myTeamId, isRemoteHuman: false },
-        ...rivalPool.map((rv, i) => ({
+    function syncRemoteGrid() {
+      const roster = [...mpState.livePeers.values()].map((peer) => ({ ...peer, id: peer.teamId }));
+      if (LIVE_RACE) roster.push(...mpState.batchRivals);
+      for (const rival of roster.sort((a, b) => a.seatNo - b.seatNo)) {
+        if (!rival.id || rival.id === mpState.myTeamId || racers.some((car) => car.remoteId === rival.id)) continue;
+        createRacer({
           isPlayer: false,
-          livery: rv.livery,
-          name: rv.name,
-          slot: slots[i],
-          skill: skills[i],
-          remoteId: rv.remoteId,
-          isRemoteHuman: rv.isRemoteHuman,
-        })),
-      ];
+          livery: LIVERIES[Math.abs(Number(rival.liveryIndex || 0)) % LIVERIES.length] || LIVERIES[0],
+          name: LIVE_RACE ? `PC-${String(rival.seatNo).padStart(2, '0')} · ${rival.teamName}` : rival.teamName,
+          slot: LIVE_RACE ? rival.seatNo - 1 : racers.length + 2,
+          remoteId: rival.id,
+        });
+      }
+    }
 
-      cfgs.forEach((c, idx) => {
+    function createRacer(c) {
         const sIdx = (SAMPLE_COUNT - 8 - c.slot * 5) % SAMPLE_COUNT;
         const sp = trackSamples[sIdx];
         const lat = c.slot % 2 === 0 ? -4.4 : 4.4;
@@ -2116,12 +2095,13 @@
         const mesh = buildFormula1Car(c.livery);
         mesh.root.position.set(pos.x, pos.y + 0.05, pos.z);
         mesh.root.rotation.y = yaw;
+        mesh.root.visible = c.isPlayer;
 
         racers.push({
-          id: idx,
+          id: racers.length,
           isPlayer: c.isPlayer,
           remoteId: c.remoteId || '',
-          isRemoteHuman: Boolean(c.isRemoteHuman),
+          isRemoteHuman: !c.isPlayer,
           name: c.name,
           livery: c.livery,
           mesh,
@@ -2144,15 +2124,7 @@
           totalProgress: -0.02 - c.slot * 0.004,
           finished: false,
           finishTime: 0,
-          aiSkill: c.skill,
-          aiTrackT: sIdx / SAMPLE_COUNT,
-          aiLane: lat,
-          aiLaneTimer: 1.5 + Math.random() * 2.5,
-          aiFireCooldown: 9 + Math.random() * 6,
         });
-      });
-      p2LockedIdx = racers.length > 1 ? 1 : -1;
-      updateP2WeaponHUD();
     }
 
     // ========================================================================
@@ -2224,23 +2196,23 @@
         card.style.borderColor = 'rgba(255,255,255,0.15)';
       }
 
-      const tgt = racers[p2LockedIdx];
+      const tgt = racers[p2LockedIdx]?.mesh.root.visible ? racers[p2LockedIdx] : null;
       document.getElementById('p2-target-label').textContent = tgt ? `🎯 ${tgt.name}` : '🎯 NO LOCK';
     }
 
     function p2CycleTarget(dir) {
-      if (gamePhase !== 'racing') return;
-      const rivals = racers.filter((r) => !r.isPlayer && r.wreckTimer <= 0);
+      if (gamePhase !== 'racing' || racePaused) return;
+      const rivals = racers.filter((r) => !r.isPlayer && !r.finished && r.mesh.root.visible && r.wreckTimer <= 0);
       if (!rivals.length) return;
       const curPos = rivals.findIndex((r) => r.id === p2LockedIdx);
-      const next = rivals[(curPos + dir + rivals.length) % rivals.length];
+      const next = rivals[curPos < 0 ? 0 : (curPos + dir + rivals.length) % rivals.length];
       p2LockedIdx = next.id;
       audio.tone(820, 0.05, 'sine', 0.08);
       updateP2WeaponHUD();
     }
 
     function p2TriggerDeflect() {
-      if (gamePhase !== 'racing' || racers[0].wreckTimer > 0) return;
+      if (gamePhase !== 'racing' || racePaused || racers[0].wreckTimer > 0) return;
       if (p2DeflectCooldown > 0) return;
       p2DeflectActive = 1.6;
       p2DeflectCooldown = 7.5;
@@ -2252,7 +2224,7 @@
       if (!weaponId || attacker.wreckTimer > 0) return;
 
       if (weaponId === 'MISSILE') {
-        const tgt = targetRacer || racers.find((r) => r.id !== attacker.id && r.wreckTimer <= 0);
+        const tgt = (targetRacer?.mesh.root.visible && !targetRacer.finished ? targetRacer : null) || racers.find((r) => r.id !== attacker.id && !r.finished && r.mesh.root.visible && r.wreckTimer <= 0);
         if (!tgt) return;
         audio.missile();
         const mGroup = new THREE.Group();
@@ -2270,16 +2242,13 @@
         mGroup.position.copy(startPos);
         scene.add(mGroup);
         projectiles.push({ mesh: mGroup, attacker, target: tgt, pos: startPos, life: 5.5 });
-        if (attacker.isPlayer && tgt.remoteId && RACE_EMBED && parent !== window) {
-          parent.postMessage({ type: 'apex-formula-attack', payload: { targetTeamId: tgt.remoteId, weaponId: 'MISSILE' } }, location.origin);
-        }
         if (attacker.isPlayer) pushCombatFeed('🚀', `P2 fired Wrecker Missile → ${tgt.name}`);
       } else if (weaponId === 'EMP') {
         audio.emp();
         spawnParticles(new THREE.Vector3(attacker.x, attacker.y + 1.2, attacker.z), 0x38bdf8, 28, 26, 5, 0.7, 1.3);
         let hits = 0;
         racers.forEach((r) => {
-          if (r.id === attacker.id || r.wreckTimer > 0) return;
+          if (r.id === attacker.id || r.finished || !r.mesh.root.visible || r.wreckTimer > 0) return;
           if (Math.hypot(r.x - attacker.x, r.z - attacker.z) < 46) {
             r.empSlowTimer = 4.5;
             r.speed *= 0.45;
@@ -2325,13 +2294,17 @@
     }
 
     function p2FireHeldWeapon() {
-      if (gamePhase !== 'racing') return;
+      if (gamePhase !== 'racing' || racePaused) return;
       const p = racers[0];
       if (!p.weapon || p.wreckTimer > 0) return;
       const wId = p.weapon;
+      const locked = racers[p2LockedIdx];
+      const target = locked?.mesh.root.visible && !locked.finished ? locked :
+        racers.find((racer) => !racer.isPlayer && !racer.finished && racer.mesh.root.visible && !racer.wreckTimer);
+      if (wId === 'MISSILE' && !target) return;
       p.weapon = null;
       updateP2WeaponHUD();
-      fireWeapon(p, wId, racers[p2LockedIdx]);
+      fireWeapon(p, wId, target);
     }
 
     // --- 4-LAP HIDDEN SURPRISE GENERATORS ---
@@ -2373,7 +2346,7 @@
       });
 
       showBanner('⚡ LAP 2 SURPRISE: CANYON ROCKSLIDE!', 'Watch for boulders, oil slicks & LIVE Rival Weapons!', 'from-amber-600/95 to-orange-700/95');
-      pushCombatFeed('🪨', 'LAP 2: Canyon Rockslide & AI Weapons LIVE!');
+      pushCombatFeed('🪨', 'Lap 2: Rockslide and combat pickups');
     }
 
     function activateLap3Surprise() {
@@ -2456,7 +2429,7 @@
     }
 
     // ========================================================================
-    // 10. PLAYER 1 VEHICLE PHYSICS + PLAYER 2 COMBAT + AI RIVALS
+    // 10. Local vehicle physics and co-op combat
     // ========================================================================
     function updatePlayerCar(p, dt) {
       // Handle 10-Second Crash Recovery Lockout
@@ -2600,94 +2573,6 @@
       document.getElementById('fx-shield').classList.toggle('hidden', !shieldVis);
     }
 
-    function updateAIRacer(ai, dt, playerProg) {
-      if (ai.wreckTimer > 0) {
-        ai.wreckTimer = Math.max(0, ai.wreckTimer - dt);
-        ai.smokeTick -= dt;
-        if (ai.smokeTick <= 0) {
-          ai.smokeTick = 0.2;
-          spawnParticles(new THREE.Vector3(ai.x, ai.y + 1.1, ai.z), 0x262c36, 1, 2, 3, 0.9, 1.2);
-        }
-        if (ai.spinAnim > 0) {
-          ai.spinAnim = Math.max(0, ai.spinAnim - dt * 1.5);
-          ai.mesh.body.rotation.y = ai.spinAnim * Math.PI * 3;
-        }
-        if (ai.wreckTimer <= 0) {
-          ai.mesh.body.rotation.y = 0;
-          ai.shieldTimer = 2.5;
-        }
-        return;
-      }
-
-      ai.shieldTimer = Math.max(0, ai.shieldTimer - dt);
-      ai.ramTimer = Math.max(0, ai.ramTimer - dt);
-      ai.empSlowTimer = Math.max(0, ai.empSlowTimer - dt);
-
-      const diffMult = difficulty === 'pro' ? 1.07 : 0.96;
-      const curIdx = Math.floor(ai.aiTrackT * SAMPLE_COUNT) % SAMPLE_COUNT;
-      const curveAhead = Math.max(
-        trackSamples[(curIdx + 16) % SAMPLE_COUNT].curvature,
-        trackSamples[(curIdx + 34) % SAMPLE_COUNT].curvature
-      );
-      const cornerFac = Math.max(0.56, 1 - curveAhead * 1.35);
-
-      let rubber = 1.0;
-      const gap = playerProg - ai.totalProgress;
-      if (gap > 0.16) rubber = 1.09;
-      else if (gap < -0.22) rubber = 0.92;
-
-      const empFac = ai.empSlowTimer > 0 ? 0.55 : 1.0;
-      const targetSpd = 70 * ai.aiSkill * diffMult * cornerFac * rubber * empFac * (ai.ramTimer > 0 ? 1.18 : 1.0);
-      ai.speed += (targetSpd - ai.speed) * Math.min(1, dt * 3.0);
-      ai.aiTrackT = (ai.aiTrackT + (ai.speed * dt) / trackPerimeter) % 1;
-
-      ai.aiLaneTimer -= dt;
-      if (ai.aiLaneTimer <= 0) {
-        ai.aiLaneTimer = 2.0 + Math.random() * 2.8;
-        ai.aiLane = (Math.random() - 0.5) * 16.0;
-      }
-
-      const idx = Math.floor(ai.aiTrackT * SAMPLE_COUNT) % SAMPLE_COUNT;
-      const sp = trackSamples[idx];
-      const tx = sp.pos.x + sp.right.x * ai.aiLane;
-      const tz = sp.pos.z + sp.right.z * ai.aiLane;
-
-      const px = ai.x, pz = ai.z;
-      ai.x += (tx - ai.x) * Math.min(1, dt * 4.8);
-      ai.z += (tz - ai.z) * Math.min(1, dt * 4.8);
-      ai.y = sp.pos.y;
-      const mdx = ai.x - px, mdz = ai.z - pz;
-      if (mdx * mdx + mdz * mdz > 0.0001) {
-        const mh = Math.atan2(mdx, mdz);
-        ai.heading += Math.atan2(Math.sin(mh - ai.heading), Math.cos(mh - ai.heading)) * Math.min(1, dt * 7);
-      }
-
-      // From Lap 2 onward, AI fires claimed Mystery Weapons!
-      if (lap2Active && ai.weapon) {
-        ai.aiFireCooldown -= dt;
-        if (ai.aiFireCooldown <= 0) {
-          ai.aiFireCooldown = 10 + Math.random() * 8;
-          const wId = ai.weapon;
-          ai.weapon = null;
-          const target = racers.length > 1 && Math.random() >= 0.55
-            ? racers[1 + Math.floor(Math.random() * (racers.length - 1))]
-            : racers[0];
-          if (target && target.id !== ai.id) fireWeapon(ai, wId, target);
-        }
-      }
-
-      ai.sampleIdx = idx;
-      ai.nitroActive = (curveAhead < 0.05 && ai.speed > 62) || ai.ramTimer > 0;
-      updateLapsAndCheckpoints(ai);
-
-      ai.mesh.root.position.set(ai.x, ai.y + 0.05, ai.z);
-      ai.mesh.root.rotation.y = ai.heading;
-      ai.mesh.wheelSpins.forEach((ws) => (ws.rotation.x += ai.speed * dt * 1.45));
-      ai.mesh.flameGroup.visible = ai.nitroActive;
-      ai.mesh.shieldDome.visible = ai.shieldTimer > 0;
-      ai.mesh.tailHalo.material.opacity = lap3Active ? 0.9 : 0.48;
-    }
-
     function updateWorldInteractions(dt, elapsed) {
       // 1. Mystery Box Rotation, Respawn & First-Car-Claims Pickup!
       mysteryBoxes.forEach((b) => {
@@ -2701,7 +2586,7 @@
 
         for (let i = 0; i < racers.length; i++) {
           const r = racers[i];
-          if (r.wreckTimer > 0) continue;
+          if (r.wreckTimer > 0 || r.finished || r.isRemoteHuman) continue;
           if (Math.hypot(r.x - b.pos.x, r.z - b.pos.z) < 3.6) {
             b.active = false;
             b.mesh.visible = false;
@@ -2724,7 +2609,7 @@
               );
               pushCombatFeed(w.icon, `Claimed ${w.name}! (P2 Press I)`);
             } else {
-              pushCombatFeed('🎁', `${r.name} grabbed a Mystery Box!`);
+              pushCombatFeed('🎁', `${escapeLabel(r.name)} grabbed a Mystery Box!`);
             }
             break;
           }
@@ -2749,7 +2634,7 @@
 
         for (let j = 0; j < racers.length; j++) {
           const r = racers[j];
-          if (r.wreckTimer > 0) continue;
+          if (r.wreckTimer > 0 || r.finished || r.isRemoteHuman) continue;
           if (h.type === 'MINE' && r.id === h.ownerId && h.life > 30.2) continue;
 
           if (Math.hypot(r.x - h.pos.x, r.z - h.pos.z) < h.radius) {
@@ -2785,7 +2670,7 @@
         const pr = projectiles[i];
         pr.life -= dt;
         const tgt = pr.target;
-        if (pr.life <= 0 || !tgt || tgt.wreckTimer > 0) {
+        if (pr.life <= 0 || !tgt || tgt.finished || !tgt.mesh.root.visible || tgt.wreckTimer > 0) {
           scene.remove(pr.mesh);
           projectiles.splice(i, 1);
           continue;
@@ -2796,6 +2681,9 @@
         if (tgt.isPlayer && dist < 85) incomingThreat = true;
 
         if (dist < 3.4) {
+          if (pr.attacker.isPlayer && tgt.remoteId && RACE_EMBED && parent !== window) {
+            parent.postMessage({ type: 'apex-formula-attack', payload: { targetTeamId: tgt.remoteId, weaponId: 'MISSILE' } }, location.origin);
+          }
           triggerWreck(tgt, `MISSILE BY ${pr.attacker.name}!`, pr.attacker);
           scene.remove(pr.mesh);
           projectiles.splice(i, 1);
@@ -2813,7 +2701,7 @@
       for (let i = 0; i < racers.length; i++) {
         for (let j = i + 1; j < racers.length; j++) {
           const a = racers[i], b = racers[j];
-          if (a.wreckTimer > 0 || b.wreckTimer > 0) continue;
+          if (a.wreckTimer > 0 || b.wreckTimer > 0 || !a.mesh.root.visible || !b.mesh.root.visible || a.finished || b.finished) continue;
           const dx = b.x - a.x, dz = b.z - a.z;
           const d2 = dx * dx + dz * dz;
           if (d2 > 0.001 && d2 < 3.5 * 3.5) {
@@ -2891,7 +2779,7 @@
       // Progress Bar, Distance KM, Time & Bounty
       const timeEl = document.getElementById('hud-time');
       if (RACE_EMBED) {
-        const rem = Math.max(0, STAGE_DURATION_SEC - raceTime);
+        const rem = sharedTime ?? Math.max(0, STAGE_DURATION_SEC - raceTime);
         timeEl.textContent = fmtTime(rem);
         timeEl.className = `font-mono-code text-base sm:text-lg font-extrabold leading-none mt-1 ${rem <= 30 ? 'text-rose-400 animate-pulse' : 'text-white'}`;
       } else {
@@ -2916,7 +2804,7 @@
       const totalCarsEl = document.getElementById('hud-total-cars');
       if (totalCarsEl) totalCarsEl.textContent = `/${racers.length}`;
 
-      document.getElementById('hud-standings').innerHTML = sorted
+      document.getElementById('hud-standings').innerHTML = sorted.slice(0, 6)
         .map(
           (r, i) => `
           <div class="flex items-center justify-between px-2.5 py-1 rounded-lg text-[11px] font-hud font-bold ${
@@ -2926,9 +2814,9 @@
           }">
             <div class="flex items-center gap-2 min-w-0">
               <span class="font-mono-code text-[10px] ${r.isPlayer ? 'text-slate-900' : 'text-slate-400'}">${i + 1}</span>
-              <span class="truncate">${r.name}</span>
+              <span class="truncate">${escapeLabel(r.name)}</span>
             </div>
-            <span class="text-[10px] shrink-0 font-mono-code">${r.wreckTimer > 0 ? 'WRECK' : r.isPlayer ? 'YOU' : (r.remoteId && mpState.livePeers.has(r.remoteId) ? 'LIVE' : 'AI')}</span>
+            <span class="text-[10px] shrink-0 font-mono-code">${r.wreckTimer > 0 ? 'WRECK' : r.isPlayer ? 'YOU' : (r.finished ? 'FINISHED' : r.mesh.root.visible ? 'LIVE' : 'WAITING')}</span>
           </div>`
         )
         .join('');
@@ -3023,7 +2911,7 @@
 
       // 2. Rival Nameplates & P2 Red Target Lock Reticle
       racers.forEach((r) => {
-        if (r.isPlayer) return;
+        if (r.isPlayer || !r.mesh.root.visible) return;
         const dist = Math.hypot(r.x - p.x, r.z - p.z);
         if (dist > 190) return;
         tmp.set(r.x, r.y + 2.6, r.z);
@@ -3035,7 +2923,7 @@
         html += `
           <div style="left:${sx}px; top:${sy}px; transform:translate(-50%,-100%);" class="absolute flex flex-col items-center">
             <div class="px-2 py-0.5 rounded bg-black/75 border ${isLocked ? 'border-rose-500 text-rose-200' : 'border-white/25 text-white'} font-hud text-[10px] font-bold whitespace-nowrap shadow">
-              ${r.wreckTimer > 0 ? `💥 ${r.wreckTimer.toFixed(0)}s` : `${isLocked ? '🎯 ' : ''}${r.name} • ${Math.round(dist)}m`}
+              ${r.wreckTimer > 0 ? `💥 ${r.wreckTimer.toFixed(0)}s` : `${isLocked ? '🎯 ' : ''}${escapeLabel(r.name)} • ${Math.round(dist)}m`}
             </div>
           </div>`;
 
@@ -3059,10 +2947,12 @@
       document.getElementById('fx-shield').classList.add('hidden');
       document.getElementById('wreck-overlay').classList.add('hidden');
 
-      const sorted = [...racers].sort((a, b) => b.totalProgress - a.totalProgress);
+      const sorted = [...racers].sort((a, b) =>
+        Number(b.finished) - Number(a.finished) || (a.finished && b.finished
+          ? (a.finishOrder ?? Infinity) - (b.finishOrder ?? Infinity) : b.totalProgress - a.totalProgress));
       const posPts = [500, 380, 280, 200, 140, 100];
       sorted.forEach((r, idx) => {
-        if (!r.finished) r.finishTime = raceTime + Math.max(0.05, TOTAL_LAPS - r.totalProgress) * 42;
+        if (!r.finished) r.finishTime = 0;
         r.rank = idx + 1;
         r.posPts = posPts[idx] || 100;
       });
@@ -3083,9 +2973,9 @@
             <div class="flex items-center gap-3">
               <span class="w-8 font-mono-code font-bold ${i === 0 ? 'text-amber-300' : 'text-slate-400'}">#${i + 1}</span>
               <span class="w-2.5 h-5 rounded-full" style="background:${r.livery.hex}"></span>
-              <span class="text-white font-hud font-bold">${r.name} ${r.isPlayer ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px]">YOUR TEAM</span>' : ''}</span>
+              <span class="text-white font-hud font-bold">${escapeLabel(r.name)} ${r.isPlayer ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px]">YOUR TEAM</span>' : ''}</span>
             </div>
-            <div class="font-mono-code text-xs text-slate-200">${fmtTime(r.finishTime)}</div>
+            <div class="font-mono-code text-xs text-slate-200">${r.finished ? fmtTime(r.finishTime) : 'In progress'}</div>
           </div>`
         )
         .join('');
@@ -3097,7 +2987,7 @@
       if (RACE_EMBED && parent !== window) {
         lastFinishPayload = {
           finished: true,
-          rank: p.rank,
+          rank: Math.min(6, p.rank),
           race_time_sec: Math.max(40, Math.min(STAGE_DURATION_SEC, Math.round(p.finishTime))),
           kos: teamKOs,
           deflects: teamDeflects,
@@ -3111,11 +3001,8 @@
           priBtn.disabled = false;
           priBtn.textContent = `🏁 CLAIM STAGE POINTS (+${scaledPts} PTS)`;
         }
-        setTimeout(() => {
-          if (gamePhase === 'finished' && lastFinishPayload) {
-            handleResultsPrimaryAction();
-          }
-        }, 1800);
+        if (LIVE_RACE) postTelemetry(p, 'finished');
+        handleResultsPrimaryAction();
       }
     }
 
@@ -3186,18 +3073,31 @@
         .join('');
     }
 
+    function hasActiveOpponent() {
+      return [...mpState.livePeers.values()].some((peer) =>
+        peer.teamId !== mpState.myTeamId && ['menu', 'countdown', 'racing'].includes(peer.phase));
+    }
+
+    function updateLaunchButton() {
+      const button = document.getElementById('apex-launch');
+      const needsOpponent = LIVE_RACE && !hasActiveOpponent();
+      button.disabled = racePaused || sharedTime === 0 || needsOpponent;
+      button.textContent = needsOpponent ? 'Waiting for another crew' : 'Start Grand Prix';
+    }
+
     function renderMpGridRoster() {
       const rosterEl = document.getElementById('mp-grid-roster');
       const badgeEl = document.getElementById('mp-grid-badge');
       if (!rosterEl) return;
-      const liveCount = Array.from(mpState.livePeers.values()).filter((p) => p.teamId !== mpState.myTeamId).length;
+      updateLaunchButton();
+      const liveCount = [...mpState.livePeers.values()].filter((p) => p.teamId !== mpState.myTeamId && p.phase !== 'finished').length;
       if (badgeEl) {
-        badgeEl.textContent = liveCount > 0 ? `${liveCount + 1} LIVE` : 'READY';
+        badgeEl.textContent = `${liveCount + 1} connected`;
       }
       rosterEl.innerHTML = racers
         .map((r) => {
-          const isLive = r.remoteId && mpState.livePeers.has(r.remoteId);
-          const tag = r.isPlayer ? 'YOU' : isLive ? 'LIVE' : 'BATCH';
+          const isLive = r.remoteId && mpState.livePeers.has(r.remoteId) && mpState.livePeers.get(r.remoteId).phase !== 'finished';
+          const tag = r.isPlayer ? 'You' : isLive ? 'Live' : 'Waiting';
           const tagCls = r.isPlayer
             ? 'bg-amber-200 text-amber-900 border-amber-400'
             : isLive
@@ -3207,27 +3107,18 @@
             <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white border border-emerald-200 shadow-xs">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="w-3 h-3 rounded-full border border-slate-900/30 shrink-0" style="background:${r.livery.hex}"></span>
-                <span class="font-hud font-extrabold text-slate-800 truncate">${r.name}</span>
+                <span class="font-hud font-extrabold text-slate-800 truncate">${escapeLabel(r.name)}</span>
               </div>
               <span class="font-mono-code text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border shrink-0 ${tagCls}">${tag}</span>
             </div>`;
         })
-        .join('') + (racers.length === 1 ? '<div class="text-[11px] font-medium text-emerald-800/80 pt-1">Open another tab or batch PC to race live!</div>' : '');
+        .join('') + (racers.length === 1 ? '<div class="text-xs text-slate-300 pt-2">Other crews will appear when they connect.</div>' : '');
     }
 
     function selectLivery(id) { selectedLiveryId = id; renderLiveryRow(); spawnGrid(); }
 
-    function setDifficulty(m) {
-      difficulty = m;
-      document.getElementById('btn-diff-medium').className = m === 'medium'
-        ? 'py-2.5 rounded-xl font-hud text-xs font-bold bg-sky-400 text-slate-950 transition cursor-pointer'
-        : 'py-2.5 rounded-xl font-hud text-xs font-bold bg-white/10 text-slate-300 hover:bg-white/20 transition cursor-pointer';
-      document.getElementById('btn-diff-pro').className = m === 'pro'
-        ? 'py-2.5 rounded-xl font-hud text-xs font-bold bg-rose-500 text-white transition cursor-pointer'
-        : 'py-2.5 rounded-xl font-hud text-xs font-bold bg-white/10 text-slate-300 hover:bg-white/20 transition cursor-pointer';
-    }
-
     function startLightsOutSequence() {
+      if (racePaused || sharedTime === 0 || (LIVE_RACE && !hasActiveOpponent())) return;
       audio.ensure();
       audio.startEngine();
       clearDynamicHazards();
@@ -3520,14 +3411,30 @@
     // ========================================================================
     // 14. MAIN 60 FPS GAME LOOP & INITIALIZATION
     // ========================================================================
+    function postTelemetry(player, phase) {
+      parent.postMessage({
+        type: 'apex-formula-telemetry',
+        payload: {
+          x: player.x, y: player.y, z: player.z, heading: player.heading, speed: player.speed,
+          lap: player.lap, totalProgress: player.totalProgress,
+          shieldActive: player.shieldTimer > 0 || p2DeflectActive > 0,
+          wreckTimer: player.wreckTimer, phase, finishTime: player.finishTime,
+        },
+      }, location.origin);
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(0.05, clock.getDelta());
       const elapsed = clock.elapsedTime;
 
+      if (gamePhase === 'racing' && racePaused) {
+        audio.updateEngine(0, false, false);
+        return;
+      }
       if (gamePhase === 'racing') {
         raceTime += dt;
-        if (RACE_EMBED && raceTime >= STAGE_DURATION_SEC) {
+        if (RACE_EMBED && (sharedTime === 0 || (sharedTime === null && raceTime >= STAGE_DURATION_SEC))) {
           timeoutGrandPrix();
           return;
         }
@@ -3537,7 +3444,17 @@
         for (let i = 1; i < racers.length; i++) {
           const rival = racers[i];
           const live = rival.remoteId ? mpState.livePeers.get(rival.remoteId) : null;
-          if (live && live.updatedAt && nowMs - live.updatedAt < 3500 && (live.phase === 'racing' || live.phase === 'finished')) {
+          if (live?.phase === 'finished') {
+            rival.finished = true;
+            rival.finishTime = live.finishTime;
+            rival.finishOrder ??= live.updatedAt;
+            rival.totalProgress = live.totalProgress;
+          }
+          if (!rival.finished && live?.phase === 'racing' && nowMs - live.updatedAt < 3500) {
+            if (!rival.mesh.root.visible) {
+              Object.assign(rival, { x: live.x, y: live.y, z: live.z, heading: live.heading });
+              rival.mesh.root.visible = true;
+            }
             rival.x += (live.x - rival.x) * Math.min(1, dt * 10);
             rival.y += (live.y - rival.y) * Math.min(1, dt * 10);
             rival.z += (live.z - rival.z) * Math.min(1, dt * 10);
@@ -3550,26 +3467,15 @@
             rival.sampleIdx = findNearestSample(rival.x, rival.z, rival.sampleIdx);
             rival.mesh.root.position.set(rival.x, rival.y + 0.05, rival.z);
             rival.mesh.root.rotation.y = rival.heading;
-            rival.mesh.shieldBubble.visible = rival.shieldTimer > 0;
+            rival.mesh.shieldDome.visible = rival.shieldTimer > 0;
+            rival.mesh.wheelSpins.forEach((wheel) => { wheel.rotation.x += rival.speed * dt * 1.45; });
           } else {
-            updateAIRacer(rival, dt, p.totalProgress);
+            rival.mesh.root.visible = false;
           }
         }
         if (RACE_EMBED && parent !== window && nowMs - mpState.lastTelemetryPost >= 95) {
           mpState.lastTelemetryPost = nowMs;
-          parent.postMessage({
-            type: 'apex-formula-telemetry',
-            payload: {
-              x: p.x, y: p.y, z: p.z,
-              heading: p.heading,
-              speed: p.speed,
-              lap: p.lap,
-              totalProgress: p.totalProgress,
-              shieldActive: p.shieldTimer > 0 || p2DeflectActive > 0,
-              wreckTimer: p.wreckTimer,
-              phase: gamePhase,
-            },
-          }, location.origin);
+          if (gamePhase === 'racing') postTelemetry(p, gamePhase);
         }
         updateWorldInteractions(dt, elapsed);
         drawSpeedLines(dt, p.speed, p.nitroActive);
@@ -3703,15 +3609,16 @@
             audio.muted = true;
             document.getElementById('btn-mute').textContent = '🔇';
           }
-          const diffWrap = document.getElementById('difficulty-wrap');
-          if (diffWrap) diffWrap.classList.add('hidden');
           const eyebrow = document.getElementById('menu-eyebrow');
-          if (eyebrow) eyebrow.textContent = `VAULT 2 · MEDIUM GAME 2 // ${RACE_SEAT || 'PC-01'} • ${RACE_TEAM || 'RACER'}`;
+          if (eyebrow) eyebrow.textContent = LIVE_RACE ? `Four laps · ${RACE_SEAT || 'PC-01'}` : 'Four laps · Practice';
           window.addEventListener('message', (event) => {
-            if (event.origin !== location.origin) return;
+            if (event.origin !== location.origin || event.source !== parent) return;
             const d = event.data;
             if (d?.type === 'apex-formula-race-sync' && typeof d.muted === 'boolean') {
               audio.muted = d.muted;
+              racePaused = Boolean(d.paused);
+              if (typeof d.seconds === 'number') sharedTime = d.seconds;
+              if (gamePhase === 'menu') updateLaunchButton();
               document.getElementById('btn-mute').textContent = audio.muted ? '🔇' : '🔊';
               if (audio.muted) audio.updateEngine(0, false, false);
             } else if (d?.type === 'apex-formula-mp-state') {
@@ -3724,12 +3631,23 @@
                 }
               }
               if (gamePhase === 'menu') {
-                spawnGrid();
-                renderMpGridRoster();
+                updateLaunchButton();
+                const rosterKey = [...mpState.livePeers.keys(), ...mpState.batchRivals.map((rival) => rival.id)].sort().join();
+                if (rosterKey !== menuRosterKey) {
+                  menuRosterKey = rosterKey;
+                  spawnGrid();
+                  renderMpGridRoster();
+                }
+              } else if (gamePhase === 'racing' || gamePhase === 'countdown') {
+                syncRemoteGrid();
               }
+            } else if (d?.type === 'apex-formula-retry-submit') {
+              const button = document.getElementById('btn-res-primary');
+              button.disabled = false;
+              button.textContent = 'Retry score submission';
             } else if (d?.type === 'apex-formula-mp-attack' && d.attack) {
               const p = racers[0];
-              if (p && gamePhase === 'racing') {
+              if (p && gamePhase === 'racing' && !racePaused) {
                 if (d.attack.weaponId === 'EMP') {
                   p.empSlowTimer = 4.0;
                   p.speed *= 0.5;

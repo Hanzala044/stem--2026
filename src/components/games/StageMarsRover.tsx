@@ -301,7 +301,9 @@ export function StageMarsRover({
   const claimedByOthersRef = useRef(0);
   claimedByOthersRef.current = claimedByOthersMask;
   const remoteRoversRef = useRef<RemoteRoverPose[]>([]);
-  remoteRoversRef.current = remoteRovers;
+  const practiceRivals = useRef(rivals);
+  practiceRivals.current = rivals;
+  if (!batchId) remoteRoversRef.current = remoteRovers;
   const pingedUntilTickRef = useRef<number[]>(Array(TOTAL_LUNAR_SAMPLES).fill(0));
   const lastClaimedSentRef = useRef(0);
 
@@ -329,7 +331,8 @@ export function StageMarsRover({
 
   // Live Multiplayer Room via Supabase Realtime (Broadcast + Presence)
   useEffect(() => {
-    if (!supabase || !batchId) {
+    if (!batchId) {
+      const rivals = practiceRivals.current;
       // Practice mode fallback: populate autonomous simulated rovers on other perimeter pads so multiplayer arena is alive
       const simCount = Math.max(3, Math.min(8, rivals.length || 5));
       const botSeeds = ALL_LUNAR_SPAWNS.filter((s) => s.padNo !== team.seat_no).slice(0, simCount);
@@ -369,7 +372,15 @@ export function StageMarsRover({
       return () => window.clearInterval(timer);
     }
 
+    if (!supabase) return;
     const remoteMap = new Map<string, RemoteRoverPose>();
+    const goneAt = new Map<string, number>();
+    let dirty = false;
+    let subscribed = false;
+    const storePoses = () => {
+      remoteRoversRef.current = Array.from(remoteMap.values());
+      dirty = true;
+    };
     const channel = supabase.channel(`lunar-rover-${batchId}`, {
       config: { presence: { key: team.id } },
     });
@@ -378,13 +389,16 @@ export function StageMarsRover({
     channel
       .on('broadcast', { event: 'rover_pose' }, ({ payload }) => {
         const pose = payload as RemoteRoverPose;
-        if (!pose || pose.teamId === team.id) return;
+        if (!pose?.teamId || pose.teamId === team.id ||
+            ![pose.x, pose.z, pose.heading, pose.speed, pose.panel].every(Number.isFinite)) return;
+        goneAt.delete(pose.teamId);
         remoteMap.set(pose.teamId, { ...pose, updatedAt: Date.now() });
-        setRemoteRovers(Array.from(remoteMap.values()));
+        storePoses();
       })
       .on('broadcast', { event: 'sample_claimed' }, ({ payload }) => {
         const data = payload as { sampleIndex: number; teamId: string; seatNo: number; teamName: string };
-        if (!data || data.teamId === team.id) return;
+        if (!data || data.teamId === team.id || !Number.isInteger(data.sampleIndex) ||
+            !marsMission.samples[data.sampleIndex]) return;
         setClaimedByOthersMask((prev) => prev | (1 << data.sampleIndex));
         const site = marsMission.samples[data.sampleIndex];
         if (site) {
@@ -405,6 +419,7 @@ export function StageMarsRover({
           presences.forEach((p) => {
             if (!p.teamId || p.teamId === team.id) return;
             activeIds.add(p.teamId);
+            goneAt.delete(p.teamId);
             if (p.claimedMask) mergedClaimed |= p.claimedMask;
             if (!remoteMap.has(p.teamId)) {
               const sp = getLunarSpawnForSeat(p.seatNo);
@@ -425,15 +440,16 @@ export function StageMarsRover({
           });
         });
         for (const id of remoteMap.keys()) {
-          if (!activeIds.has(id)) remoteMap.delete(id);
+          if (!activeIds.has(id) && !goneAt.has(id)) goneAt.set(id, performance.now());
         }
-        setRemoteRovers(Array.from(remoteMap.values()));
+        storePoses();
         if (mergedClaimed) {
           setClaimedByOthersMask((prev) => prev | mergedClaimed);
         }
       })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
+        subscribed = status === 'SUBSCRIBED';
+        if (subscribed) {
           void channel.track({
             teamId: team.id,
             seatNo: team.seat_no,
@@ -445,7 +461,21 @@ export function StageMarsRover({
       });
 
     // Broadcast own pose at ~10 Hz while driving
+    const hudTimer = window.setInterval(() => {
+      for (const [id, leftAt] of goneAt) {
+        if (performance.now() - leftAt < 1500) continue;
+        goneAt.delete(id);
+        remoteMap.delete(id);
+        storePoses();
+      }
+      if (dirty) {
+        dirty = false;
+        setRemoteRovers(remoteRoversRef.current);
+      }
+    }, 150);
+
     const poseTimer = window.setInterval(() => {
+      if (!subscribed) return;
       if (phaseRef.current !== 'running' && phaseRef.current !== 'arrived') return;
       const r = roverRef.current;
       void channel.send({
@@ -468,10 +498,12 @@ export function StageMarsRover({
 
     return () => {
       window.clearInterval(poseTimer);
+      window.clearInterval(hudTimer);
+      remoteRoversRef.current = [];
       channelRef.current = null;
       void supabase?.removeChannel(channel);
     };
-  }, [batchId, team.id, team.seat_no, team.team_name, team.livery_index, rivals, triggerToast]);
+  }, [batchId, team.id, team.seat_no, team.team_name, team.livery_index, triggerToast]);
 
   const launchExpedition = useCallback(() => {
     soundEngine.playGameCue('lander-launch');
@@ -1002,11 +1034,7 @@ export function StageMarsRover({
            ========================================================= */}
       {phase === 'title' && (
         <section
-          className="mars-screen mars-scanlines px-4"
-          style={{
-            background:
-              'radial-gradient(circle at 50% 45%, rgba(6, 12, 24, 0.2) 0%, rgba(2, 4, 10, 0.82) 84%)',
-          }}
+          className="mars-screen mars-title-screen px-6"
         >
           <div className="fixed top-4 left-4 right-4 flex items-center justify-between gap-2 z-30 pointer-events-none">
             <div className="hud-pill rounded-xl px-3.5 py-2 flex items-center gap-2.5 text-xs pointer-events-auto">
@@ -1018,7 +1046,7 @@ export function StageMarsRover({
                 <>
                   <span className="text-slate-600">|</span>
                   <span className="text-slate-300">
-                    Race <strong className="font-orbitron text-white">{clockFormatted}</strong>
+                    Round <strong className="font-orbitron text-white">{clockFormatted}</strong>
                   </span>
                 </>
               )}
@@ -1056,36 +1084,25 @@ export function StageMarsRover({
             </div>
           </div>
 
-          <div className="max-w-2xl w-full text-center flex flex-col items-center">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/45 text-cyan-200 text-xs sm:text-sm font-orbitron tracking-widest uppercase mb-4 backdrop-blur-md">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-              20 Hidden Lunar Cores &bull; Multiplayer Rover Hunt ({padLabel})
-            </div>
-
-            <h1 className="font-orbitron font-black text-4xl sm:text-6xl md:text-7xl tracking-tight leading-none mars-title-glow mb-3">
-              <span className="text-white">LUNAR </span>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300">
-                ROVER{' '}
-              </span>
-              <span className="text-white block sm:inline">CREW</span>
+          <div className="mars-title-briefing">
+            <p className="text-sm text-slate-300">Lunar survey · {padLabel}</p>
+            <h1 className="font-orbitron text-4xl sm:text-6xl font-semibold leading-tight mt-3">
+              Lunar Rover Crew
             </h1>
-
-            <p className="text-slate-200 text-sm sm:text-base md:text-lg max-w-xl mb-8 tracking-wide drop-shadow">
-              Deploy from your team’s dedicated lunar pad alongside rival crews. Sweep the Moon with LIDAR{' '}
-              <b className="text-cyan-300">[K]</b> to reveal 20 hidden mineral cores, store them in your Cargo Inventory, and score more points by collecting more cores!
+            <p className="text-slate-200 text-base leading-relaxed max-w-sm mt-4 mb-6">
+              Drive from your landing pad, scan for mineral cores, and bank what you collect at Artemis Hub.
             </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-md">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                disabled={locked}
+                disabled={locked || Boolean(batchId && remoteRovers.length === 0)}
                 onClick={() => {
                   soundEngine.playGameCue('control');
                   updatePhase('clockin');
                 }}
-                className="btn-mars-primary w-full sm:w-auto flex-1 px-8 py-4 rounded-2xl font-orbitron font-extrabold text-base sm:text-lg tracking-wider text-white flex items-center justify-center gap-2"
+                className="mars-launch-button"
               >
-                <span>PLAY MISSION</span>
+                <span>{batchId && remoteRovers.length === 0 ? 'Waiting for another crew' : 'Deploy rover'}</span>
                 <Play size={18} className="fill-current" />
               </button>
               <button
@@ -1094,16 +1111,14 @@ export function StageMarsRover({
                   soundEngine.playGameCue('control');
                   updatePhase('howto');
                 }}
-                className="btn-mars-cyan w-full sm:w-auto px-6 py-4 rounded-2xl font-orbitron font-bold text-sm sm:text-base tracking-wider text-cyan-100"
+                className="mars-briefing-button"
               >
-                ROLE BRIEFING
+                Controls
               </button>
             </div>
           </div>
 
-          <div className="fixed bottom-4 left-0 right-0 text-center text-xs text-slate-300/85 font-orbitron tracking-widest">
-            20 TEAM DROP-ZONES &bull; DRIVER (WASD) + OPERATOR (IJKL) &bull; COLLECT MOST CORES TO WIN
-          </div>
+
         </section>
       )}
 
@@ -1479,12 +1494,12 @@ export function StageMarsRover({
                 </button>
               )}
 
-              <div className="hidden xl:flex hud-pill rounded-xl px-3 h-10 items-center gap-2 text-xs">
+              <div className="flex hud-pill rounded-xl px-3 h-10 items-center gap-2 text-xs">
                 <span className="font-orbitron font-bold text-cyan-300">{formatSeatCode(team.seat_no)}</span>
                 {clockFormatted && (
                   <>
                     <span className="text-slate-600">|</span>
-                    <span className="font-orbitron text-slate-200">{clockFormatted}</span>
+                    <span className="font-orbitron text-slate-200">Round {clockFormatted}</span>
                   </>
                 )}
               </div>
@@ -1774,7 +1789,7 @@ export function StageMarsRover({
                 <div className="flex items-center justify-between text-[10px] font-orbitron mb-1">
                   <button
                     type="button"
-                    {...bindHoldControl('solarLeft')}
+                    aria-label="Turn solar panel left" {...bindHoldControl('solarLeft')}
                     className={`flex items-center gap-1 cursor-pointer ${
                       !aligned && environment.sunDelta < 0 ? 'text-amber-300 font-bold' : 'text-slate-400'
                     }`}
@@ -1793,7 +1808,7 @@ export function StageMarsRover({
                   </span>
                   <button
                     type="button"
-                    {...bindHoldControl('solarRight')}
+                    aria-label="Turn solar panel right" {...bindHoldControl('solarRight')}
                     className={`flex items-center gap-1 cursor-pointer ${
                       !aligned && environment.sunDelta > 0 ? 'text-amber-300 font-bold' : 'text-slate-400'
                     }`}
@@ -1883,35 +1898,35 @@ export function StageMarsRover({
           {/* OPTIONAL ON-SCREEN TOUCH / CLICK DRIVE CONTROLS */}
           {showTouchControls && (
             <div className="fixed inset-x-0 bottom-36 px-4 flex items-end justify-between pointer-events-none">
-              <div className="grid grid-cols-3 gap-1.5 w-36 pointer-events-auto">
+              <div className="grid grid-cols-3 gap-1 w-[min(44vw,12rem)] pointer-events-auto">
                 <div />
-                <button type="button" className="mars-touch-btn h-11" {...bindHoldControl('drive')}>
+                <button type="button" className="mars-touch-btn h-12" aria-label="Drive forward" {...bindHoldControl('drive')}>
                   &#9650;
                 </button>
                 <div />
-                <button type="button" className="mars-touch-btn h-11" {...bindHoldControl('left')}>
+                <button type="button" className="mars-touch-btn h-12" aria-label="Steer left" {...bindHoldControl('left')}>
                   &#9664;
                 </button>
-                <button type="button" className="mars-touch-btn h-11" {...bindHoldControl('reverse')}>
+                <button type="button" className="mars-touch-btn h-12" aria-label="Reverse" {...bindHoldControl('reverse')}>
                   &#9660;
                 </button>
-                <button type="button" className="mars-touch-btn h-11" {...bindHoldControl('right')}>
+                <button type="button" className="mars-touch-btn h-12" aria-label="Steer right" {...bindHoldControl('right')}>
                   &#9654;
                 </button>
                 <button
                   type="button"
-                  className="mars-touch-btn col-span-3 h-9 text-[10px] text-amber-200"
+                  className="mars-touch-btn col-span-3 h-12 text-sm text-amber-200"
                   {...bindHoldControl('brake')}
                 >
                   BRAKE
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 w-36 pointer-events-auto">
+              <div className="grid grid-cols-3 gap-1 w-[min(44vw,12rem)] pointer-events-auto">
                 <div />
                 <button
                   type="button"
-                  className="mars-touch-btn h-11 text-cyan-300 text-xs"
+                  className="mars-touch-btn h-12 text-cyan-300 text-sm"
                   {...bindHoldControl('drill')}
                 >
                   DRILL
@@ -1920,13 +1935,13 @@ export function StageMarsRover({
                 <button
                   type="button"
                   className="mars-touch-btn h-11 text-amber-300 text-xs"
-                  {...bindHoldControl('solarLeft')}
+                  aria-label="Turn solar panel left" {...bindHoldControl('solarLeft')}
                 >
                   &#9728;&#8634;
                 </button>
                 <button
                   type="button"
-                  className="mars-touch-btn h-11 text-sky-300 text-xs"
+                  className="mars-touch-btn h-12 text-sky-300 text-sm"
                   onClick={() => {
                     if (phaseRef.current === 'running') pulseRef.current |= roverControl.scan;
                   }}
@@ -1936,7 +1951,7 @@ export function StageMarsRover({
                 <button
                   type="button"
                   className="mars-touch-btn h-11 text-amber-300 text-xs"
-                  {...bindHoldControl('solarRight')}
+                  aria-label="Turn solar panel right" {...bindHoldControl('solarRight')}
                 >
                   &#9728;&#8635;
                 </button>

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { CodeHeistLogo } from '../shared/CodeHeistLogo';
+import { F1CarSvg } from '../shared/F1CarSvg';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
 interface CodeEntryScreenProps {
@@ -20,7 +21,6 @@ export const CodeEntryScreen: React.FC<CodeEntryScreenProps> = ({
   error,
 }) => {
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
-  const [posterFailed, setPosterFailed] = useState(false);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const fullCode = digits.join('');
@@ -77,143 +77,104 @@ export const CodeEntryScreen: React.FC<CodeEntryScreenProps> = ({
   };
 
   return (
-    <main className="relative min-h-screen w-full overflow-hidden gp-sky-backdrop flex flex-col">
-      {/* Top Formula 1 Red-and-White Kerb Border */}
-      <div className="f1-kerb-stripe h-3 w-full shrink-0" aria-hidden="true" />
+    <main className="min-h-dvh bg-[#11161d] text-slate-100 flex flex-col">
+      <div className="f1-kerb-stripe h-2 shrink-0" aria-hidden="true" />
 
-      {/* Main Split Grand Prix Stage (Optimized for 1366x768 & 1440px Lab Monitors) */}
-      <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-stretch gap-8 px-4 py-8 sm:px-6 lg:grid-cols-12 lg:py-10">
-        {/* Left Hero Artwork Frame — Official CODE HEIST F1 × Mario Kart Poster */}
-        <section className="relative hidden overflow-hidden rounded-2xl border-4 border-slate-900 bg-sky-600 shadow-2xl lg:col-span-5 lg:flex lg:flex-col">
-          {!posterFailed ? (
-            <img
-              src="/assets/aistudio/image_ce90a195.png"
-              alt="CODE HEIST Grand Prix F1 race cars speeding toward the Castle Finish Line past Piranha Plants"
-              referrerPolicy="no-referrer"
-              onError={() => setPosterFailed(true)}
-              className="h-full w-full object-cover object-center"
-            />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-sky-500 via-sky-300 to-emerald-500 p-8 text-center">
-              <CodeHeistLogo size="md" darkBg />
-            </div>
-          )}
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent"
-            aria-hidden="true"
-          />
-          <div className="absolute inset-x-5 bottom-4 flex items-center justify-between text-xs font-semibold text-white">
-            <span>3 Vaults · 20 Seats · 36 Min Race</span>
-            <span className="font-mono tabular-nums text-amber-300">DS LAB</span>
-          </div>
+      <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-6 py-8 md:grid-cols-2 md:px-8">
+        <section className="order-2 hidden min-h-80 content-center justify-items-center gap-8 rounded-2xl border border-white/10 bg-[#1b222c] p-8 md:grid">
+          <F1CarSvg liveryIndex={0} width={320} />
+          <p className="font-mono text-sm text-slate-300">Code Heist Grand Prix · DS Lab</p>
         </section>
 
-        {/* Right Cockpit Card — Strictly Logo + 6-Digit Input + JOIN SEAT Button */}
-        <section className="flex flex-col items-center justify-center lg:col-span-7">
-          <div className="w-full max-w-xl rounded-2xl border-2 border-slate-900/15 bg-white p-4 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] sm:p-10">
-            <div className="flex flex-col items-center text-center">
-              <CodeHeistLogo size="lg" showVenue />
+        <section className="w-full max-w-lg justify-self-center md:order-1">
+          <CodeHeistLogo size="sm" darkBg />
+          <h1 className="mt-6 text-4xl font-semibold tracking-tight sm:text-5xl">Join the starting grid</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-300">Enter the six-digit seat code from your check-in slip.</p>
 
-              <h1
-                className="mt-7 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"
-                style={{ textWrap: 'balance' }}
-              >
-                Enter Your 6-Digit Seat Code
-              </h1>
-              <p className="mt-1.5 text-sm text-slate-600">
-                Type the code printed on your check-in slip to lock your F1 seat on the starting grid.
-              </p>
+          <form onSubmit={handleSubmit} className="mt-6 flex flex-col items-start">
+            {/* 6-Digit Monospace Code Slots (_ _ _ - _ _ _) */}
+            <div
+              className="flex w-full max-w-[26rem] items-center gap-2"
+              role="group"
+              aria-label="6-digit numeric seat code"
+            >
+              {digits.map((digit, idx) => (
+                <React.Fragment key={idx}>
+                  {idx === 3 && (
+                    <span
+                      className="shrink-0 font-mono text-2xl sm:px-1 sm:text-3xl font-extrabold text-slate-400 select-none"
+                      aria-hidden="true"
+                    >
+                      -
+                    </span>
+                  )}
+                  <input
+                    ref={(el) => {
+                      inputRefs.current[idx] = el;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                    maxLength={6}
+                    value={digit}
+                    disabled={loading}
+                    aria-label={`Seat code digit ${idx + 1}`}
+                    onChange={(e) => updateDigit(idx, e.target.value)}
+                    onPaste={(e) => {
+                      const code = e.clipboardData.getData('text').replace(/\D/g, '');
+                      if (!code) return;
+                      e.preventDefault();
+                      updateDigit(idx, code);
+                    }}
+                    onKeyDown={(e) => handleKeyDown(idx, e)}
+                    onFocus={(e) => e.target.select()}
+                    placeholder="_"
+                    className="h-14 min-w-0 flex-1 rounded-lg border border-white/20 bg-[#1b222c] text-center font-mono text-2xl font-semibold tabular-nums text-white placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-amber-300"
+                  />
+                </React.Fragment>
+              ))}
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-8 flex flex-col items-center">
-              {/* 6-Digit Monospace Code Slots (_ _ _ - _ _ _) */}
+            {/* Error Feedback */}
+            {error && (
               <div
-                className="flex w-full max-w-[26rem] items-center justify-center gap-1.5 sm:gap-2.5"
-                role="group"
-                aria-label="6-digit numeric seat code"
+                role="alert"
+                className="mt-5 flex w-full items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-sm font-medium text-rose-800"
               >
-                {digits.map((digit, idx) => (
-                  <React.Fragment key={idx}>
-                    {idx === 3 && (
-                      <span
-                        className="shrink-0 font-mono text-2xl sm:px-1 sm:text-3xl font-extrabold text-slate-400 select-none"
-                        aria-hidden="true"
-                      >
-                        -
-                      </span>
-                    )}
-                    <input
-                      ref={(el) => {
-                        inputRefs.current[idx] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete={idx === 0 ? 'one-time-code' : 'off'}
-                      maxLength={6}
-                      value={digit}
-                      disabled={loading}
-                      aria-label={`Seat code digit ${idx + 1}`}
-                      onChange={(e) => updateDigit(idx, e.target.value)}
-                      onPaste={(e) => {
-                        const code = e.clipboardData.getData('text').replace(/\D/g, '');
-                        if (!code) return;
-                        e.preventDefault();
-                        updateDigit(idx, code);
-                      }}
-                      onKeyDown={(e) => handleKeyDown(idx, e)}
-                      onFocus={(e) => e.target.select()}
-                      placeholder="_"
-                      className="h-14 min-w-0 max-w-15 flex-1 rounded-xl border-2 border-slate-300 bg-slate-50 text-center font-mono text-2xl font-extrabold tabular-nums text-slate-900 transition-all duration-150 placeholder:text-slate-300 hover:border-slate-400 focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-rose-500/20 sm:h-20 sm:text-4xl"
-                    />
-                  </React.Fragment>
-                ))}
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <span>{error}</span>
               </div>
+            )}
 
-              {/* Error Feedback */}
-              {error && (
-                <div
-                  role="alert"
-                  className="mt-5 flex w-full items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-sm font-medium text-rose-800"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                  <span>{error}</span>
-                </div>
+            {!isSupabaseConfigured && !error && (
+              <p className="mt-5 text-center text-xs font-medium text-amber-200">
+                Supabase environment variables are not configured yet — add{' '}
+                <code className="font-mono font-bold">VITE_SUPABASE_URL</code> and{' '}
+                <code className="font-mono font-bold">VITE_SUPABASE_ANON_KEY</code> to enable live seat validation.
+              </p>
+            )}
+
+            {/* Single Dominant Primary CTA */}
+            <button
+              type="submit"
+              disabled={!isComplete || loading}
+              className="mt-6 inline-flex min-h-12 w-full max-w-[26rem] items-center justify-center gap-2 rounded-lg bg-amber-300 px-6 text-base font-semibold text-slate-950 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 disabled:opacity-50"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                  <span>Checking seat…</span>
+                </>
+              ) : (
+                <>
+                  <span>Join seat</span>
+                  <ArrowRight className="h-6 w-6" />
+                </>
               )}
-
-              {!isSupabaseConfigured && !error && (
-                <p className="mt-5 text-center text-xs font-medium text-amber-700">
-                  Supabase environment variables are not configured yet — add{' '}
-                  <code className="font-mono font-bold">VITE_SUPABASE_URL</code> and{' '}
-                  <code className="font-mono font-bold">VITE_SUPABASE_ANON_KEY</code> to enable live seat validation.
-                </p>
-              )}
-
-              {/* Single Dominant Primary CTA */}
-              <button
-                type="submit"
-                disabled={!isComplete || loading}
-                className="mt-7 inline-flex h-14 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-b from-rose-500 to-red-600 px-8 font-display text-2xl font-extrabold tracking-wide text-white shadow-[0_6px_0_#9f1239] transition-all duration-150 hover:from-rose-400 hover:to-red-500 active:translate-y-1 active:shadow-[0_2px_0_#9f1239] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-500/40 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none whitespace-nowrap"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                    <span>VALIDATING SEAT...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>JOIN SEAT</span>
-                    <ArrowRight className="h-6 w-6" />
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
+            </button>
+          </form>
         </section>
       </div>
-
-      {/* Bottom Formula 1 Red-and-White Kerb Border */}
-      <div className="f1-kerb-stripe h-3 w-full shrink-0" aria-hidden="true" />
     </main>
   );
 };

@@ -244,13 +244,16 @@
 
 .ticket-flip-scene {
   perspective: 1200px;
+  -webkit-perspective: 1200px;
 }
 
 .ticket-flip-inner {
   position: relative;
   width: 100%;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .ticket-flip-inner.is-flipped {
@@ -260,12 +263,31 @@
 .ticket-face {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  transform: translateZ(0.01px);
+  -webkit-transform: translateZ(0.01px);
+  transition:
+    opacity 0s linear 0.33s,
+    visibility 0s linear 0.33s;
+}
+
+.ticket-face-front {
+  position: relative;
+  z-index: 1;
 }
 
 .ticket-face-back {
   position: absolute;
   inset: 0;
-  transform: rotateY(180deg);
+  z-index: 2;
+  transform: rotateY(180deg) translateZ(0.01px);
+  -webkit-transform: rotateY(180deg) translateZ(0.01px);
+}
+
+.ticket-flip-inner.is-flipped .ticket-face-front,
+.ticket-flip-inner:not(.is-flipped) .ticket-face-back {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 

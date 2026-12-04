@@ -88,7 +88,10 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
       >
         <div className={`ticket-flip-inner ${flipped ? 'is-flipped' : ''}`}>
           {/* FRONT FACE — Exact F1 Scratch Pass Design */}
-          <article className="ticket-face relative rounded-[24px] overflow-hidden shadow-xl ticket-paper-texture border border-slate-200/80">
+          <article
+            aria-hidden={flipped}
+            className="ticket-face ticket-face-front relative rounded-[24px] overflow-hidden shadow-xl ticket-paper-texture border border-slate-200/80"
+          >
             {/* Semicircular Ticket Tear Notches */}
             <div
               className="absolute top-[33.5%] -left-3 w-6 h-6 rounded-full -translate-y-1/2 z-20"
@@ -251,7 +254,10 @@ export const F1TicketCard: React.FC<F1TicketCardProps> = ({
           </article>
 
           {/* BACK FACE — Revealed Code & Pit Lane Details */}
-          <article className="ticket-face ticket-face-back rounded-[24px] overflow-hidden shadow-xl bg-[#16181d] text-white border border-white/10 flex flex-col justify-between">
+          <article
+            aria-hidden={!flipped}
+            className="ticket-face ticket-face-back rounded-[24px] overflow-hidden shadow-xl bg-[#16181d] text-white border border-white/10 flex flex-col justify-between"
+          >
             {/* Semicircular Notches */}
             <div
               className="absolute top-[33.5%] -left-3 w-6 h-6 rounded-full -translate-y-1/2 z-20"

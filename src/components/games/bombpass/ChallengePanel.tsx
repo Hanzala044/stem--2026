@@ -23,6 +23,7 @@ interface ChallengePanelProps {
   selectedTargetId: string | null;
   onSelectTarget: (targetId: string) => void;
   onSubmitChallenge: (challengeId: string, answer: unknown) => void;
+  onWrongAnswer: (challengeId: string) => void;
   onPassBomb: (targetPlayerId: string) => void;
 }
 
@@ -128,6 +129,7 @@ export function ChallengePanel({
   selectedTargetId,
   onSelectTarget,
   onSubmitChallenge,
+  onWrongAnswer,
   onPassBomb,
 }: ChallengePanelProps) {
   const [comboProgress, setComboProgress] = useState<string[]>([]);
@@ -144,7 +146,8 @@ export function ChallengePanel({
     setWrongMsg(msg);
     setWrongShake(true);
     window.setTimeout(() => setWrongShake(false), 400);
-  }, []);
+    if (challenge) onWrongAnswer(challenge.id);
+  }, [challenge, onWrongAnswer]);
 
   const submitAnswer = useCallback((id: string, answer: unknown) => {
     if (submitted || !challenge) return;

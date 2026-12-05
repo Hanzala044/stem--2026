@@ -162,105 +162,91 @@ const PLANET_CATALOG: Record<PlanetId, PlanetConfig> = {
   },
 };
 
-// Production PUC / STEM Ballistics & Orbital Mechanics Diagnostic Bank
+// Goofy space-themed diagnostic bank shown after a missed landing.
 const PRODUCTION_QUIZ_BANK: DiagnosticQuestion[] = [
   {
     planet: 'earth',
-    q: 'Neglecting atmospheric drag, which launch angle maximizes horizontal range on level terrain?',
-    options: ['30°', '45°', '60°', '75°'],
+    q: 'Your lander is falling. Which way does gravity pull it?',
+    options: ['Up into space', 'Down toward the ground', 'Sideways toward snacks', 'Gravity is a myth'],
     correct: 1,
-    explanation: 'In Range R = (v₀²·sin 2θ)/g, sin(2θ) peaks at 1 when 2θ = 90°, giving θ = 45°.',
+    explanation: 'Gravity pulls things down toward the ground. It has never once missed.',
   },
   {
     planet: 'earth',
-    q: 'Two probes are fired at the same speed v₀ at 30° and 60° on Earth. How do their horizontal ranges compare?',
-    options: ['30° goes farther', '60° goes farther', 'Both achieve the exact same range', '60° doubles the range'],
+    q: 'You drop a wrench and a bowling ball on Earth with no air. Which lands first?',
+    options: ['The wrench', 'The bowling ball', 'They land together', 'Whichever looks cooler'],
     correct: 2,
-    explanation: 'Complementary angles (θ and 90° − θ) produce identical horizontal range since sin(2·30°) = sin(2·60°).',
+    explanation: 'Same gravity means same acceleration, so they land together. Galileo’s classic party trick.',
   },
   {
     planet: 'moon',
-    q: 'Why does the lander remain airborne ~6× longer on the Moon than on Earth for the same launch velocity?',
-    options: ['Higher atmospheric drag', 'Lower gravitational acceleration (1.62 m/s²)', 'Stronger magnetic field', 'Lower lander inertia'],
-    correct: 1,
-    explanation: 'Flight time T = (2·v₀·sinθ)/g is inversely proportional to g. Moon’s 1.62 m/s² is ~1/6th of Earth’s.',
+    q: 'The Moon has about 1/6 of Earth’s gravity. How would you feel there?',
+    options: ['Six times heavier', 'Exactly the same', 'Lighter, like a space kangaroo', 'You would float away forever'],
+    correct: 2,
+    explanation: 'With only about 1/6 of Earth’s gravity, every hop turns into a moon bounce.',
   },
   {
     planet: 'moon',
-    q: 'On the airless Moon, a probe launches at 36 m/s at 45°. Roughly what is its maximum horizontal range (g ≈ 1.62 m/s²)?',
-    options: ['200 m', '400 m', '800 m', '1,600 m'],
-    correct: 2,
-    explanation: 'R = (36² · sin 90°) / 1.62 = 1296 / 1.62 = 800 m.',
+    q: 'Why do astronauts bounce around on the Moon?',
+    options: ['Spring-loaded boots', 'Low gravity', 'The Moon is a trampoline', 'They are showing off'],
+    correct: 1,
+    explanation: 'Low gravity means less pull, so each step lifts you higher and slower.',
   },
   {
     planet: 'mars',
-    q: 'What is the approximate surface gravitational acceleration (g) on Mars?',
-    options: ['1.62 m/s²', '3.71 m/s²', '9.81 m/s²', '24.79 m/s²'],
+    q: 'What gives Mars its reddish color?',
+    options: ['Hot sauce', 'Rusty iron dust', 'Red traffic lights', 'Mars is shy'],
     correct: 1,
-    explanation: 'Mars has a surface gravity of ~3.71 m/s², roughly 38% of Earth’s gravitational pull.',
+    explanation: 'Iron-rich dust rusts over time, painting the whole planet red.',
   },
   {
     planet: 'mars',
-    q: 'To clear a tall canyon mesa mid-flight while landing at the same pad distance, how should you adjust your launch?',
-    options: ['Decrease angle below 45°', 'Increase pitch angle above 45° & tune thrust', 'Keep pitch at 15°', 'Reduce thrust to minimum'],
-    correct: 1,
-    explanation: 'A lofted trajectory (θ > 45°) raises the apex height H = (v₀²·sin²θ)/(2g) to clear obstacles.',
+    q: 'Gravity on Mars is weaker than on Earth. Your jump would be...',
+    options: ['Lower', 'About the same', 'Higher', 'Stuck in mid-air'],
+    correct: 2,
+    explanation: 'Less gravity means less pull, so you would jump higher on Mars.',
   },
   {
     planet: 'jupiter',
-    q: 'How does Jupiter’s 24.79 m/s² gravity affect horizontal range compared to Earth at identical thrust?',
-    options: ['Range increases 2.5×', 'Range stays identical', 'Range drops to ~39.5% of Earth’s', 'Lander achieves orbit'],
+    q: 'Jupiter is the biggest planet. What is its gravity like?',
+    options: ['Very weak', 'About like Earth', 'Really strong', 'Jupiter has none'],
     correct: 2,
-    explanation: 'Because R ∝ 1/g, Jupiter’s 2.53× stronger gravity reduces horizontal range to 9.81/24.79 ≈ 39.5%.',
+    explanation: 'Jupiter is huge, so its gravity is really strong. Bring a sturdy lander.',
   },
   {
     planet: 'jupiter',
-    q: 'If Jupiter’s g is ~24.8 m/s² and Earth’s g is 9.81 m/s², how much kinetic energy is needed to reach the same apex height H?',
-    options: ['Same energy', 'About 2.5× more energy', 'Half the energy', '10× more energy'],
+    q: 'Jupiter is a gas giant. Can you land on a solid surface like Earth’s?',
+    options: ['Yes, solid ground', 'No, there is no solid surface', 'Only on weekends', 'Yes, but bring a jacket'],
     correct: 1,
-    explanation: 'Potential energy at apex is m·g·H, which scales linearly with g (~24.8 / 9.81 ≈ 2.53×).',
+    explanation: 'Jupiter has no solid surface to stand on. It is gas and storms all the way down.',
   },
   {
     planet: 'any',
-    q: 'During ideal ballistic flight, which velocity component remains constant throughout the trajectory?',
-    options: ['Vertical velocity (vᵧ)', 'Horizontal velocity (vₓ)', 'Total speed (v)', 'Vertical acceleration'],
-    correct: 1,
-    explanation: 'Gravity acts strictly vertically downward, so horizontal acceleration aₓ = 0 and vₓ = v₀·cosθ stays constant.',
-  },
-  {
-    planet: 'any',
-    q: 'At the highest point (apex) of a parabolic trajectory, what is the lander’s vertical velocity (vᵧ)?',
-    options: ['Equal to v₀', 'Maximum', '0 m/s', 'Equal to −g'],
-    correct: 2,
-    explanation: 'At the apex, upward vertical motion momentarily halts before descent begins, so vᵧ = 0 m/s.',
-  },
-  {
-    planet: 'any',
-    q: 'Doubling initial launch speed (v₀) while keeping pitch angle and gravity fixed changes horizontal range by:',
-    options: ['2×', '4×', '0.5×', 'No change'],
-    correct: 1,
-    explanation: 'Since R = (v₀²·sin 2θ)/g, range scales with the square of v₀ (2² = 4×).',
-  },
-  {
-    planet: 'any',
-    q: 'For a projectile returning to the same elevation, total flight time T equals:',
-    options: ['(v₀·cosθ) / g', '(2·v₀·sinθ) / g', '(v₀²·sin 2θ) / g', 'v₀ / (2g)'],
-    correct: 1,
-    explanation: 'Time to apex is (v₀·sinθ)/g; symmetric descent doubles it to T = (2·v₀·sinθ)/g.',
-  },
-  {
-    planet: 'any',
-    q: 'What is the acceleration vector of a spacecraft at the exact apex of a ballistic arc?',
-    options: ['0 m/s²', 'g downward', 'v₀·cosθ horizontal', 'g upward'],
-    correct: 1,
-    explanation: 'Even when vᵧ = 0 at the apex, gravity continuously accelerates the spacecraft downward at g.',
-  },
-  {
-    planet: 'any',
-    q: 'Which expression gives the maximum altitude H reached by a lander launched at speed v₀ and angle θ?',
-    options: ['(v₀²·sin²θ) / (2g)', '(v₀·sinθ) / g', '(v₀²·cos²θ) / g', '(2·v₀²·sinθ) / g'],
+    q: 'In the vacuum of space, what slows down a thrown ball?',
+    options: ['Nothing', 'Air resistance', 'Moon gravity', 'The ball gets tired'],
     correct: 0,
-    explanation: 'Using vᵧ² = v₀ᵧ² − 2gH with vᵧ = 0 at apex yields H = (v₀²·sin²θ)/(2g).',
+    explanation: 'With no air and no surface, the ball just keeps going. Space is a great place to bowl.',
+  },
+  {
+    planet: 'any',
+    q: 'What do you call a spacecraft that completely misses the landing pad?',
+    options: ['A lost cause', 'A miss-ion', 'A pad-icure', 'Gravity’s fault'],
+    correct: 1,
+    explanation: 'It is a miss-ion. It had one job and it missed it.',
+  },
+  {
+    planet: 'any',
+    q: 'Which of these is a real thing astronauts eat in space?',
+    options: ['Freeze-dried ice cream', 'Floating pizza', 'Gravity soup', 'Crater cookies'],
+    correct: 0,
+    explanation: 'Freeze-dried ice cream is a real astronaut snack. Gravity soup would be a mess.',
+  },
+  {
+    planet: 'any',
+    q: 'Why did the astronaut break up with the Moon?',
+    options: ['It needed space', 'It kept orbiting other planets', 'It had too many craters', 'It never called back'],
+    correct: 0,
+    explanation: 'It just needed some space. A whole lot of it.',
   },
 ];
 
@@ -2247,7 +2233,7 @@ export const StageGravityRush: React.FC<StageGravityRushProps> = ({
             </div>
 
             <p className="text-xs text-slate-400 mb-3">
-              Solve this orbital mechanics check to authorize a re-launch and earn{' '}
+              Answer this quick space question to authorize a re-launch and earn{' '}
               <span className="text-emerald-400 font-semibold">+10 Diagnostic Bonus</span> upon landing.
             </p>
 

@@ -379,8 +379,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       const finishedRaceMatch = !usesSharedClock && !practiceCode && latest.phase === 'GAME_OVER' &&
         latest.players.every((player) => !memberIds.has(player.id));
       const current = finishedRaceMatch ? initialRoom.current : latest;
-      const newcomers = (usesSharedClock && current.phase === 'LOBBY' &&
-        (sharedClock.current ?? durationSec) < durationSec - 20 ? [] : peers)
+      const newcomers = peers
         .filter(({ id }) => !current.players.some((player) => player.id === id))
         .map(({ id, name, seatNo }, index) => {
           // Practice entrants have no assigned racing seat. Use lobby order for their characters.
@@ -900,10 +899,8 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   const transfer = roomState.passingTransfer;
   const canChooseTarget = isHolding && roomState.challengeCompleted && !locked;
 
-  const entryClosed = usesSharedClock && inLobby && !isParticipant && secLeft < durationSec - 20;
   const waitingTitle = connection === 'offline' ? 'Connection interrupted'
     : connection === 'connecting' ? 'Connecting to the room'
-    : entryClosed ? 'Entry window closed'
     : roomState.players.length < 2 ? 'Waiting for another team'
     : 'Ready for the bomb';
 
@@ -1027,7 +1024,6 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
             <p>
               {connection === 'offline' ? 'Check your connection. The game will resume syncing when you reconnect.'
                 : practiceCode ? 'Share the invite so your opponents can join.'
-                : entryClosed ? 'Stay here for the final standings.'
                 : 'The match starts once two teams are ready.'}
             </p>
             {practiceCode && (

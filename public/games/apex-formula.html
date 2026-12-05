@@ -1220,6 +1220,7 @@
 
     // Race & Co-Op Telemetry
     let raceTime = 0;
+    let raceStartedAtMs = 0;
     let teamScore = 0;
     let teamKOs = 0;
     let teamDeflects = 0;
@@ -2733,6 +2734,7 @@
         if (r.lap >= TOTAL_LAPS) {
           r.finished = true;
           r.finishTime = raceTime;
+          r.finishOrder = Date.now();
           r.totalProgress = TOTAL_LAPS + 1 - raceTime * 0.0001;
           if (r.isPlayer) finishGrandPrix();
           return;
@@ -2939,6 +2941,23 @@
       layer.innerHTML = html;
     }
 
+    function classificationTime(r) {
+      if (!r.finished) return null;
+      return Number.isFinite(r.finishOrder) && r.finishOrder > 0
+        ? r.finishOrder
+        : Infinity;
+    }
+
+    function sortRaceClassification(list) {
+      return [...list].sort((a, b) => {
+        if (a.finished !== b.finished) return a.finished ? -1 : 1;
+        if (a.finished && b.finished) {
+          return classificationTime(a) - classificationTime(b) || a.id - b.id;
+        }
+        return b.totalProgress - a.totalProgress || a.id - b.id;
+      });
+    }
+
     function finishGrandPrix() {
       gamePhase = 'finished';
       audio.victory();
@@ -2947,9 +2966,7 @@
       document.getElementById('fx-shield').classList.add('hidden');
       document.getElementById('wreck-overlay').classList.add('hidden');
 
-      const sorted = [...racers].sort((a, b) =>
-        Number(b.finished) - Number(a.finished) || (a.finished && b.finished
-          ? (a.finishOrder ?? Infinity) - (b.finishOrder ?? Infinity) : b.totalProgress - a.totalProgress));
+      const sorted = sortRaceClassification(racers);
       const posPts = [500, 380, 280, 200, 140, 100];
       sorted.forEach((r, idx) => {
         if (!r.finished) r.finishTime = 0;
@@ -3142,6 +3159,7 @@
       buildMysteryClusters();
       spawnGrid();
 
+      raceStartedAtMs = Date.now();
       raceTime = 0; teamScore = 0; teamKOs = 0; teamDeflects = 0;
       lap2Active = false; lap3Active = false; lap4Active = false;
       p2DeflectCooldown = 0; p2DeflectActive = 0;
@@ -3444,13 +3462,14 @@
         for (let i = 1; i < racers.length; i++) {
           const rival = racers[i];
           const live = rival.remoteId ? mpState.livePeers.get(rival.remoteId) : null;
-          if (live?.phase === 'finished') {
+          const liveFresh = Boolean(live && live.updatedAt >= raceStartedAtMs);
+          if (liveFresh && live.phase === 'finished') {
             rival.finished = true;
             rival.finishTime = live.finishTime;
-            rival.finishOrder ??= live.updatedAt;
+            rival.finishOrder = live.updatedAt;
             rival.totalProgress = live.totalProgress;
           }
-          if (!rival.finished && live?.phase === 'racing' && nowMs - live.updatedAt < 3500) {
+          if (!rival.finished && liveFresh && live.phase === 'racing' && nowMs - live.updatedAt < 3500) {
             if (!rival.mesh.root.visible) {
               Object.assign(rival, { x: live.x, y: live.y, z: live.z, heading: live.heading });
               rival.mesh.root.visible = true;

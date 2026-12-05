@@ -84,7 +84,7 @@ const TEST_GAMES: TestGameSpec[] = [
     difficulty: 'Medium',
     durationLabel: '7:00',
     route: '/slop-shift',
-    description: 'Co-op factory hauling & cargo delivery.',
+    description: 'Solo factory hauling — deliver two buckets one at a time.',
   },
   {
     id: 'apex_formula',

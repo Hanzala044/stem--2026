@@ -178,6 +178,11 @@
             margin-top: 4px;
         }
 
+        .controls-grid.single {
+            grid-template-columns: 1fr;
+            max-width: 430px;
+        }
+
         @media (max-width: 660px) {
             .controls-grid {
                 grid-template-columns: 1fr;
@@ -909,15 +914,15 @@
                 <span class="title-slop">Slop </span><span class="title-shift">Shift</span>
             </h1>
             <p class="tagline">
-                Carry the vat through the factory together and deliver it to the shipping bay.
+                Haul two slop buckets through the factory one at a time and deliver both to the shipping bay.
             </p>
 
-            <!-- Control Cards -->
-            <div class="controls-grid">
+            <!-- Control Card -->
+            <div class="controls-grid single">
                 <div class="control-card orange">
                     <div class="card-header">
-                        <span><span class="dot"></span>WORKER ONE (ORANGE)</span>
-                        <span style="font-size:0.72rem;opacity:0.75;">LEFT SIDE</span>
+                        <span><span class="dot"></span>SOLO WORKER (ORANGE)</span>
+                        <span style="font-size:0.72rem;opacity:0.75;">ONE GOBLIN, TWO BUCKETS</span>
                     </div>
                     <div class="key-row">
                         <span>Move</span>
@@ -926,7 +931,7 @@
                         </div>
                     </div>
                     <div class="key-row">
-                        <span>Hold to Grab Vat / Help</span>
+                        <span>Hold to Grab / Carry Bucket</span>
                         <div class="keycaps"><span class="keycap">HOLD E</span></div>
                     </div>
                     <div class="key-row">
@@ -934,32 +939,11 @@
                         <div class="keycaps"><span class="keycap">L-SHIFT</span></div>
                     </div>
                 </div>
-
-                <div class="control-card blue">
-                    <div class="card-header">
-                        <span><span class="dot"></span>WORKER TWO (BLUE)</span>
-                        <span style="font-size:0.72rem;opacity:0.75;">RIGHT SIDE</span>
-                    </div>
-                    <div class="key-row">
-                        <span>Move</span>
-                        <div class="keycaps">
-                            <span class="keycap">I</span><span class="keycap">J</span><span class="keycap">K</span><span class="keycap">L</span>
-                        </div>
-                    </div>
-                    <div class="key-row">
-                        <span>Hold to Grab Vat / Help</span>
-                        <div class="keycaps"><span class="keycap">HOLD /</span></div>
-                    </div>
-                    <div class="key-row">
-                        <span>Sprint (More Tilt!)</span>
-                        <div class="keycaps"><span class="keycap">R-SHIFT</span></div>
-                    </div>
-                </div>
             </div>
 
             <!-- Rules -->
             <div class="rules-box">
-                Hold opposite handles (E &amp; /) to carry — let go and the pot drops! Navigate the factory maze together, snag glowing bonus samples if you dare, and reach the green delivery bay.
+                Hold E to lift a bucket, release to drop it. Only one bucket can be carried at a time. Carry both to the green delivery bay — grab glowing bonus samples if you dare.
             </div>
 
             <!-- Start Button & Volume -->
@@ -1004,9 +988,13 @@
                         </span>
                     </span>
                 </div>
+                <div class="stat-line">
+                    <span class="stat-label">BUCKETS</span>
+                    <span id="hud-buckets-text" class="stat-value lime">0/2</span>
+                </div>
                 <div>
                     <div class="stat-line">
-                        <span class="stat-label">SLOP PAYLOAD</span>
+                        <span class="stat-label">BUCKET PAYLOAD</span>
                         <span id="hud-payload-text" class="stat-value lime">100%</span>
                     </div>
                     <div class="progress-track">
@@ -1052,11 +1040,7 @@
         <div class="hud-bottom">
             <div id="prompt-p1" class="prompt-pill orange">
                 <span class="pill-dot"></span>
-                <span id="prompt-p1-text">Orange Worker: Hold E at handle</span>
-            </div>
-            <div id="prompt-p2" class="prompt-pill blue">
-                <span class="pill-dot"></span>
-                <span id="prompt-p2-text">Blue Worker: Hold / at handle</span>
+                <span id="prompt-p1-text">Worker: Stand in the Clock-In circle</span>
             </div>
         </div>
 
@@ -1105,7 +1089,7 @@
     <div id="win-screen" class="industrial-overlay hidden">
         <div class="hazard-tape"></div>
         <div class="modal-card">
-            <div class="eyebrow">DELIVERY CONFIRMED</div>
+            <div class="eyebrow">BOTH BUCKETS DELIVERED</div>
             <h2 class="modal-title win">SHIFT COMPLETE</h2>
             <div id="win-stars" class="stars-row">★★★</div>
             <div id="win-review" class="review-quote">
@@ -1113,7 +1097,7 @@
             </div>
             <div class="stats-table">
                 <div class="stats-row"><span>Delivery Base</span><span id="win-base">+1,000</span></div>
-                <div class="stats-row"><span>Slop Remaining (<span id="win-payload-pct">100%</span>)</span><span id="win-payload-pts">+500</span></div>
+                <div class="stats-row"><span>Average Slop Remaining (<span id="win-payload-pct">100%</span>)</span><span id="win-payload-pts">+500</span></div>
                 <div class="stats-row"><span>Time Left (<span id="win-time-left">02:00</span>)</span><span id="win-time-pts">+300</span></div>
                 <div class="stats-row"><span>Bonus Samples (<span id="win-samples-cnt">0/3</span>)</span><span id="win-samples-pts">+0</span></div>
                 <div class="stats-row total"><span>FINAL SCORE</span><span id="win-total">1,800</span></div>
@@ -1154,7 +1138,7 @@
     <!-- =========================================================================
          GAME SCRIPT — MODULAR ARCHITECTURE (Single-File Offline Friendly)
          Modules: TUNE, Utils, AudioModule, InputModule, LevelModule,
-                  PlayersModule, VatModule, HUDModule, GameEngine
+                  PlayersModule, BucketsModule, HUDModule, GameEngine
          ========================================================================= -->
     <script>
     (function () {
@@ -1174,33 +1158,33 @@
         const TUNE = {
             // Shift & Checkpoints
             shiftDuration: 420,        // 7:00 in seconds
-            clockInRate: 52,           // % per second when both workers stand inside Clock-In Dock
+            clockInRate: 52,           // % per second while the solo worker stands inside Clock-In Dock
             respawnTimePenalty: 10,    // seconds deducted when falling into the abyss
             respawnPayloadPenalty: 6,  // % slop lost on fall respawn
 
-            // Carry & Rope Constraint Physics
-            idealCarryDist: 2.75,      // ideal distance between workers when carrying vat
-            minCarryDist: 1.85,        // minimum distance before soft push-apart
-            maxRopeLength: 4.15,       // distance where strong elastic tug & max stretch tilt occur
-            ropeStiffness: 16.0,       // spring strength pulling workers toward carry spacing
-            grabRadius: 1.65,          // how close a worker must be to their handle to grab
+            // Solo Carry & Bucket Handling
+            soloCarryOffset: 0.95,     // how far in front of the worker the carried bucket floats
+            soloCarryHeight: 0.52,     // bucket root height above the worker's feet while carried
+            soloSpillScale: 0.62,      // solo carry spills at a gentler rate than the old co-op vat
+            soloDropSpillRate: 8.5,    // % slop lost per second when a lifted bucket is dropped
+            grabRadius: 1.65,          // how close the worker must be to a bucket to grab it
 
             // Tilt & Spill Mechanics
             tiltLimit: 0.42,           // tilt threshold (0..1+) above which slop starts spilling
             maxTilt: 1.15,             // clamp for visual & physics tilt magnitude
             spillRate: 11.5,           // % slop lost per second at full tilt while carried
-            dropSpillRate: 16.5,       // % slop lost per second when vat is dropped (after initial lift)
+            dropSpillRate: 16.5,       // legacy co-op vat drop rate (solo uses soloDropSpillRate)
             turnPenalty: 0.24,         // extra tilt added by abrupt direction changes
-            sprintTiltPenalty: 0.26,   // extra tilt wobble while either worker sprints
+            sprintTiltPenalty: 0.26,   // extra tilt wobble while the worker sprints
             tiltDamping: 5.5,          // how quickly tilt settles back upright when moving smoothly
 
             // Worker Movement & Help
             workerSpeed: 6.5,          // base walking speed (world units/sec)
-            carrySpeedFactor: 0.86,    // speed multiplier while carrying the vat
+            carrySpeedFactor: 0.86,    // speed multiplier while carrying a bucket
             sprintMultiplier: 1.52,    // speed multiplier while holding Shift
-            helpRadius: 3.6,           // radius for a free worker to Steady the vat or Pull a partner
-            helpSteadyFactor: 0.35,    // reduces drop spill rate to 35% while helping
-            helpPullForce: 14.0,       // strength pulling a stuck/pushed partner toward the helper
+            helpRadius: 3.6,           // legacy co-op helper radius (unused in solo mode)
+            helpSteadyFactor: 0.35,    // legacy co-op steady factor (unused in solo mode)
+            helpPullForce: 14.0,       // legacy co-op pull force (unused in solo mode)
 
             // Factory Hazards
             conveyorPushForce: 4.0,    // sideways push on conveyor belts
@@ -1860,19 +1844,12 @@
                 return this.ghostingTimer > 0;
             },
 
-            getPlayerMove(playerId) {
+            getPlayerMove() {
                 let x = 0, z = 0;
-                if (playerId === 1) {
-                    if (this.isDown('KeyA')) x -= 1;
-                    if (this.isDown('KeyD')) x += 1;
-                    if (this.isDown('KeyW')) z -= 1;
-                    if (this.isDown('KeyS')) z += 1;
-                } else {
-                    if (this.isDown('KeyJ')) x -= 1;
-                    if (this.isDown('KeyL')) x += 1;
-                    if (this.isDown('KeyI')) z -= 1;
-                    if (this.isDown('KeyK')) z += 1;
-                }
+                if (this.isDown('KeyA')) x -= 1;
+                if (this.isDown('KeyD')) x += 1;
+                if (this.isDown('KeyW')) z -= 1;
+                if (this.isDown('KeyS')) z += 1;
                 const len = Math.hypot(x, z);
                 if (len > 0) {
                     x /= len;
@@ -1881,21 +1858,17 @@
                 return { x, z };
             },
 
-            isSprinting(playerId) {
-                return playerId === 1 ? this.isDown('ShiftLeft') : this.isDown('ShiftRight');
+            isSprinting() {
+                return this.isDown('ShiftLeft');
             },
 
-            // Strict Hold-to-Grab / Hold-to-Help key state
-            isHoldingGrab(playerId) {
-                return playerId === 1 ? this.isDown('KeyE') : this.isDown('Slash');
+            // Strict Hold-to-Grab key state
+            isHoldingGrab() {
+                return this.isDown('KeyE');
             },
 
-            isHoldingHelp(playerId) {
-                return this.isHoldingGrab(playerId);
-            },
-
-            consumeAction(playerId) {
-                return playerId === 1 ? this.consumePress('KeyE') : this.consumePress('Slash');
+            consumeAction() {
+                return this.consumePress('KeyE');
             }
         };
 
@@ -2195,7 +2168,7 @@
                 addWall(-46.0, -40.0, 15.5, 17.0, 3.2);  // North Dock wall (left of gate)
                 addWall(-32.0, -24.5, 15.5, 17.0, 3.2);  // North Dock wall (right of gate)
 
-                // West Maze Baffles (forces wide S-turn hauling with vat)
+                // West Maze Baffles (forces wide S-turn bucket hauling)
                 addWall(-46.0, -29.0, 2.0, 3.5, 3.2);    // Baffle 1: forces East turn
                 addWall(-23.2, -19.8, -4.5, -1.2, 2.4, 0, 'crate'); // Steel crate obstacle
                 addWall(-34.0, -14.0, -12.0, -10.5, 3.2);// Baffle 2: forces West turn toward CP2
@@ -2863,7 +2836,7 @@
                 return x >= d.xMin && x <= d.xMax && z >= d.zMin && z <= d.zMax;
             },
 
-            update(dt, elapsed, vatPos) {
+            update(dt, elapsed, focusPos) {
                 // 1. Animate Clock-In Gate opening
                 if (this.startGate && this.startGateOpen && this.startGate.openAmount < 1) {
                     this.startGate.openAmount = Math.min(1, this.startGate.openAmount + dt * 2.2);
@@ -2920,7 +2893,7 @@
                             p.scale.set(s, s, s);
                             p.rotation.y += dt * 3;
                         });
-                        if (!sv.wasActive && vatPos && Utils.dist2D(vatPos.x, vatPos.z, sv.x, sv.z) < 16) {
+                        if (!sv.wasActive && focusPos && Utils.dist2D(focusPos.x, focusPos.z, sv.x, sv.z) < 16) {
                             AudioModule.playSteamBurst();
                         }
                     } else if (sv.warning) {
@@ -2959,10 +2932,10 @@
                 }
 
                 // 8. Conveyor Audio Proximity
-                if (vatPos) {
+                if (focusPos) {
                     let minDist = 999;
                     for (const c of this.conveyors) {
-                        const d = Utils.dist2D(vatPos.x, vatPos.z, c.cx, c.cz);
+                        const d = Utils.dist2D(focusPos.x, focusPos.z, c.cx, c.cz);
                         if (d < minDist) minDist = d;
                     }
                     AudioModule.updateConveyorProximity(1 - Utils.clamp((minDist - 3) / 14, 0, 1));
@@ -2971,26 +2944,15 @@
         };
 
         /* =========================================================================
-           6. PLAYERS MODULE — Low-Poly Goblin Workers, Animation & Help Mechanic
+           6. PLAYERS MODULE — Low-Poly Solo Goblin Worker & Animation
            ========================================================================= */
         const PlayersModule = {
             workers: [],
-            helpBeam: null,
 
             build(scene) {
                 this.workers = [
-                    this._createGoblin(scene, 1, 0xff6b4a, 'Orange'),
-                    this._createGoblin(scene, 2, 0x4ab8ff, 'Blue')
+                    this._createGoblin(scene, 1, 0xff6b4a, 'Orange')
                 ];
-
-                // Glowing tether line rendered when one worker uses Help on the other
-                const beamGeo = new THREE.BufferGeometry().setFromPoints([
-                    new THREE.Vector3(), new THREE.Vector3()
-                ]);
-                const beamMat = new THREE.LineBasicMaterial({ color: 0xc8ff4a, linewidth: 3 });
-                this.helpBeam = new THREE.Line(beamGeo, beamMat);
-                this.helpBeam.visible = false;
-                scene.add(this.helpBeam);
             },
 
             _createGoblin(scene, id, accentHex, name) {
@@ -3088,7 +3050,7 @@
 
                 bodyGroup.add(headGroup);
 
-                // Arms (articulate forward when grabbing vat)
+                // Arms (articulate forward when grabbing a bucket)
                 const armGeo = new THREE.BoxGeometry(0.20, 0.46, 0.22);
                 const leftArm = new THREE.Mesh(armGeo, skinMat);
                 leftArm.position.set(-0.46, 0.72, 0.04);
@@ -3124,247 +3086,169 @@
             },
 
             resetAt(x, y, z) {
-                const w1 = this.workers[0];
-                const w2 = this.workers[1];
-                w1.pos.set(x - 1.55, y, z);
-                w2.pos.set(x + 1.55, y, z);
-                w1.facing = Math.PI / 2;
-                w2.facing = -Math.PI / 2;
-
-                this.workers.forEach((w) => {
-                    w.vel.set(0, 0, 0);
-                    w.knockVel.set(0, 0, 0);
-                    w.grabbing = false;
-                    w.helping = false;
-                    w.sprinting = false;
-                    w.onGround = true;
-                    w.fallTime = 0;
-                    w.root.position.copy(w.pos);
-                    w.root.rotation.y = w.facing;
-                });
-                if (this.helpBeam) this.helpBeam.visible = false;
+                const w = this.workers[0];
+                w.pos.set(x, y, z);
+                w.facing = Math.PI / 2;
+                w.vel.set(0, 0, 0);
+                w.knockVel.set(0, 0, 0);
+                w.grabbing = false;
+                w.helping = false;
+                w.sprinting = false;
+                w.onGround = true;
+                w.fallTime = 0;
+                w.root.position.copy(w.pos);
+                w.root.rotation.y = w.facing;
             },
 
-            update(dt, vat) {
-                let anyHelpActive = false;
+            update(dt, buckets) {
+                const w = this.workers[0];
+                const carrying = buckets.isCarrying();
 
-                for (let i = 0; i < 2; i++) {
-                    const w = this.workers[i];
-                    const partner = this.workers[1 - i];
-                    w.helping = false;
+                // 1. Read player input
+                const move = InputModule.getPlayerMove();
+                w.sprinting = InputModule.isSprinting() && (move.x !== 0 || move.z !== 0);
 
-                    // 1. Read player input
-                    const move = InputModule.getPlayerMove(w.id);
-                    w.sprinting = InputModule.isSprinting(w.id) && (move.x !== 0 || move.z !== 0);
+                let speed = TUNE.workerSpeed;
+                if (carrying) speed *= TUNE.carrySpeedFactor;
+                if (w.sprinting) speed *= TUNE.sprintMultiplier;
 
-                    let speed = TUNE.workerSpeed;
-                    if (w.grabbing) speed *= TUNE.carrySpeedFactor;
-                    if (w.sprinting) speed *= TUNE.sprintMultiplier;
+                const targetVx = move.x * speed;
+                const targetVz = move.z * speed;
 
-                    const targetVx = move.x * speed;
-                    const targetVz = move.z * speed;
+                // Responsive acceleration / deceleration
+                const accel = w.onGround ? 13.5 : 3.0;
+                w.vel.x = Utils.lerp(w.vel.x, targetVx, Math.min(1, accel * dt));
+                w.vel.z = Utils.lerp(w.vel.z, targetVz, Math.min(1, accel * dt));
 
-                    // Responsive acceleration / deceleration
-                    const accel = w.onGround ? 13.5 : 3.0;
-                    w.vel.x = Utils.lerp(w.vel.x, targetVx, Math.min(1, accel * dt));
-                    w.vel.z = Utils.lerp(w.vel.z, targetVz, Math.min(1, accel * dt));
+                // Apply decaying knockback velocity
+                w.vel.x += w.knockVel.x * dt * 8;
+                w.vel.z += w.knockVel.z * dt * 8;
+                w.knockVel.multiplyScalar(Math.max(0, 1 - 6.5 * dt));
 
-                    // Apply decaying knockback velocity
-                    w.vel.x += w.knockVel.x * dt * 8;
-                    w.vel.z += w.knockVel.z * dt * 8;
-                    w.knockVel.multiplyScalar(Math.max(0, 1 - 6.5 * dt));
+                // 2. Ground & Conveyor / Ramp forces
+                const ground = LevelModule.sampleGround(w.pos.x, w.pos.z);
+                if (ground.onGround && w.pos.y >= ground.y - 0.85) {
+                    w.onGround = true;
+                    w.fallTime = 0;
+                    w.pos.y = Utils.lerp(w.pos.y, ground.y, Math.min(1, 22 * dt));
+                    w.vel.y = 0;
 
-                    // 2. Ground & Conveyor / Ramp forces
-                    const ground = LevelModule.sampleGround(w.pos.x, w.pos.z);
-                    if (ground.onGround && w.pos.y >= ground.y - 0.85) {
-                        w.onGround = true;
-                        w.fallTime = 0;
-                        w.pos.y = Utils.lerp(w.pos.y, ground.y, Math.min(1, 22 * dt));
-                        w.vel.y = 0;
+                    if (ground.conveyor) {
+                        w.vel.x += ground.conveyor.vx * TUNE.conveyorPushForce * dt * 4.5;
+                        w.vel.z += ground.conveyor.vz * TUNE.conveyorPushForce * dt * 4.5;
+                    }
+                    if (ground.rampPullZ) {
+                        w.vel.z += ground.rampPullZ * dt * 3.5;
+                    }
+                    if (ground.platformVelX) {
+                        w.pos.x += ground.platformVelX * dt;
+                    }
+                } else {
+                    w.onGround = false;
+                    w.fallTime += dt;
+                    w.vel.y -= 24.0 * dt;
+                    if (w.fallTime > 0.35 && buckets.isCarrying()) {
+                        buckets.dropCarried(w);
+                    }
+                }
 
-                        if (ground.conveyor) {
-                            w.vel.x += ground.conveyor.vx * TUNE.conveyorPushForce * dt * 4.5;
-                            w.vel.z += ground.conveyor.vz * TUNE.conveyorPushForce * dt * 4.5;
-                        }
-                        if (ground.rampPullZ) {
-                            w.vel.z += ground.rampPullZ * dt * 3.5;
-                        }
-                        if (ground.platformVelX) {
-                            w.pos.x += ground.platformVelX * dt;
+                // 3. HOLD-TO-CARRY / RELEASE-TO-DROP
+                const holdingKey = InputModule.isHoldingGrab();
+                if (!holdingKey) {
+                    if (buckets.isCarrying()) {
+                        buckets.dropCarried(w);
+                        AudioModule.playGrab(false);
+                    }
+                    w.grabbing = false;
+                } else if (w.onGround) {
+                    if (!buckets.isCarrying()) {
+                        const grabbed = buckets.tryGrab(w);
+                        if (grabbed) {
+                            w.grabbing = true;
+                            AudioModule.playGrab(true);
+                        } else {
+                            w.grabbing = false;
                         }
                     } else {
-                        w.onGround = false;
-                        w.fallTime += dt;
-                        w.vel.y -= 24.0 * dt;
-                        // Release vat automatically if falling deeply
-                        if (w.fallTime > 0.35) w.grabbing = false;
+                        w.grabbing = true;
                     }
+                }
 
-                    // 3. STRICT HOLD-TO-GRAB / HOLD-TO-HELP MECHANIC
-                    // Release finger from E or / => immediately drops the pot!
-                    const holdingKey = InputModule.isHoldingGrab(w.id);
-                    const handlePos = vat.getHandleWorldPos(w.id);
-                    const distHandle = Utils.dist2D(w.pos.x, w.pos.z, handlePos.x, handlePos.z);
-                    const distVat = Utils.dist2D(w.pos.x, w.pos.z, vat.pos.x, vat.pos.z);
+                // 4. Integrate Position
+                w.pos.x += w.vel.x * dt;
+                w.pos.z += w.vel.z * dt;
+                w.pos.y += w.vel.y * dt;
 
-                    if (!holdingKey) {
-                        if (w.grabbing) {
-                            w.grabbing = false;
-                            AudioModule.playGrab(false);
-                        }
-                    } else if (w.onGround) {
-                        if (!w.grabbing) {
-                            // Auto-grab as soon as player holds key while near their handle / vat
-                            if (distHandle <= TUNE.grabRadius || distVat <= TUNE.grabRadius + 0.45) {
-                                w.grabbing = true;
-                                AudioModule.playGrab(true);
-                            } else {
-                                // Holding key away from handle performs Help (Steady Vat / Pull Partner)
-                                const distPartner = Utils.dist2D(w.pos.x, w.pos.z, partner.pos.x, partner.pos.z);
-                                if (distVat <= TUNE.helpRadius || distPartner <= TUNE.helpRadius + 0.8) {
-                                    w.helping = true;
-                                    anyHelpActive = true;
-                                    if (!partner.onGround || distPartner <= TUNE.helpRadius + 0.8) {
-                                        this._pullPartner(w, partner, dt);
-                                    }
-                                    if (InputModule.consumeAction(w.id)) {
-                                        AudioModule.playHelp();
-                                    }
-                                }
-                            }
-                        }
+                // 5. Blocked by Closed Start Gate (before Clock-In completes)
+                if (!LevelModule.startGateOpen && LevelModule.startGate) {
+                    const gateZ = LevelModule.startGate.cz;
+                    const gateHalfW = LevelModule.startGate.width * 0.5;
+                    if (w.pos.z < gateZ + 0.65 && w.pos.z > gateZ - 1.2
+                        && w.pos.x > LevelModule.startGate.cx - gateHalfW
+                        && w.pos.x < LevelModule.startGate.cx + gateHalfW) {
+                        w.pos.z = gateZ + 0.65;
+                        if (w.vel.z < 0) w.vel.z = 0;
                     }
+                }
 
-                    // 4. Integrate Position
-                    w.pos.x += w.vel.x * dt;
-                    w.pos.z += w.vel.z * dt;
-                    w.pos.y += w.vel.y * dt;
+                // 5b. Resolve Solid Factory Maze Wall Collisions
+                LevelModule.resolveWallCollision(w.pos, w.radius, w.vel);
 
-                    // 5. Blocked by Closed Start Gate (before Clock-In completes)
-                    if (!LevelModule.startGateOpen && LevelModule.startGate) {
-                        const gateZ = LevelModule.startGate.cz;
-                        const gateHalfW = LevelModule.startGate.width * 0.5;
-                        if (w.pos.z < gateZ + 0.65 && w.pos.z > gateZ - 1.2
-                            && w.pos.x > LevelModule.startGate.cx - gateHalfW
-                            && w.pos.x < LevelModule.startGate.cx + gateHalfW) {
-                            w.pos.z = gateZ + 0.65;
-                            if (w.vel.z < 0) w.vel.z = 0;
-                        }
-                    }
-
-                    // 5b. Resolve Solid Factory Maze Wall Collisions
-                    LevelModule.resolveWallCollision(w.pos, w.radius, w.vel);
-
-                    // 6. Soft collision with solid vat body when NOT grabbing
-                    if (!w.grabbing) {
-                        const dx = w.pos.x - vat.pos.x;
-                        const dz = w.pos.z - vat.pos.z;
+                // 6. Soft collision with resting buckets when NOT carrying
+                if (!buckets.isCarrying()) {
+                    for (const b of buckets.buckets) {
+                        if (b.delivered) continue;
+                        const dx = w.pos.x - b.pos.x;
+                        const dz = w.pos.z - b.pos.z;
                         const d = Math.hypot(dx, dz);
-                        const minSep = w.radius + vat.radius;
+                        const minSep = w.radius + b.radius;
                         if (d > 0.001 && d < minSep) {
                             const push = minSep - d;
                             w.pos.x += (dx / d) * push;
                             w.pos.z += (dz / d) * push;
                         }
                     }
-
-                    // 7. Steam Vent & Swinging Pipe Hazard Interactions
-                    this._checkHazards(w, dt, vat);
                 }
 
-                // Prevent workers from overlapping each other
-                const w1 = this.workers[0];
-                const w2 = this.workers[1];
-                const pdx = w2.pos.x - w1.pos.x;
-                const pdz = w2.pos.z - w1.pos.z;
-                const pd = Math.hypot(pdx, pdz);
-                const minWorkerSep = 1.05;
-                if (pd > 0.001 && pd < minWorkerSep) {
-                    const overlap = (minWorkerSep - pd) * 0.5;
-                    w1.pos.x -= (pdx / pd) * overlap;
-                    w1.pos.z -= (pdz / pd) * overlap;
-                    w2.pos.x += (pdx / pd) * overlap;
-                    w2.pos.z += (pdz / pd) * overlap;
-                }
+                // 7. Steam Vent & Swinging Pipe Hazard Interactions
+                this._checkHazards(w, dt, buckets);
 
-                // Update Help tether visual
-                if (anyHelpActive) {
-                    const helper = w1.helping ? w1 : w2;
-                    const target = helper === w1 ? w2 : w1;
-                    const pts = this.helpBeam.geometry.attributes.position;
-                    pts.setXYZ(0, helper.pos.x, helper.pos.y + 0.9, helper.pos.z);
-                    pts.setXYZ(1, target.pos.x, target.pos.y + 0.9, target.pos.z);
-                    pts.needsUpdate = true;
-                    this.helpBeam.visible = true;
+                // 8. Update Visual Transforms & Bobbing Goblin Animations
+                w.root.position.copy(w.pos);
+
+                const spd = Math.hypot(w.vel.x, w.vel.z);
+                if (spd > 0.35) {
+                    const targetAngle = Math.atan2(w.vel.x, w.vel.z);
+                    w.facing = this._lerpAngle(w.facing, targetAngle, Math.min(1, 12 * dt));
+                }
+                w.root.rotation.y = w.facing;
+
+                if (spd > 0.25 && w.onGround) {
+                    w.walkPhase += dt * (w.sprinting ? 17 : 11.5);
+                    w.bodyGroup.position.y = Math.abs(Math.sin(w.walkPhase)) * 0.14;
+                    w.bodyGroup.rotation.z = Math.sin(w.walkPhase) * 0.08;
+                    w.leftLeg.rotation.x = Math.sin(w.walkPhase) * 0.65;
+                    w.rightLeg.rotation.x = -Math.sin(w.walkPhase) * 0.65;
                 } else {
-                    this.helpBeam.visible = false;
+                    w.bodyGroup.position.y = Utils.lerp(w.bodyGroup.position.y, 0, dt * 10);
+                    w.bodyGroup.rotation.z = Utils.lerp(w.bodyGroup.rotation.z, 0, dt * 10);
+                    w.leftLeg.rotation.x = Utils.lerp(w.leftLeg.rotation.x, 0, dt * 10);
+                    w.rightLeg.rotation.x = Utils.lerp(w.rightLeg.rotation.x, 0, dt * 10);
                 }
 
-                // Update Visual Transforms & Bobbing Goblin Animations
-                this.workers.forEach((w) => {
-                    w.root.position.copy(w.pos);
-
-                    // Facing direction
-                    if (w.grabbing) {
-                        const toVatX = vat.pos.x - w.pos.x;
-                        const toVatZ = vat.pos.z - w.pos.z;
-                        const targetAngle = Math.atan2(toVatX, toVatZ);
-                        w.facing = this._lerpAngle(w.facing, targetAngle, Math.min(1, 14 * dt));
-                    } else {
-                        const spd = Math.hypot(w.vel.x, w.vel.z);
-                        if (spd > 0.35) {
-                            const targetAngle = Math.atan2(w.vel.x, w.vel.z);
-                            w.facing = this._lerpAngle(w.facing, targetAngle, Math.min(1, 12 * dt));
-                        }
-                    }
-                    w.root.rotation.y = w.facing;
-
-                    // Walk bobbing & limb swing
-                    const moveSpd = Math.hypot(w.vel.x, w.vel.z);
-                    if (moveSpd > 0.25 && w.onGround) {
-                        w.walkPhase += dt * (w.sprinting ? 17 : 11.5);
-                        w.bodyGroup.position.y = Math.abs(Math.sin(w.walkPhase)) * 0.14;
-                        w.bodyGroup.rotation.z = Math.sin(w.walkPhase) * 0.08;
-                        w.leftLeg.rotation.x = Math.sin(w.walkPhase) * 0.65;
-                        w.rightLeg.rotation.x = -Math.sin(w.walkPhase) * 0.65;
-                    } else {
-                        w.bodyGroup.position.y = Utils.lerp(w.bodyGroup.position.y, 0, dt * 10);
-                        w.bodyGroup.rotation.z = Utils.lerp(w.bodyGroup.rotation.z, 0, dt * 10);
-                        w.leftLeg.rotation.x = Utils.lerp(w.leftLeg.rotation.x, 0, dt * 10);
-                        w.rightLeg.rotation.x = Utils.lerp(w.rightLeg.rotation.x, 0, dt * 10);
-                    }
-
-                    // Arms reach forward when grabbing or helping
-                    if (w.grabbing || w.helping) {
-                        w.leftArm.rotation.x = -1.25;
-                        w.rightArm.rotation.x = -1.25;
-                    } else {
-                        w.leftArm.rotation.x = -w.leftLeg.rotation.x * 0.8;
-                        w.rightArm.rotation.x = -w.rightLeg.rotation.x * 0.8;
-                    }
-
-                    // Ring visibility only when near ground
-                    w.ring.visible = w.onGround;
-                });
-            },
-
-            _pullPartner(helper, partner, dt) {
-                const dx = helper.pos.x - partner.pos.x;
-                const dz = helper.pos.z - partner.pos.z;
-                const d = Math.hypot(dx, dz);
-                if (d > 1.2) {
-                    partner.pos.x += (dx / d) * TUNE.helpPullForce * dt;
-                    partner.pos.z += (dz / d) * TUNE.helpPullForce * dt;
-                    // Rescue partner vertically if they just slipped off a ledge!
-                    if (!partner.onGround && partner.pos.y > helper.pos.y - 2.2) {
-                        partner.pos.y = Utils.lerp(partner.pos.y, helper.pos.y, Math.min(1, 8 * dt));
-                        partner.vel.y = 0;
-                    }
+                if (w.grabbing) {
+                    w.leftArm.rotation.x = -1.25;
+                    w.rightArm.rotation.x = -1.25;
+                } else {
+                    w.leftArm.rotation.x = -w.leftLeg.rotation.x * 0.8;
+                    w.rightArm.rotation.x = -w.rightLeg.rotation.x * 0.8;
                 }
+
+                w.ring.visible = w.onGround;
             },
 
-            _checkHazards(w, dt, vat) {
-                // 1. Steam Vents push workers outward/upward and shake vat
+            _checkHazards(w, dt, buckets) {
+                // 1. Steam Vents push the worker outward/upward and shake a carried bucket
                 for (const sv of LevelModule.steamVents) {
                     if (!sv.active) continue;
                     const dx = w.pos.x - sv.x;
@@ -3375,14 +3259,14 @@
                         const nz = d > 0.01 ? dz / d : 1;
                         w.knockVel.x += nx * TUNE.steamPushForce * dt * 4.2;
                         w.knockVel.z += nz * TUNE.steamPushForce * dt * 4.2;
-                        if (w.grabbing) {
-                            vat.addTiltImpulse((Math.random() - 0.5) * 0.45, 0.45);
+                        if (buckets.isCarrying()) {
+                            buckets.addTiltToCarried((Math.random() - 0.5) * 0.45, 0.45);
                             GameEngine.addShake(0.18);
                         }
                     }
                 }
 
-                // 2. Swinging Hazard Pipes knock workers back & add heavy vat jolt
+                // 2. Swinging Hazard Pipes knock the worker back & jolt a carried bucket
                 for (const sp of LevelModule.swingingPipes) {
                     if (sp.hitCooldown > 0) continue;
                     const dx = w.pos.x - sp.worldPos.x;
@@ -3395,8 +3279,8 @@
                         w.knockVel.z += dirZ * TUNE.pipeHitImpulse;
                         AudioModule.playClank(1.0);
                         GameEngine.addShake(0.45);
-                        if (w.grabbing) {
-                            vat.addTiltImpulse(0.75 * (Math.random() > 0.5 ? 1 : -1), 0.75 * dirZ);
+                        if (buckets.isCarrying()) {
+                            buckets.addTiltToCarried(0.75 * (Math.random() > 0.5 ? 1 : -1), 0.75 * dirZ);
                         }
                     }
                 }
@@ -3410,159 +3294,27 @@
         };
 
         /* =========================================================================
-           7. VAT MODULE — Cauldron Model, Stretcher Carry Physics, Tilt & Spills
+           7. BUCKETS MODULE — Two small solo-carried slop buckets, tilt & spills
            ========================================================================= */
-        const VatModule = {
-            root: null,
-            tiltPivot: null,
-            slopSurface: null,
-            slopLight: null,
-            handle1Ring: null,
-            handle2Ring: null,
-            bubbles: [],
+        const BucketsModule = {
+            buckets: [],
+            carriedBucket: null,
+            scene: null,
             drips: [],
             puddles: [],
-            puddlePoolMax: 48,
+            puddlePoolMax: 40,
             puddleTimer: 0,
             dripTimer: 0,
 
-            pos: new THREE.Vector3(),
-            vel: new THREE.Vector3(),
-            prevVel: new THREE.Vector3(),
-            yaw: 0,
-            radius: 0.92,
-            handleOffset: 1.25,
-            tiltX: 0,
-            tiltZ: 0,
-            tiltMag: 0,
-            payload: 100,
-            hasBeenLifted: false,
-            isSpilling: false,
-            onGround: true,
-            fallTime: 0,
-            wasCarried: false,
-
             build(scene) {
-                this.root = new THREE.Group();
-                this.tiltPivot = new THREE.Group();
-                this.root.add(this.tiltPivot);
+                this.scene = scene;
+                this.buckets = [
+                    this._createBucket(scene, 1, 0xff6b4a),
+                    this._createBucket(scene, 2, 0x4ab8ff)
+                ];
 
-                const rustMat = new THREE.MeshStandardMaterial({
-                    color: 0x523124,
-                    roughness: 0.78,
-                    metalness: 0.48,
-                    flatShading: true
-                });
-                const ironMat = new THREE.MeshStandardMaterial({
-                    color: 0x262d2a,
-                    roughness: 0.6,
-                    metalness: 0.72,
-                    flatShading: true
-                });
-
-                // Rusty Cauldron Body (chunky low-poly stacked cylinders)
-                const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.72, 0.65, 10), rustMat);
-                lower.position.y = 0.35;
-                lower.castShadow = true;
-                const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.92, 0.52, 10), rustMat);
-                upper.position.y = 0.88;
-                upper.castShadow = true;
-
-                // Heavy riveted rim & iron bands
-                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.10, 6, 12), ironMat);
-                rim.rotation.x = Math.PI / 2;
-                rim.position.y = 1.14;
-                const band = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.94, 0.14, 10), ironMat);
-                band.position.y = 0.65;
-                this.tiltPivot.add(lower, upper, rim, band);
-
-                // Opposite Handles: Orange (Left / -X) and Blue (Right / +X)
-                const makeHandle = (sideSign, hex) => {
-                    const hGroup = new THREE.Group();
-                    hGroup.position.set(sideSign * 1.18, 0.84, 0);
-
-                    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.14), ironMat);
-                    bar.position.x = -sideSign * 0.14;
-                    hGroup.add(bar);
-
-                    const grip = new THREE.Mesh(
-                        new THREE.CylinderGeometry(0.08, 0.08, 0.68, 6),
-                        new THREE.MeshStandardMaterial({
-                            color: hex,
-                            emissive: hex,
-                            emissiveIntensity: 0.4,
-                            roughness: 0.4,
-                            flatShading: true
-                        })
-                    );
-                    grip.rotation.x = Math.PI / 2;
-                    grip.position.x = sideSign * 0.06;
-                    hGroup.add(grip);
-
-                    // Glowing grab target ring around the handle
-                    const ring = new THREE.Mesh(
-                        new THREE.TorusGeometry(0.48, 0.055, 6, 16),
-                        new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.85 })
-                    );
-                    ring.rotation.x = Math.PI / 2;
-                    ring.position.set(sideSign * 0.15, -0.55, 0);
-                    hGroup.add(ring);
-
-                    this.tiltPivot.add(hGroup);
-                    return ring;
-                };
-
-                this.handle1Ring = makeHandle(-1, 0xff6b4a); // Orange Worker 1
-                this.handle2Ring = makeHandle(1, 0x4ab8ff);  // Blue Worker 2
-
-                // Glowing Lime Slop Surface Inside Cauldron
-                const slopMat = new THREE.MeshStandardMaterial({
-                    color: 0xc8ff4a,
-                    emissive: 0x9ce61c,
-                    emissiveIntensity: 0.95,
-                    roughness: 0.22,
-                    flatShading: true
-                });
-                this.slopSurface = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.84, 0.16, 10), slopMat);
-                this.slopSurface.position.y = 1.02;
-                this.tiltPivot.add(this.slopSurface);
-
-                // Animated Slop Bubbles
-                const bubGeo = new THREE.IcosahedronGeometry(0.14, 0);
-                for (let i = 0; i < 6; i++) {
-                    const b = new THREE.Mesh(bubGeo, slopMat);
-                    b.userData = {
-                        ang: (i / 6) * Math.PI * 2,
-                        rad: 0.18 + Math.random() * 0.45,
-                        speed: 2.0 + Math.random() * 2.2,
-                        phase: Math.random() * Math.PI * 2
-                    };
-                    this.slopSurface.add(b);
-                    this.bubbles.push(b);
-                }
-
-                // Additive Glow Halo above the slop (Bloom feel)
-                const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-                    map: Utils.createGlowTexture('#c8ff4a', 'rgba(200,255,74,0)'),
-                    color: 0xc8ff4a,
-                    transparent: true,
-                    opacity: 0.65,
-                    blending: THREE.AdditiveBlending,
-                    depthWrite: false
-                }));
-                glowSprite.position.y = 1.35;
-                glowSprite.scale.set(3.2, 2.5, 1);
-                this.tiltPivot.add(glowSprite);
-
-                // Pulsing Green Point Light
-                this.slopLight = new THREE.PointLight(0xc8ff4a, 2.6, 15);
-                this.slopLight.position.set(0, 1.8, 0);
-                this.tiltPivot.add(this.slopLight);
-
-                scene.add(this.root);
-
-                // Pre-create reusable drip particle pool & floor puddle trail pool
-                const dripGeo = new THREE.DodecahedronGeometry(0.11, 0);
+                // Shared reusable drip particle pool & floor puddle trail pool
+                const dripGeo = new THREE.DodecahedronGeometry(0.09, 0);
                 const dripMat = new THREE.MeshBasicMaterial({ color: 0xc8ff4a });
                 for (let i = 0; i < 36; i++) {
                     const mesh = new THREE.Mesh(dripGeo, dripMat);
@@ -3571,7 +3323,7 @@
                     this.drips.push({ mesh, vel: new THREE.Vector3(), life: 0 });
                 }
 
-                const puddleGeo = new THREE.CircleGeometry(0.55, 8);
+                const puddleGeo = new THREE.CircleGeometry(0.42, 8);
                 puddleGeo.rotateX(-Math.PI / 2);
                 for (let i = 0; i < this.puddlePoolMax; i++) {
                     const mat = new THREE.MeshBasicMaterial({
@@ -3586,313 +3338,510 @@
                 }
             },
 
-            resetAt(x, y, z, resetPayload = false) {
-                this.pos.set(x, y, z);
-                this.vel.set(0, 0, 0);
-                this.prevVel.set(0, 0, 0);
-                this.yaw = 0;
-                this.tiltX = 0;
-                this.tiltZ = 0;
-                this.tiltMag = 0;
-                this.isSpilling = false;
-                this.onGround = true;
-                this.fallTime = 0;
-                this.wasCarried = false;
-                if (resetPayload) {
-                    this.payload = 100;
-                    this.hasBeenLifted = false;
-                    // Clear puddles & drips on full restart
-                    this.puddles.forEach((p) => { p.mesh.visible = false; p.life = 0; });
-                    this.drips.forEach((d) => { d.mesh.visible = false; d.life = 0; });
-                }
-                this.root.position.copy(this.pos);
-                this.root.rotation.y = this.yaw;
-                this.tiltPivot.rotation.set(0, 0, 0);
-            },
+            _createBucket(scene, id, accentHex) {
+                const root = new THREE.Group();
+                const tiltPivot = new THREE.Group();
+                root.add(tiltPivot);
 
-            getHandleWorldPos(playerId) {
-                const side = playerId === 1 ? -1 : 1;
-                const cos = Math.cos(this.yaw);
-                const sin = Math.sin(this.yaw);
+                const rustMat = new THREE.MeshStandardMaterial({
+                    color: 0x523124,
+                    roughness: 0.78,
+                    metalness: 0.48,
+                    flatShading: true
+                });
+                const ironMat = new THREE.MeshStandardMaterial({
+                    color: 0x262d2a,
+                    roughness: 0.6,
+                    metalness: 0.72,
+                    flatShading: true
+                });
+
+                // Compact solo bucket body
+                const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.43, 0.40, 10), rustMat);
+                lower.position.y = 0.20;
+                lower.castShadow = true;
+                const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.56, 0.32, 10), rustMat);
+                upper.position.y = 0.54;
+                upper.castShadow = true;
+
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.59, 0.07, 6, 12), ironMat);
+                rim.rotation.x = Math.PI / 2;
+                rim.position.y = 0.70;
+                const band = new THREE.Mesh(new THREE.CylinderGeometry(0.59, 0.57, 0.09, 10), ironMat);
+                band.position.y = 0.38;
+                tiltPivot.add(lower, upper, rim, band);
+
+                // Glowing grab target ring around the bucket
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.64, 0.04, 6, 18),
+                    new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.85 })
+                );
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = 0.42;
+                tiltPivot.add(ring);
+
+                const slopMat = new THREE.MeshStandardMaterial({
+                    color: 0xc8ff4a,
+                    emissive: 0x9ce61c,
+                    emissiveIntensity: 0.95,
+                    roughness: 0.22,
+                    flatShading: true
+                });
+                const slopSurface = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.49, 0.10, 10), slopMat);
+                slopSurface.position.y = 0.60;
+                tiltPivot.add(slopSurface);
+
+                const bubbles = [];
+                const bubGeo = new THREE.IcosahedronGeometry(0.075, 0);
+                for (let i = 0; i < 5; i++) {
+                    const bubble = new THREE.Mesh(bubGeo, slopMat);
+                    bubble.userData = {
+                        ang: (i / 5) * Math.PI * 2,
+                        rad: 0.10 + Math.random() * 0.26,
+                        speed: 2.0 + Math.random() * 2.2,
+                        phase: Math.random() * Math.PI * 2
+                    };
+                    slopSurface.add(bubble);
+                    bubbles.push(bubble);
+                }
+
+                const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: Utils.createGlowTexture('#c8ff4a', 'rgba(200,255,74,0)'),
+                    color: 0xc8ff4a,
+                    transparent: true,
+                    opacity: 0.55,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }));
+                glowSprite.position.y = 0.82;
+                glowSprite.scale.set(1.7, 1.35, 1);
+                tiltPivot.add(glowSprite);
+
+                const slopLight = new THREE.PointLight(0xc8ff4a, 1.7, 9);
+                slopLight.position.set(0, 1.0, 0);
+                tiltPivot.add(slopLight);
+
+                scene.add(root);
+
                 return {
-                    x: this.pos.x + cos * (side * this.handleOffset),
-                    z: this.pos.z - sin * (side * this.handleOffset)
+                    id,
+                    root,
+                    tiltPivot,
+                    ring,
+                    slopSurface,
+                    slopLight,
+                    bubbles,
+                    pos: new THREE.Vector3(),
+                    vel: new THREE.Vector3(),
+                    prevVel: new THREE.Vector3(),
+                    yaw: 0,
+                    radius: 0.58,
+                    tiltX: 0,
+                    tiltZ: 0,
+                    tiltMag: 0,
+                    payload: 100,
+                    hasBeenLifted: false,
+                    isSpilling: false,
+                    onGround: true,
+                    fallTime: 0,
+                    wasCarried: false,
+                    carried: false,
+                    carriedBy: null,
+                    delivered: false
                 };
             },
 
-            addTiltImpulse(ix, iz) {
-                this.tiltX = Utils.clamp(this.tiltX + ix, -TUNE.maxTilt, TUNE.maxTilt);
-                this.tiltZ = Utils.clamp(this.tiltZ + iz, -TUNE.maxTilt, TUNE.maxTilt);
+            resetAll(x, y, z, fullReset = false) {
+                this.carriedBucket = null;
+                this.buckets.forEach((b, index) => {
+                    b.delivered = false;
+                    b.carried = false;
+                    b.carriedBy = null;
+                    b.ring.visible = true;
+                    this._placeBucket(b, x + (index === 0 ? -1.05 : 1.05), y, z);
+                    if (fullReset) {
+                        b.payload = 100;
+                        b.hasBeenLifted = false;
+                    }
+                });
+                if (fullReset) {
+                    this.puddles.forEach((p) => { p.mesh.visible = false; p.life = 0; });
+                    this.drips.forEach((d) => { d.mesh.visible = false; d.life = 0; });
+                }
+            },
+
+            resetUndelivered(x, y, z, resetPayload = false) {
+                this.carriedBucket = null;
+                const remaining = this.buckets.filter((b) => !b.delivered);
+                remaining.forEach((b, index) => {
+                    b.carried = false;
+                    b.carriedBy = null;
+                    b.ring.visible = true;
+                    this._placeBucket(b, x + (index === 0 ? -1.05 : 1.05), y, z);
+                    if (resetPayload) b.payload = 100;
+                });
+            },
+
+            _placeBucket(b, x, y, z) {
+                b.pos.set(x, y + 0.02, z);
+                b.vel.set(0, 0, 0);
+                b.prevVel.set(0, 0, 0);
+                b.yaw = 0;
+                b.tiltX = 0;
+                b.tiltZ = 0;
+                b.tiltMag = 0;
+                b.isSpilling = false;
+                b.onGround = true;
+                b.fallTime = 0;
+                b.wasCarried = false;
+                b.root.visible = true;
+                b.root.position.copy(b.pos);
+                b.root.rotation.y = 0;
+                b.tiltPivot.rotation.set(0, 0, 0);
+            },
+
+            isCarrying() {
+                return this.carriedBucket !== null;
+            },
+
+            tryGrab(w) {
+                if (this.carriedBucket) return null;
+                let best = null;
+                let bestDist = Infinity;
+                for (const b of this.buckets) {
+                    if (b.delivered || b.carried) continue;
+                    const dist = Utils.dist2D(w.pos.x, w.pos.z, b.pos.x, b.pos.z);
+                    if (dist <= TUNE.grabRadius + 0.25 && dist < bestDist) {
+                        best = b;
+                        bestDist = dist;
+                    }
+                }
+                if (!best) return null;
+                best.carried = true;
+                best.carriedBy = w.id;
+                best.hasBeenLifted = true;
+                this.carriedBucket = best;
+                return best;
+            },
+
+            dropCarried() {
+                const b = this.carriedBucket;
+                if (!b) return;
+                b.carried = false;
+                b.carriedBy = null;
+                b.hasBeenLifted = true;
+                b.wasCarried = true;
+                b.vel.set(0, 0, 0);
+                this.carriedBucket = null;
+            },
+
+            addTiltToCarried(ix, iz) {
+                const b = this.carriedBucket;
+                if (!b) return;
+                b.tiltX = Utils.clamp(b.tiltX + ix, -TUNE.maxTilt, TUNE.maxTilt);
+                b.tiltZ = Utils.clamp(b.tiltZ + iz, -TUNE.maxTilt, TUNE.maxTilt);
+            },
+
+            getFocusBucket(w) {
+                if (this.carriedBucket) return this.carriedBucket;
+                let best = null;
+                let bestDist = Infinity;
+                for (const b of this.buckets) {
+                    if (b.delivered) continue;
+                    const dist = Utils.dist2D(w.pos.x, w.pos.z, b.pos.x, b.pos.z);
+                    if (dist < bestDist) {
+                        best = b;
+                        bestDist = dist;
+                    }
+                }
+                return best || this.buckets[0];
+            },
+
+            getPayloadPct() {
+                const b = this.carriedBucket || this.buckets.find((item) => !item.delivered) || this.buckets[0];
+                return Math.ceil(b.payload);
+            },
+
+            getAveragePayload() {
+                if (!this.buckets.length) return 100;
+                return Math.round(this.buckets.reduce((sum, b) => sum + b.payload, 0) / this.buckets.length);
+            },
+
+            getTiltMag() {
+                const b = this.carriedBucket;
+                return b ? b.tiltMag : 0;
+            },
+
+            isSpilling() {
+                const b = this.carriedBucket;
+                return b ? b.isSpilling : false;
+            },
+
+            deliveredCount() {
+                return this.buckets.filter((b) => b.delivered).length;
+            },
+
+            applyPayloadPenalty(amount) {
+                this.buckets.forEach((b) => {
+                    if (!b.delivered) b.payload = Math.max(0, b.payload - amount);
+                });
+            },
+
+            hasEmptyBucket() {
+                return this.buckets.some((b) => !b.delivered && b.payload <= 0);
+            },
+
+            anyFallen() {
+                return this.buckets.some((b) => !b.delivered && b.pos.y < -3.4);
+            },
+
+            deliver(b) {
+                b.delivered = true;
+                b.carried = false;
+                b.carriedBy = null;
+                b.isSpilling = false;
+                b.tiltX = 0;
+                b.tiltZ = 0;
+                b.tiltMag = 0;
+                b.ring.visible = false;
+                const ground = LevelModule.sampleGround(b.pos.x, b.pos.z);
+                if (ground.onGround) b.pos.y = ground.y + 0.02;
+                b.root.position.copy(b.pos);
+                b.tiltPivot.rotation.set(0, 0, 0);
+                if (this.carriedBucket === b) this.carriedBucket = null;
             },
 
             update(dt, elapsed, workers) {
-                const w1 = workers[0];
-                const w2 = workers[1];
-                const bothGrab = w1.grabbing && w2.grabbing;
-                const oneGrab = (w1.grabbing !== w2.grabbing);
-                const anyHelp = w1.helping || w2.helping;
+                const w = workers[0];
 
-                this.prevVel.copy(this.vel);
-
-                // ===============================================================
-                // CASE A: BOTH WORKERS CARRYING THE VAT (STRETCHER MECHANIC)
-                // ===============================================================
-                if (bothGrab) {
-                    this.hasBeenLifted = true;
-                    this.wasCarried = true;
-
-                    // 1. Elastic Rope/Spring Constraint between the two workers
-                    const dx = w2.pos.x - w1.pos.x;
-                    const dz = w2.pos.z - w1.pos.z;
-                    const dist = Math.hypot(dx, dz) || 0.001;
-                    const nx = dx / dist;
-                    const nz = dz / dist;
-
-                    if (dist > TUNE.idealCarryDist) {
-                        const stretch = dist - TUNE.idealCarryDist;
-                        const force = stretch * TUNE.ropeStiffness * dt;
-                        w1.pos.x += nx * force * 0.5;
-                        w1.pos.z += nz * force * 0.5;
-                        w2.pos.x -= nx * force * 0.5;
-                        w2.pos.z -= nz * force * 0.5;
-                    } else if (dist < TUNE.minCarryDist) {
-                        const squish = TUNE.minCarryDist - dist;
-                        w1.pos.x -= nx * squish * 0.45;
-                        w1.pos.z -= nz * squish * 0.45;
-                        w2.pos.x += nx * squish * 0.45;
-                        w2.pos.z += nz * squish * 0.45;
+                this.buckets.forEach((b) => {
+                    if (b.delivered) {
+                        b.root.position.copy(b.pos);
+                        return;
                     }
-
-                    // Hard clamp max rope length so workers can't split across the map
-                    const newDx = w2.pos.x - w1.pos.x;
-                    const newDz = w2.pos.z - w1.pos.z;
-                    const newDist = Math.hypot(newDx, newDz) || 0.001;
-                    if (newDist > TUNE.maxRopeLength) {
-                        const excess = (newDist - TUNE.maxRopeLength) * 0.5;
-                        w1.pos.x += (newDx / newDist) * excess;
-                        w1.pos.z += (newDz / newDist) * excess;
-                        w2.pos.x -= (newDx / newDist) * excess;
-                        w2.pos.z -= (newDz / newDist) * excess;
+                    b.prevVel.copy(b.vel);
+                    if (b === this.carriedBucket) {
+                        this._updateCarried(b, w, dt, elapsed);
+                    } else {
+                        this._updateLoose(b, dt, elapsed);
                     }
+                    this._updateVisuals(b, dt, elapsed);
+                });
 
-                    // 2. Vat Position = Midpoint of both workers (lifted to carry height)
-                    const midX = (w1.pos.x + w2.pos.x) * 0.5;
-                    const midZ = (w1.pos.z + w2.pos.z) * 0.5;
-                    const carryY = Math.max(w1.pos.y, w2.pos.y) + 0.36;
-
-                    this.vel.set((midX - this.pos.x) / dt, 0, (midZ - this.pos.z) / dt);
-                    this.pos.set(midX, Utils.lerp(this.pos.y, carryY, Math.min(1, 16 * dt)), midZ);
-                    this.onGround = true;
-                    this.fallTime = 0;
-
-                    // Keep carried vat from clipping through maze walls (push both workers gently back too)
-                    const preWallX = this.pos.x;
-                    const preWallZ = this.pos.z;
-                    if (LevelModule.resolveWallCollision(this.pos, this.radius, this.vel)) {
-                        const corrX = this.pos.x - preWallX;
-                        const corrZ = this.pos.z - preWallZ;
-                        w1.pos.x += corrX;
-                        w1.pos.z += corrZ;
-                        w2.pos.x += corrX;
-                        w2.pos.z += corrZ;
-                        if (Math.hypot(corrX, corrZ) > 0.04) {
-                            this.addTiltImpulse(corrZ * 2.2, -corrX * 2.2);
-                        }
+                // Keep two resting buckets from overlapping
+                const loose = this.buckets.filter((b) => !b.delivered && !b.carried);
+                if (loose.length === 2) {
+                    const [a, c] = loose;
+                    const dx = c.pos.x - a.pos.x;
+                    const dz = c.pos.z - a.pos.z;
+                    const dist = Math.hypot(dx, dz);
+                    const minSep = a.radius + c.radius;
+                    if (dist > 0.001 && dist < minSep) {
+                        const push = (minSep - dist) * 0.5;
+                        a.pos.x -= (dx / dist) * push;
+                        a.pos.z -= (dz / dist) * push;
+                        c.pos.x += (dx / dist) * push;
+                        c.pos.z += (dz / dist) * push;
                     }
+                }
 
-                    // 3. Vat Facing follows the line between Worker 1 and Worker 2
-                    const targetYaw = Math.atan2(-(w2.pos.z - w1.pos.z), w2.pos.x - w1.pos.x);
-                    let yawDiff = ((targetYaw - this.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
-                    if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-                    this.yaw += yawDiff * Math.min(1, 14 * dt);
+                this._updateSpillParticles(dt);
+            },
 
-                    // 4. Calculate Tilt from:
-                    //    (a) Separation error (stretching too far or crowding)
-                    //    (b) Velocity disagreement between the two workers
-                    //    (c) Sharp turning / acceleration (slosh inertia)
-                    //    (d) Sprinting jitter
-                    const distError = Math.max(0, newDist - (TUNE.idealCarryDist + 0.38)) * 0.42
-                                    + Math.max(0, (TUNE.minCarryDist + 0.12) - newDist) * 0.38;
+            _updateCarried(b, w, dt, elapsed) {
+                b.hasBeenLifted = true;
+                b.wasCarried = true;
+                b.onGround = true;
+                b.fallTime = 0;
 
-                    const relVx = w2.vel.x - w1.vel.x;
-                    const relVz = w2.vel.z - w1.vel.z;
-                    const disagree = Math.hypot(relVx, relVz) * 0.075;
+                const forwardX = Math.sin(w.facing);
+                const forwardZ = Math.cos(w.facing);
+                const targetX = w.pos.x + forwardX * TUNE.soloCarryOffset;
+                const targetZ = w.pos.z + forwardZ * TUNE.soloCarryOffset;
+                const targetY = w.pos.y + TUNE.soloCarryHeight;
 
-                    const accX = (this.vel.x - this.prevVel.x) / Math.max(dt, 0.001);
-                    const accZ = (this.vel.z - this.prevVel.z) / Math.max(dt, 0.001);
-                    const turnJerk = Utils.clamp(Math.hypot(accX, accZ) * 0.012, 0, 1.2) * TUNE.turnPenalty;
+                b.vel.set((targetX - b.pos.x) / Math.max(dt, 0.001), 0, (targetZ - b.pos.z) / Math.max(dt, 0.001));
+                b.pos.x = Utils.lerp(b.pos.x, targetX, Math.min(1, 24 * dt));
+                b.pos.z = Utils.lerp(b.pos.z, targetZ, Math.min(1, 24 * dt));
+                b.pos.y = Utils.lerp(b.pos.y, targetY, Math.min(1, 18 * dt));
 
-                    const sprintExtra = (w1.sprinting || w2.sprinting)
-                        ? TUNE.sprintTiltPenalty * (1 + 0.4 * Math.sin(elapsed * 18))
-                        : 0;
+                let yawDiff = ((w.facing - b.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+                if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+                b.yaw += yawDiff * Math.min(1, 14 * dt);
 
-                    const targetTiltX = Utils.clamp((accZ * 0.018) + (relVz * 0.055) + Math.sin(elapsed * 9) * (distError + sprintExtra) * 0.65, -TUNE.maxTilt, TUNE.maxTilt);
-                    const targetTiltZ = Utils.clamp((-accX * 0.018) - (relVx * 0.055) + Math.cos(elapsed * 8.3) * (distError + disagree + turnJerk + sprintExtra) * 0.85, -TUNE.maxTilt, TUNE.maxTilt);
+                // Keep the carried bucket out of maze walls; push the worker back with it
+                const preWallX = b.pos.x;
+                const preWallZ = b.pos.z;
+                if (LevelModule.resolveWallCollision(b.pos, b.radius, b.vel)) {
+                    const corrX = b.pos.x - preWallX;
+                    const corrZ = b.pos.z - preWallZ;
+                    w.pos.x += corrX;
+                    w.pos.z += corrZ;
+                    if (Math.hypot(corrX, corrZ) > 0.03) {
+                        b.tiltX = Utils.clamp(b.tiltX + corrZ * 1.6, -TUNE.maxTilt, TUNE.maxTilt);
+                        b.tiltZ = Utils.clamp(b.tiltZ - corrX * 1.6, -TUNE.maxTilt, TUNE.maxTilt);
+                    }
+                }
 
-                    this.tiltX = Utils.lerp(this.tiltX, targetTiltX, Math.min(1, 7.5 * dt));
-                    this.tiltZ = Utils.lerp(this.tiltZ, targetTiltZ, Math.min(1, 7.5 * dt));
+                const accX = (b.vel.x - b.prevVel.x) / Math.max(dt, 0.001);
+                const accZ = (b.vel.z - b.prevVel.z) / Math.max(dt, 0.001);
+                const sprintWobble = w.sprinting
+                    ? TUNE.sprintTiltPenalty * (1 + 0.4 * Math.sin(elapsed * 18))
+                    : 0;
 
-                    // Dampen smoothly toward upright when moving in sync
-                    this.tiltX *= Math.max(0, 1 - TUNE.tiltDamping * 0.35 * dt);
-                    this.tiltZ *= Math.max(0, 1 - TUNE.tiltDamping * 0.35 * dt);
+                const targetTiltX = Utils.clamp(
+                    accZ * 0.012 + Math.sin(elapsed * 9) * sprintWobble * 0.55,
+                    -TUNE.maxTilt,
+                    TUNE.maxTilt
+                );
+                const targetTiltZ = Utils.clamp(
+                    -accX * 0.012 + Math.cos(elapsed * 8.3) * (sprintWobble + 0.02),
+                    -TUNE.maxTilt,
+                    TUNE.maxTilt
+                );
+
+                b.tiltX = Utils.lerp(b.tiltX, targetTiltX, Math.min(1, 8 * dt));
+                b.tiltZ = Utils.lerp(b.tiltZ, targetTiltZ, Math.min(1, 8 * dt));
+                b.tiltX *= Math.max(0, 1 - TUNE.tiltDamping * 0.25 * dt);
+                b.tiltZ *= Math.max(0, 1 - TUNE.tiltDamping * 0.25 * dt);
+                b.tiltMag = Math.hypot(b.tiltX, b.tiltZ);
+
+                b.isSpilling = false;
+                if (b.tiltMag > TUNE.tiltLimit) {
+                    b.isSpilling = true;
+                    const excess = Utils.clamp(
+                        (b.tiltMag - TUNE.tiltLimit) / (TUNE.maxTilt - TUNE.tiltLimit),
+                        0.10,
+                        1
+                    );
+                    b.payload = Math.max(0, b.payload - TUNE.spillRate * TUNE.soloSpillScale * excess * dt);
+                    AudioModule.playSplash(0.32 + excess * 0.4);
+                    if (excess > 0.6) GameEngine.addShake(0.04);
+                }
+            },
+
+            _updateLoose(b, dt, elapsed) {
+                if (b.wasCarried) {
+                    b.wasCarried = false;
+                    AudioModule.playClank(0.55);
+                    GameEngine.addShake(0.14);
+                }
+
+                const ground = LevelModule.sampleGround(b.pos.x, b.pos.z);
+                if (ground.onGround && b.pos.y >= ground.y - 0.85) {
+                    b.onGround = true;
+                    b.fallTime = 0;
+                    b.pos.y = Utils.lerp(b.pos.y, ground.y, Math.min(1, 18 * dt));
+                    b.vel.y = 0;
+                    b.vel.x *= Math.max(0, 1 - 6 * dt);
+                    b.vel.z *= Math.max(0, 1 - 6 * dt);
+
+                    if (ground.conveyor) {
+                        b.pos.x += ground.conveyor.vx * TUNE.conveyorPushForce * 0.55 * dt;
+                        b.pos.z += ground.conveyor.vz * TUNE.conveyorPushForce * 0.55 * dt;
+                    }
+                    if (ground.rampPullZ) {
+                        b.pos.z += ground.rampPullZ * 0.55 * dt;
+                    }
+                    if (ground.platformVelX) {
+                        b.pos.x += ground.platformVelX * dt;
+                    }
                 } else {
-                    // ===============================================================
-                    // CASE B: DROPPED OR ONLY ONE WORKER HOLDING
-                    // ===============================================================
-                    if (this.wasCarried) {
-                        this.wasCarried = false;
-                        AudioModule.playClank(0.75);
-                        GameEngine.addShake(0.22);
-                    }
-
-                    // Apply ground / conveyor / falling to vat
-                    const ground = LevelModule.sampleGround(this.pos.x, this.pos.z);
-                    if (ground.onGround && this.pos.y >= ground.y - 0.85) {
-                        this.onGround = true;
-                        this.fallTime = 0;
-                        this.pos.y = Utils.lerp(this.pos.y, ground.y, Math.min(1, 18 * dt));
-                        this.vel.y = 0;
-                        this.vel.x *= Math.max(0, 1 - 6 * dt);
-                        this.vel.z *= Math.max(0, 1 - 6 * dt);
-
-                        if (ground.conveyor) {
-                            this.pos.x += ground.conveyor.vx * TUNE.conveyorPushForce * 0.65 * dt;
-                            this.pos.z += ground.conveyor.vz * TUNE.conveyorPushForce * 0.65 * dt;
-                        }
-                        if (ground.rampPullZ) {
-                            this.pos.z += ground.rampPullZ * 0.65 * dt;
-                        }
-                        if (ground.platformVelX) {
-                            this.pos.x += ground.platformVelX * dt;
-                        }
-                    } else {
-                        this.onGround = false;
-                        this.fallTime += dt;
-                        this.vel.y -= 24 * dt;
-                        this.pos.y += this.vel.y * dt;
-                    }
-
-                    // If one worker holds on, they drag slightly & vat leans heavily to dropped side
-                    if (oneGrab) {
-                        const holder = w1.grabbing ? w1 : w2;
-                        const side = holder.id === 1 ? -1 : 1;
-                        const handleWorld = this.getHandleWorldPos(holder.id);
-                        const pullX = holder.pos.x - handleWorld.x;
-                        const pullZ = holder.pos.z - handleWorld.z;
-                        // Heavy drag
-                        this.pos.x += pullX * 2.2 * dt;
-                        this.pos.z += pullZ * 2.2 * dt;
-                        // Pull worker back toward heavy vat
-                        holder.pos.x -= pullX * 4.5 * dt;
-                        holder.pos.z -= pullZ * 4.5 * dt;
-
-                        const dropTilt = anyHelp ? 0.34 : 0.78;
-                        this.tiltZ = Utils.lerp(this.tiltZ, side * dropTilt, Math.min(1, 8 * dt));
-                        this.tiltX = Utils.lerp(this.tiltX, 0.15, Math.min(1, 6 * dt));
-                    } else if (this.hasBeenLifted) {
-                        // Dropped completely on the floor after being lifted -> tipped over!
-                        const tipped = anyHelp ? 0.30 : 0.82;
-                        this.tiltZ = Utils.lerp(this.tiltZ, tipped, Math.min(1, 6 * dt));
-                        this.tiltX = Utils.lerp(this.tiltX, 0.2, Math.min(1, 6 * dt));
-                    } else {
-                        // Resting upright at the Clock-In Dock start
-                        this.tiltX = Utils.lerp(this.tiltX, 0, Math.min(1, 8 * dt));
-                        this.tiltZ = Utils.lerp(this.tiltZ, 0, Math.min(1, 8 * dt));
-                    }
-
-                    // Keep resting/dragged vat outside maze walls
-                    LevelModule.resolveWallCollision(this.pos, this.radius, this.vel);
+                    b.onGround = false;
+                    b.fallTime += dt;
+                    b.vel.y -= 24 * dt;
+                    b.pos.y += b.vel.y * dt;
                 }
 
-                // ===============================================================
-                // SPILL CALCULATION & VISUAL LIQUID FEEDBACK
-                // ===============================================================
-                this.tiltMag = Math.hypot(this.tiltX, this.tiltZ);
-                this.isSpilling = false;
+                if (b.hasBeenLifted) {
+                    b.tiltX = Utils.lerp(b.tiltX, 0.14, Math.min(1, 6 * dt));
+                    b.tiltZ = Utils.lerp(b.tiltZ, 0.52, Math.min(1, 6 * dt));
+                } else {
+                    b.tiltX = Utils.lerp(b.tiltX, 0, Math.min(1, 8 * dt));
+                    b.tiltZ = Utils.lerp(b.tiltZ, 0, Math.min(1, 8 * dt));
+                }
+                b.tiltMag = Math.hypot(b.tiltX, b.tiltZ);
 
-                if (bothGrab) {
-                    if (this.tiltMag > TUNE.tiltLimit) {
-                        this.isSpilling = true;
-                        const excess = Utils.clamp((this.tiltMag - TUNE.tiltLimit) / (TUNE.maxTilt - TUNE.tiltLimit), 0.12, 1);
-                        this.payload = Math.max(0, this.payload - TUNE.spillRate * excess * dt);
-                        AudioModule.playSplash(0.45 + excess * 0.55);
-                        if (excess > 0.5) GameEngine.addShake(0.06);
-                    }
-                } else if (this.hasBeenLifted && !LevelModule.isInDeliveryBay(this.pos.x, this.pos.z)) {
-                    // Spills rapidly when dropped unless a free worker uses Help to steady it
-                    this.isSpilling = true;
-                    const rate = TUNE.dropSpillRate * (anyHelp ? TUNE.helpSteadyFactor : 1.0);
-                    this.payload = Math.max(0, this.payload - rate * dt);
-                    AudioModule.playSplash(anyHelp ? 0.3 : 0.8);
+                b.isSpilling = false;
+                if (b.hasBeenLifted && !LevelModule.isInDeliveryBay(b.pos.x, b.pos.z)) {
+                    b.isSpilling = true;
+                    b.payload = Math.max(0, b.payload - TUNE.soloDropSpillRate * dt);
+                    AudioModule.playSplash(0.3);
                 }
 
-                // Update Vat 3D Mesh Transforms
-                this.root.position.copy(this.pos);
-                this.root.rotation.y = this.yaw;
-                this.tiltPivot.rotation.x = this.tiltX * 0.72;
-                this.tiltPivot.rotation.z = this.tiltZ * 0.72;
+                LevelModule.resolveWallCollision(b.pos, b.radius, b.vel);
+            },
 
-                // Slop liquid level drops visually with payload %
-                const fill01 = Utils.clamp(this.payload / 100, 0.05, 1);
-                this.slopSurface.position.y = 0.35 + fill01 * 0.68;
-                this.slopSurface.rotation.x = this.tiltX * 0.35 + Math.sin(elapsed * 7) * 0.04;
-                this.slopSurface.rotation.z = this.tiltZ * 0.35 + Math.cos(elapsed * 6.3) * 0.04;
+            _updateVisuals(b, dt, elapsed) {
+                b.root.position.copy(b.pos);
+                b.root.rotation.y = b.yaw;
+                b.tiltPivot.rotation.x = b.tiltX * 0.72;
+                b.tiltPivot.rotation.z = b.tiltZ * 0.72;
 
-                // Pulse green slop light & bubbles
-                this.slopLight.intensity = (2.1 + Math.sin(elapsed * 5.2) * 0.55) * (0.35 + 0.65 * fill01);
-                this.bubbles.forEach((b) => {
-                    const u = b.userData;
-                    const s = 0.55 + 0.65 * Math.abs(Math.sin(elapsed * u.speed + u.phase));
-                    b.scale.set(s, s, s);
-                    b.position.set(
+                const fill01 = Utils.clamp(b.payload / 100, 0.05, 1);
+                b.slopSurface.position.y = 0.22 + fill01 * 0.34;
+                b.slopSurface.rotation.x = b.tiltX * 0.35 + Math.sin(elapsed * 7) * 0.04;
+                b.slopSurface.rotation.z = b.tiltZ * 0.35 + Math.cos(elapsed * 6.3) * 0.04;
+
+                b.slopLight.intensity = (1.35 + Math.sin(elapsed * 5.2) * 0.35) * (0.35 + 0.65 * fill01);
+                b.bubbles.forEach((bubble) => {
+                    const u = bubble.userData;
+                    const scale = 0.5 + 0.6 * Math.abs(Math.sin(elapsed * u.speed + u.phase));
+                    bubble.scale.set(scale, scale, scale);
+                    bubble.position.set(
                         Math.cos(u.ang + elapsed * 0.4) * u.rad,
-                        0.08 + Math.max(0, Math.sin(elapsed * u.speed + u.phase)) * 0.12,
+                        0.05 + Math.max(0, Math.sin(elapsed * u.speed + u.phase)) * 0.08,
                         Math.sin(u.ang + elapsed * 0.4) * u.rad
                     );
                 });
 
-                // Pulse Handle Target Rings when ungrabbed
-                const pulse = 0.88 + 0.14 * Math.sin(elapsed * 6);
-                this.handle1Ring.scale.set(w1.grabbing ? 0.75 : pulse, w1.grabbing ? 0.75 : pulse, 1);
-                this.handle1Ring.material.opacity = w1.grabbing ? 0.35 : 0.9;
-                this.handle2Ring.scale.set(w2.grabbing ? 0.75 : pulse, w2.grabbing ? 0.75 : pulse, 1);
-                this.handle2Ring.material.opacity = w2.grabbing ? 0.35 : 0.9;
+                if (b.delivered) {
+                    b.ring.visible = false;
+                    return;
+                }
 
-                // Spawn glowing drips & green puddle trail when spilling
-                this._updateSpillParticles(dt);
+                const pulse = 0.88 + 0.14 * Math.sin(elapsed * 6);
+                const carried = b === this.carriedBucket;
+                b.ring.scale.set(carried ? 0.75 : pulse, carried ? 0.75 : pulse, 1);
+                b.ring.material.opacity = carried ? 0.25 : 0.9;
             },
 
             _updateSpillParticles(dt) {
-                if (this.isSpilling) {
+                const spilling = this.buckets.find((b) => b.isSpilling && !b.delivered);
+                if (spilling) {
                     this.dripTimer -= dt;
                     if (this.dripTimer <= 0) {
-                        this.dripTimer = 0.045;
+                        this.dripTimer = 0.05;
                         const d = this.drips.find((item) => item.life <= 0);
                         if (d) {
                             const ang = Math.random() * Math.PI * 2;
                             d.mesh.position.set(
-                                this.pos.x + Math.cos(ang) * 0.85,
-                                this.pos.y + 1.05,
-                                this.pos.z + Math.sin(ang) * 0.85
+                                spilling.pos.x + Math.cos(ang) * 0.55,
+                                spilling.pos.y + 0.72,
+                                spilling.pos.z + Math.sin(ang) * 0.55
                             );
-                            d.vel.set(Math.cos(ang) * (1.2 + Math.random() * 1.4), 1.4 + Math.random() * 1.2, Math.sin(ang) * (1.2 + Math.random() * 1.4));
-                            d.life = 0.65;
+                            d.vel.set(
+                                Math.cos(ang) * (0.9 + Math.random() * 1.0),
+                                1.1 + Math.random() * 0.9,
+                                Math.sin(ang) * (0.9 + Math.random() * 1.0)
+                            );
+                            d.life = 0.55;
                             d.mesh.visible = true;
                         }
                     }
 
                     this.puddleTimer -= dt;
-                    if (this.puddleTimer <= 0 && this.onGround) {
-                        this.puddleTimer = 0.22;
-                        const g = LevelModule.sampleGround(this.pos.x, this.pos.z);
+                    if (this.puddleTimer <= 0 && spilling.onGround) {
+                        this.puddleTimer = 0.24;
+                        const g = LevelModule.sampleGround(spilling.pos.x, spilling.pos.z);
                         if (g.onGround) {
                             const p = this.puddles.find((item) => item.life <= 0) || this.puddles[0];
                             p.mesh.position.set(
-                                this.pos.x + (Math.random() - 0.5) * 0.85,
+                                spilling.pos.x + (Math.random() - 0.5) * 0.6,
                                 g.y + 0.035,
-                                this.pos.z + (Math.random() - 0.5) * 0.85
+                                spilling.pos.z + (Math.random() - 0.5) * 0.6
                             );
-                            const sc = 0.65 + Math.random() * 0.75;
+                            const sc = 0.45 + Math.random() * 0.55;
                             p.mesh.scale.set(sc, 1, sc);
                             p.life = p.maxLife;
                             p.mat.opacity = 0.72;
@@ -3945,6 +3894,7 @@
                         document.getElementById('sdot-1'),
                         document.getElementById('sdot-2')
                     ],
+                    bucketsText: document.getElementById('hud-buckets-text'),
                     payloadText: document.getElementById('hud-payload-text'),
                     payloadBar: document.getElementById('hud-payload-bar'),
                     timer: document.getElementById('hud-timer'),
@@ -3954,7 +3904,6 @@
                     clockinText: document.getElementById('hud-clockin-text'),
                     clockinBar: document.getElementById('hud-clockin-bar'),
                     p1Prompt: document.getElementById('prompt-p1-text'),
-                    p2Prompt: document.getElementById('prompt-p2-text'),
                     banner: document.getElementById('event-banner'),
                     ghostWarn: document.getElementById('ghosting-warning'),
                     minimapCanvas: document.getElementById('minimap-canvas'),
@@ -4079,22 +4028,25 @@
                     dot.classList.toggle('collected', idx < state.samplesCollected);
                 });
 
+                // Buckets delivered
+                this.el.bucketsText.textContent = `${state.bucketsDelivered}/2`;
+
                 // Payload % & color states
-                const pct = Math.ceil(VatModule.payload);
+                const pct = state.payloadPct;
                 this.el.payloadText.textContent = `${pct}%`;
                 this.el.payloadBar.style.width = `${pct}%`;
                 this.el.payloadBar.classList.toggle('warn', pct <= 50 && pct > 25);
                 this.el.payloadBar.classList.toggle('crit', pct <= 25);
-                this.el.leftPanel.classList.toggle('spilling-flash', VatModule.isSpilling);
+                this.el.leftPanel.classList.toggle('spilling-flash', state.isSpilling);
 
                 // Timer & 30s urgency
                 this.el.timer.textContent = Utils.formatTime(state.timeLeft);
                 this.el.timer.classList.toggle('urgent', state.timeLeft <= 30);
 
                 // Tilt meter
-                const tiltPct = Utils.clamp((VatModule.tiltMag / TUNE.maxTilt) * 100, 0, 100);
+                const tiltPct = Utils.clamp((state.tiltMag / TUNE.maxTilt) * 100, 0, 100);
                 this.el.tiltBar.style.width = `${tiltPct}%`;
-                this.el.tiltBar.style.background = VatModule.tiltMag > TUNE.tiltLimit ? '#ff6b4a' : '#c8ff4a';
+                this.el.tiltBar.style.background = state.tiltMag > TUNE.tiltLimit ? '#ff6b4a' : '#c8ff4a';
 
                 // Checkpoint (0/1 before center checkpoint, 1/1 once reached)
                 this.el.checkpoint.textContent = state.checkpoint >= 2 ? '1/1' : '0/1';
@@ -4109,9 +4061,8 @@
                     this.el.clockinPanel.classList.add('hidden');
                 }
 
-                // Dynamic Bottom Context Prompts
-                this.el.p1Prompt.textContent = this._buildWorkerPrompt(PlayersModule.workers[0], PlayersModule.workers[1], 'E', 'L-Shift', state);
-                this.el.p2Prompt.textContent = this._buildWorkerPrompt(PlayersModule.workers[1], PlayersModule.workers[0], '/', 'R-Shift', state);
+                // Dynamic Bottom Context Prompt
+                this.el.p1Prompt.textContent = this._buildWorkerPrompt(PlayersModule.workers[0], state);
 
                 // Ghosting warning
                 this.el.ghostWarn.classList.toggle('hidden', !state.ghostingWarn);
@@ -4178,54 +4129,43 @@
                     ctx.fill();
                 }
 
-                // Draw Vat (Glowing Lime Pot)
-                ctx.beginPath();
-                ctx.arc(mapX(VatModule.pos.x), mapY(VatModule.pos.z), 4.0, 0, Math.PI * 2);
-                ctx.fillStyle = '#c8ff4a';
-                ctx.fill();
+                // Draw Buckets (bright = not delivered, dim = delivered)
+                for (const b of BucketsModule.buckets) {
+                    ctx.beginPath();
+                    ctx.arc(mapX(b.pos.x), mapY(b.pos.z), b.delivered ? 3.2 : 4.0, 0, Math.PI * 2);
+                    ctx.fillStyle = b.delivered ? '#2f6b3d' : '#c8ff4a';
+                    ctx.fill();
+                }
 
-                // Draw Workers (Orange & Blue)
+                // Draw Worker (Orange)
                 const w1 = PlayersModule.workers[0];
-                const w2 = PlayersModule.workers[1];
                 ctx.beginPath();
                 ctx.arc(mapX(w1.pos.x), mapY(w1.pos.z), 3.1, 0, Math.PI * 2);
                 ctx.fillStyle = '#ff6b4a';
                 ctx.fill();
-
-                ctx.beginPath();
-                ctx.arc(mapX(w2.pos.x), mapY(w2.pos.z), 3.1, 0, Math.PI * 2);
-                ctx.fillStyle = '#4ab8ff';
-                ctx.fill();
             },
 
-            _buildWorkerPrompt(w, partner, key, sprintKey, state) {
-                const label = w.id === 1 ? 'Orange Worker' : 'Blue Worker';
+            _buildWorkerPrompt(w, state) {
                 if (!state.clockedIn && !LevelModule.isInsideDock(w.pos.x, w.pos.z)) {
-                    return `${label}: Stand in Clock-In circle`;
+                    return 'Worker: Stand in the Clock-In circle';
                 }
-                const handlePos = VatModule.getHandleWorldPos(w.id);
-                const distHandle = Utils.dist2D(w.pos.x, w.pos.z, handlePos.x, handlePos.z);
-
-                if (w.grabbing && partner.grabbing) {
-                    if (VatModule.isSpilling) {
-                        return `${label}: Slow down! Keep holding ${key}`;
+                if (BucketsModule.isCarrying()) {
+                    if (BucketsModule.isSpilling()) {
+                        return 'Worker: Slow down! Keep holding E';
                     }
-                    return `${label}: Keep holding ${key} | ${sprintKey} Sprint`;
+                    return 'Worker: Keep holding E | L-Shift Sprint';
                 }
-                if (w.grabbing && !partner.grabbing) {
-                    return `${label}: Holding pot — wait for partner!`;
-                }
-                if (!w.grabbing && VatModule.hasBeenLifted && distHandle > TUNE.grabRadius) {
-                    const distVat = Utils.dist2D(w.pos.x, w.pos.z, VatModule.pos.x, VatModule.pos.z);
-                    if (distVat <= TUNE.helpRadius) {
-                        return `${label}: Hold ${key} to Steady/Help or Grab`;
+                const focus = BucketsModule.getFocusBucket(w);
+                if (focus && !focus.delivered) {
+                    const dist = Utils.dist2D(w.pos.x, w.pos.z, focus.pos.x, focus.pos.z);
+                    if (dist <= TUNE.grabRadius + 0.25) {
+                        return 'Worker: Hold E to grab bucket';
                     }
-                    return `${label}: Walk to handle & Hold ${key}!`;
                 }
-                if (distHandle <= TUNE.grabRadius) {
-                    return `${label}: Hold ${key} to Grab pot!`;
+                if (state.bucketsDelivered > 0) {
+                    return `Worker: ${state.bucketsDelivered}/2 delivered — haul the last bucket`;
                 }
-                return `${label}: Find handle & Hold ${key}`;
+                return 'Worker: Find a bucket & hold E';
             },
 
             showWin(results) {
@@ -4248,7 +4188,7 @@
                 document.getElementById('lose-reason').textContent = reason;
                 document.getElementById('lose-cp').textContent = state.checkpoint >= 2 ? '1/1 (CENTER)' : '0/1 (START)';
                 document.getElementById('lose-samples').textContent = `${state.samplesCollected}/3`;
-                document.getElementById('lose-payload').textContent = `${Math.ceil(VatModule.payload)}%`;
+                document.getElementById('lose-payload').textContent = `${state.payloadPct}%`;
                 document.getElementById('lose-time').textContent = Utils.formatTime(state.timeLeft);
                 const retryBtn = document.getElementById('btn-lose-retry');
                 if (retryBtn) {
@@ -4333,10 +4273,10 @@
                 dirLight.shadow.camera.bottom = -d;
                 this.scene.add(dirLight);
 
-                // Build World, Players, Vat, Input & HUD
+                // Build World, Players, Buckets, Input & HUD
                 LevelModule.build(this.scene);
                 PlayersModule.build(this.scene);
-                VatModule.build(this.scene);
+                BucketsModule.build(this.scene);
                 HUDModule.init();
                 InputModule.init(() => {
                     if (this.state === 'playing') this.setPaused(true);
@@ -4385,7 +4325,7 @@
 
                 this.state = 'playing';
                 HUDModule.showScreen('playing');
-                HUDModule.showBanner('STAND IN CLOCK-IN DOCK TOGETHER!', false, 2.4);
+                HUDModule.showBanner('STAND IN THE CLOCK-IN DOCK TO CLOCK IN!', false, 2.4);
                 AudioModule.playWhistle(false);
             },
 
@@ -4443,7 +4383,11 @@
 
             _resetShiftEntities(fullReset) {
                 const spawn = LevelModule.getCheckpointSpawn(this.checkpoint);
-                VatModule.resetAt(spawn.x, spawn.y, spawn.z, fullReset);
+                if (fullReset) {
+                    BucketsModule.resetAll(spawn.x, spawn.y, spawn.z, true);
+                } else {
+                    BucketsModule.resetUndelivered(spawn.x, spawn.y, spawn.z, false);
+                }
                 PlayersModule.resetAt(spawn.x, spawn.y, spawn.z);
                 if (fullReset) {
                     this.camTarget.set(spawn.x, spawn.y + 0.5, spawn.z);
@@ -4466,7 +4410,7 @@
                 } else if (this.state === 'title') {
                     // Gently animate factory ambiance behind title screen
                     this.elapsed += frameDt;
-                    LevelModule.update(frameDt, this.elapsed, VatModule.pos);
+                    LevelModule.update(frameDt, this.elapsed, BucketsModule.buckets[0]?.pos || this.camTarget);
                     const orbitAng = this.elapsed * 0.2;
                     this.camera.position.set(
                         -36 + Math.cos(orbitAng) * 16,
@@ -4496,13 +4440,11 @@
                     return;
                 }
 
-                // 2. Clock-In Dock Mechanic (CP1 Start)
+                // 2. Clock-In Dock Mechanic (solo)
                 const w1 = PlayersModule.workers[0];
-                const w2 = PlayersModule.workers[1];
                 if (!this.clockedIn) {
-                    const bothInDock = LevelModule.isInsideDock(w1.pos.x, w1.pos.z)
-                                    && LevelModule.isInsideDock(w2.pos.x, w2.pos.z);
-                    if (bothInDock) {
+                    const inDock = LevelModule.isInsideDock(w1.pos.x, w1.pos.z);
+                    if (inDock) {
                         this.clockInPct = Math.min(100, this.clockInPct + TUNE.clockInRate * dt);
                         if (LevelModule.dockRingMesh) {
                             LevelModule.dockRingMesh.material.opacity = 0.12 + 0.22 * (this.clockInPct / 100);
@@ -4511,27 +4453,31 @@
                             this.clockedIn = true;
                             LevelModule.unlockStartGate();
                             AudioModule.playCheckpoint();
-                            HUDModule.showBanner('CLOCKED IN! GATE OPEN — HAUL THAT SLOP!', false, 2.6);
+                            HUDModule.showBanner('CLOCKED IN! GATE OPEN — HAUL THOSE BUCKETS!', false, 2.6);
                         }
                     } else {
                         this.clockInPct = Math.max(0, this.clockInPct - 18 * dt);
                     }
                 }
 
-                // 3. Update Level Hazards, Players & Vat Physics
-                LevelModule.update(dt, this.elapsed, VatModule.pos);
-                PlayersModule.update(dt, VatModule);
-                VatModule.update(dt, this.elapsed, PlayersModule.workers);
+                // 3. Update Level Hazards, Player & Bucket Physics
+                const focusBucket = BucketsModule.getFocusBucket(w1);
+                LevelModule.update(dt, this.elapsed, focusBucket.pos);
+                PlayersModule.update(dt, BucketsModule);
+                BucketsModule.update(dt, this.elapsed, PlayersModule.workers);
 
                 // Clear edge-triggered key presses after physics step
                 InputModule.clearFramePresses();
 
-                // 4. Check Bonus Sample Collection (either worker OR vat touches sample)
+                // 4. Check Bonus Sample Collection (worker or either bucket)
                 for (const s of LevelModule.samples) {
                     if (s.collected) continue;
-                    const hit = Utils.dist2D(w1.pos.x, w1.pos.z, s.x, s.z) < 1.35
-                             || Utils.dist2D(w2.pos.x, w2.pos.z, s.x, s.z) < 1.35
-                             || Utils.dist2D(VatModule.pos.x, VatModule.pos.z, s.x, s.z) < 1.55;
+                    let hit = Utils.dist2D(w1.pos.x, w1.pos.z, s.x, s.z) < 1.35;
+                    if (!hit) {
+                        hit = BucketsModule.buckets.some(
+                            (b) => !b.delivered && Utils.dist2D(b.pos.x, b.pos.z, s.x, s.z) < 1.35
+                        );
+                    }
                     if (hit) {
                         s.collected = true;
                         s.mesh.visible = false;
@@ -4543,11 +4489,16 @@
                     }
                 }
 
-                // 5. Check Checkpoint Progression (Vat reaches CP2, CP3, CP4)
+                // 5. Check Checkpoint Progression (worker or carried bucket reaches CP2)
                 for (const cp of LevelModule.checkpoints) {
                     if (cp.index > this.checkpoint) {
-                        const dist = Utils.dist2D(VatModule.pos.x, VatModule.pos.z, cp.x, cp.z);
-                        if (dist < 3.1) {
+                        let reached = Utils.dist2D(w1.pos.x, w1.pos.z, cp.x, cp.z) < 3.1;
+                        if (!reached) {
+                            reached = BucketsModule.buckets.some(
+                                (b) => !b.delivered && Utils.dist2D(b.pos.x, b.pos.z, cp.x, cp.z) < 3.1
+                            );
+                        }
+                        if (reached) {
                             this.checkpoint = cp.index;
                             LevelModule.activateCheckpoint(cp.index);
                             AudioModule.playCheckpoint();
@@ -4560,17 +4511,17 @@
                 if (this.respawnCooldown > 0) {
                     this.respawnCooldown -= dt;
                 } else {
-                    const fell = w1.pos.y < -3.6 || w2.pos.y < -3.6 || VatModule.pos.y < -3.4;
+                    const fell = w1.pos.y < -3.6 || BucketsModule.anyFallen();
                     if (fell) {
                         this.respawnCooldown = 1.0;
                         if (this.sharedTime === null) this.timeLeft = Math.max(0, this.timeLeft - TUNE.respawnTimePenalty);
-                        VatModule.payload = Math.max(0, VatModule.payload - TUNE.respawnPayloadPenalty);
+                        BucketsModule.applyPayloadPenalty(TUNE.respawnPayloadPenalty);
                         AudioModule.playClank(1.1);
                         AudioModule.playSplash(1.0);
                         this.addShake(0.6);
 
-                        if (VatModule.payload <= 0) {
-                            this._triggerLose('The vat plunged into the slag pit and emptied completely!');
+                        if (BucketsModule.hasEmptyBucket()) {
+                            this._triggerLose('A bucket plunged into the slag pit and emptied completely!');
                             return;
                         }
                         if (this.timeLeft <= 0) {
@@ -4585,13 +4536,21 @@
                 }
 
                 // 7. Check Slop Depleted -> Lose
-                if (VatModule.payload <= 0) {
-                    this._triggerLose('Slop Payload hit 0% — the factory floor is now legally hazardous waste.');
+                if (BucketsModule.hasEmptyBucket()) {
+                    this._triggerLose('A bucket hit 0% payload — the factory floor is now legally hazardous waste.');
                     return;
                 }
 
-                // 8. Check Delivery Bay -> Win!
-                if (LevelModule.isInDeliveryBay(VatModule.pos.x, VatModule.pos.z) && VatModule.payload > 0) {
+                // 8. Deliver buckets that reach the shipping bay
+                for (const b of BucketsModule.buckets) {
+                    if (b.delivered || b.payload <= 0) continue;
+                    if (LevelModule.isInDeliveryBay(b.pos.x, b.pos.z)) {
+                        BucketsModule.deliver(b);
+                        AudioModule.playCheckpoint();
+                        HUDModule.showBanner(`BUCKET ${BucketsModule.deliveredCount()}/2 DELIVERED!`, false, 2.2);
+                    }
+                }
+                if (BucketsModule.deliveredCount() >= 2) {
                     this._triggerWin();
                     return;
                 }
@@ -4605,42 +4564,45 @@
                     checkpoint: this.checkpoint,
                     clockedIn: this.clockedIn,
                     clockInPct: this.clockInPct,
+                    bucketsDelivered: BucketsModule.deliveredCount(),
+                    payloadPct: BucketsModule.getPayloadPct(),
+                    tiltMag: BucketsModule.getTiltMag(),
+                    isSpilling: BucketsModule.isSpilling(),
                     ghostingWarn
                 });
             },
 
             _updateCamera(dt) {
                 const w1 = PlayersModule.workers[0];
-                const w2 = PlayersModule.workers[1];
+                const focusBucket = BucketsModule.getFocusBucket(w1);
+                const bucketDist = Utils.dist2D(w1.pos.x, w1.pos.z, focusBucket.pos.x, focusBucket.pos.z);
+                const framePos = bucketDist <= 10 ? focusBucket.pos : w1.pos;
 
-                // Compute bounding box containing Worker 1, Worker 2, AND the Vat
-                const minX = Math.min(w1.pos.x, w2.pos.x, VatModule.pos.x);
-                const maxX = Math.max(w1.pos.x, w2.pos.x, VatModule.pos.x);
-                const minZ = Math.min(w1.pos.z, w2.pos.z, VatModule.pos.z);
-                const maxZ = Math.max(w1.pos.z, w2.pos.z, VatModule.pos.z);
+                // Frame the solo worker and the bucket they are carrying / nearest to
+                const minX = Math.min(w1.pos.x, framePos.x);
+                const maxX = Math.max(w1.pos.x, framePos.x);
+                const minZ = Math.min(w1.pos.z, framePos.z);
+                const maxZ = Math.max(w1.pos.z, framePos.z);
 
                 const boxCenterX = (minX + maxX) * 0.5;
                 const boxCenterZ = (minZ + maxZ) * 0.5;
 
-                // Subtle corridor look-ahead along movement direction
-                const avgVx = (w1.vel.x + w2.vel.x) * 0.5;
-                const avgVz = (w1.vel.z + w2.vel.z) * 0.5;
-                const lookAheadX = Utils.clamp(avgVx * 0.32, -2.5, 2.5);
-                const lookAheadZ = Utils.clamp(avgVz * 0.32, -2.5, 2.5);
+                const lookAheadX = Utils.clamp(w1.vel.x * 0.32, -2.5, 2.5);
+                const lookAheadZ = Utils.clamp(w1.vel.z * 0.32, -2.5, 2.5);
 
-                const focusX = Utils.lerp(boxCenterX, VatModule.pos.x, 0.3) + lookAheadX;
-                const focusY = Math.max(VatModule.pos.y, Math.min(w1.pos.y, w2.pos.y)) + 0.6;
-                const focusZ = Utils.lerp(boxCenterZ, VatModule.pos.z, 0.3) + lookAheadZ;
+                const focusX = Utils.lerp(boxCenterX, framePos.x, 0.25) + lookAheadX;
+                const focusY = Math.max(framePos.y, w1.pos.y) + 0.6;
+                const focusZ = Utils.lerp(boxCenterZ, framePos.z, 0.25) + lookAheadZ;
 
                 this.camTarget.x = Utils.lerp(this.camTarget.x, focusX, Math.min(1, 5.5 * dt));
                 this.camTarget.y = Utils.lerp(this.camTarget.y, focusY, Math.min(1, 5.5 * dt));
                 this.camTarget.z = Utils.lerp(this.camTarget.z, focusZ, Math.min(1, 5.5 * dt));
 
-                // Dynamically zoom out to keep BOTH players and the pot cleanly framed
+                // Slight zoom-out to keep worker and bucket framed
                 const spreadX = maxX - minX;
                 const spreadZ = maxZ - minZ;
                 const maxSpread = Math.max(spreadX, spreadZ * 1.15);
-                const targetZoom = Utils.clamp(1.0 + Math.max(0, maxSpread - 4.0) * 0.085, 1.0, 1.9);
+                const targetZoom = Utils.clamp(1.0 + Math.max(0, maxSpread - 3.0) * 0.11, 1.0, 1.55);
                 this.camZoom = Utils.lerp(this.camZoom, targetZoom, Math.min(1, 3.8 * dt));
 
                 // Decay screen shake
@@ -4651,7 +4613,7 @@
                     this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.9);
                 }
 
-                // Straight-aligned elevated chase camera so WASD/IJKL match maze directions cleanly
+                // Straight-aligned elevated chase camera so WASD matches maze directions cleanly
                 this.camera.position.set(
                     this.camTarget.x + sx,
                     this.camTarget.y + 18.8 * this.camZoom + sy,
@@ -4667,7 +4629,7 @@
                 AudioModule.playWhistle(true);
                 AudioModule.playCheckpoint();
 
-                const payloadPct = Math.ceil(VatModule.payload);
+                const payloadPct = BucketsModule.getAveragePayload();
                 const basePts = TUNE.scoreDeliveryBase;
                 const payloadPts = Math.round((payloadPct / 100) * TUNE.scorePayloadMax);
                 const timePts = Math.round((this.timeLeft / TUNE.shiftDuration) * TUNE.scoreTimeMax);
@@ -4679,6 +4641,7 @@
                     payload_pct: payloadPct,
                     time_left_sec: Math.max(0, Math.round(this.timeLeft)),
                     samples: this.samplesCollected,
+                    buckets_delivered: BucketsModule.deliveredCount(),
                     raw_score: total
                 };
 
@@ -4688,16 +4651,16 @@
 
                 const reviews = {
                     3: [
-                        'Exemplary slop stewardship! You have been promoted to Senior Vat Hauler (still unpaid).',
+                        'Exemplary slop stewardship! You have been promoted to Senior Bucket Hauler (still unpaid).',
                         'Zero OSHA complaints filed today, largely because OSHA refuses to enter this building.'
                     ],
                     2: [
                         'Acceptable spillage! Management awards you one slightly glowing coupon for the canteen.',
-                        'Delivered on time with only moderate floor corrosion. Solid goblin teamwork!'
+                        'Both buckets delivered with only moderate floor corrosion. Solid solo hauling!'
                     ],
                     1: [
                         'Barely a puddle left, yet technically delivered. Legal is reviewing your contract.',
-                        'The vat arrived, the slop mostly did not. Expect a mandatory safety slideshow tomorrow.'
+                        'Both buckets arrived, the slop mostly did not. Expect a mandatory safety slideshow tomorrow.'
                     ]
                 };
                 const pool = reviews[stars];
@@ -4740,6 +4703,7 @@
                 HUDModule.showLose(reason, {
                     checkpoint: this.checkpoint,
                     samplesCollected: this.samplesCollected,
+                    payloadPct: BucketsModule.getPayloadPct(),
                     timeLeft: this.timeLeft
                 });
                 if (RACE_EMBED && parent !== window && this.timeLeft <= 0) {

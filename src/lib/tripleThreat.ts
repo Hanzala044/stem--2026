@@ -192,7 +192,7 @@ export function evaluateTripleThreatRun(
     const norm = normalizeRebusPhrase(ans.answer);
     if (!puzzle.answers.some((ok) => normalizeRebusPhrase(ok) === norm)) continue;
     const left = Math.max(0, Math.min(30, ans.time_left));
-    l2Score += Math.max(60, 100 + Math.ceil(left) * 5 - (ans.hint_used ? 40 : 0));
+    l2Score += Math.max(60, 100 + Math.ceil(left) * 5 - (ans.hint_used ? 15 : 0));
     l2Solved++;
   }
 

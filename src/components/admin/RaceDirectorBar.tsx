@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Download,
   Flag,
@@ -32,6 +32,12 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
   const [announcement, setAnnouncement] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [durationMinutes, setDurationMinutes] = useState(35);
+
+  useEffect(() => {
+    if (!batch) return;
+    setDurationMinutes(Math.max(10, Math.min(120, Math.round(batch.duration_sec / 60))));
+  }, [batch?.id, batch?.duration_sec]);
 
   // Steward score ruling controls
   const [adjustTeamId, setAdjustTeamId] = useState<string>('');
@@ -87,6 +93,12 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
     if (!announcement.trim()) return;
     await invokeBatchAction('ANNOUNCE', { message: announcement.trim() });
     setAnnouncement('');
+  };
+
+  const handleSetDuration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const safeMinutes = Math.max(10, Math.min(120, Math.round(durationMinutes || 35)));
+    await invokeBatchAction('SET_DURATION', { duration_minutes: safeMinutes });
   };
 
   const handleAdjustScore = async (e: React.FormEvent) => {
@@ -198,6 +210,12 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
               <span className="font-mono font-bold tabular-nums text-rose-600">
                 {batch.ends_at ? clock.formatted : `${Math.floor(batch.duration_sec / 60)}:00`}
               </span>
+              {!canStart && !isCountdown && (
+                <>
+                  {' · '}
+                  <span className="font-semibold text-slate-400">Duration locked</span>
+                </>
+              )}
             </p>
           </div>
 
@@ -310,6 +328,44 @@ export const RaceDirectorBar: React.FC<RaceDirectorBarProps> = ({
             </button>
           </div>
         </div>
+
+        {(canStart || isCountdown) && (
+          <form
+            onSubmit={handleSetDuration}
+            className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+          >
+            <div>
+              <label htmlFor="race-duration" className="block text-xs font-bold text-slate-700">
+                Race Duration (minutes)
+              </label>
+              <input
+                id="race-duration"
+                type="number"
+                min={10}
+                max={120}
+                step={1}
+                required
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                className="mt-1 w-24 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-center font-mono text-sm font-bold tabular-nums focus:border-rose-600 focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busyAction !== null}
+              className="inline-flex h-9 items-center rounded-lg bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-45 whitespace-nowrap"
+            >
+              {busyAction === 'SET_DURATION' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                'Set Duration'
+              )}
+            </button>
+            <p className="pb-1 text-[11px] font-medium text-slate-500">
+              Default 35 min. Locked once the race starts.
+            </p>
+          </form>
+        )}
 
         {confirmReset && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3">

@@ -44,7 +44,7 @@ export const ProjectorPage: React.FC = () => {
 
   // HUD State (driven at 4Hz by ThreeGrandPrixEngine)
   const [hudCars, setHudCars] = useState<CarHudSnapshot[]>([]);
-  const [demoRemainingSec, setDemoRemainingSec] = useState(36 * 60);
+  const [demoRemainingSec, setDemoRemainingSec] = useState(35 * 60);
   const [demoStarLap, setDemoStarLap] = useState(false);
   const [vault1Winner, setVault1Winner] = useState<string | null>(null);
   const [vault2Winner, setVault2Winner] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export const ProjectorPage: React.FC = () => {
       if (batch.ends_at && (batch.status === 'RUNNING' || batch.status === 'PAUSED')) {
         return serverClock.formatted;
       }
-      return `${String(Math.floor((batch.duration_sec ?? 2160) / 60)).padStart(2, '0')}:00`;
+      return `${String(Math.floor((batch.duration_sec ?? 2100) / 60)).padStart(2, '0')}:00`;
     }
     return formatClock(demoRemainingSec);
   }, [batch, serverClock.formatted, demoRemainingSec]);
@@ -89,7 +89,7 @@ export const ProjectorPage: React.FC = () => {
   const remainingForFeed = batch
     ? batch.ends_at && (batch.status === 'RUNNING' || batch.status === 'PAUSED')
       ? serverClock.remainingSec
-      : batch.duration_sec ?? 2160
+      : batch.duration_sec ?? 2100
     : demoRemainingSec;
 
   const remainingForFeedRef = useRef(remainingForFeed);

@@ -541,7 +541,7 @@ export class ThreeGrandPrixEngine {
   public isLiveMode = false;
   public simRunning = true;
   public showCarLabels = true;
-  private raceRemainingSec = 36 * 60;
+  private raceRemainingSec = 35 * 60;
   private starLapRemaining = 0;
   private liveStarLapActive = false;
   private vault1FirstTeam: string | null = null;
@@ -1178,7 +1178,7 @@ export class ThreeGrandPrixEngine {
     this.vault1FirstTeam = null;
     this.vault2FirstTeam = null;
     this.vault3FirstTeam = null;
-    if (!keepClock) this.raceRemainingSec = 36 * 60;
+    if (!keepClock) this.raceRemainingSec = 35 * 60;
     this.cars.forEach((c, idx) => {
       c.score = 12 + (idx % 5) * 3;
       c.displayScore = c.score;

@@ -31,6 +31,7 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
 }) => {
   // Create Batch form
   const [newBatchLabel, setNewBatchLabel] = useState('');
+  const [durationMinutes, setDurationMinutes] = useState(35);
   const [creatingBatch, setCreatingBatch] = useState(false);
 
   // Team Check-In form
@@ -52,6 +53,7 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
     if (!supabase || !newBatchLabel.trim()) return;
     setCreatingBatch(true);
     setFeedback(null);
+    const safeDurationMinutes = Math.max(10, Math.min(120, Math.round(durationMinutes || 35)));
     try {
       const { data, error } = await supabase
         .from('batches')
@@ -59,6 +61,7 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
           label: newBatchLabel.trim(),
           status: 'LOBBY',
           max_seats: 20,
+          duration_sec: safeDurationMinutes * 60,
         })
         .select('*')
         .single();
@@ -67,7 +70,7 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
       const created = data as Batch;
       setNewBatchLabel('');
       onBatchCreated(created);
-      setFeedback({ type: 'ok', text: `Created batch "${created.label}" in LOBBY status.` });
+      setFeedback({ type: 'ok', text: `Created batch "${created.label}" in LOBBY status (${safeDurationMinutes} min).` });
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -210,7 +213,6 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
               placeholder="e.g. Batch 1 — 10:00 AM"
               className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-600 focus:outline-none"
             />
-            <span className="self-center text-sm text-slate-500">55 min</span>
             <button
               type="submit"
               disabled={creatingBatch}
@@ -220,8 +222,25 @@ export const CheckInDesk: React.FC<CheckInDeskProps> = ({
               <span>Create</span>
             </button>
           </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="new-batch-duration" className="text-xs font-semibold text-slate-600">
+              Race duration
+            </label>
+            <input
+              id="new-batch-duration"
+              type="number"
+              min={10}
+              max={120}
+              step={1}
+              required
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(Number(e.target.value))}
+              className="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-center font-mono text-sm font-bold tabular-nums focus:border-rose-600 focus:outline-none"
+            />
+            <span className="text-xs text-slate-500">minutes (10–120)</span>
+          </div>
           <p className="text-[11px] text-slate-500">
-            A live race runs for 55 minutes, plus check-in and the podium.
+            A live race runs for {Math.max(10, Math.min(120, Math.round(durationMinutes || 35)))} minutes, plus check-in and the podium.
           </p>
         </form>
 

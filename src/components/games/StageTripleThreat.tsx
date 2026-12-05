@@ -133,6 +133,9 @@ const NOTE_FREQS = [
 
 const SLASH_SCALE = [659.25, 783.99, 880.0, 987.77, 1174.66, 1318.51];
 
+const NINJA_ARC_SLOWDOWN = 1.4;
+const NINJA_SPAWN_SLOWDOWN = 1.1;
+
 function useTripleThreatAudio(muted: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
 
@@ -329,7 +332,7 @@ const STAGE_SPECS = [
     specs: [
       ['PUZZLES', '05'],
       ['TIME LIMIT', '30s EACH'],
-      ['HINT PENALTY', '-40 PTS'],
+      ['HINT PENALTY', '-15 PTS'],
     ],
   },
   {
@@ -925,7 +928,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
       const isMatch = currentRebus.answers.some((a) => normalizeRebusPhrase(a) === norm);
       if (isMatch) {
         setL2Solved(true);
-        const pts = Math.max(60, 100 + Math.ceil(l2TimeLeft) * 5 - (l2HintUsed ? 40 : 0));
+        const pts = Math.max(60, 100 + Math.ceil(l2TimeLeft) * 5 - (l2HintUsed ? 15 : 0));
         l2AnswersRef.current = [
           ...l2AnswersRef.current,
           { id: currentRebus.id, answer: candidate, time_left: l2TimeLeft, hint_used: l2HintUsed },
@@ -984,6 +987,53 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
       sfx,
     ]
   );
+
+  const handleL2KeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        checkL2Answer(e.currentTarget.value, true);
+        return;
+      }
+      if (e.key !== ' ') return;
+
+      e.preventDefault();
+      const input = e.currentTarget;
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? start;
+      const next = `${input.value.slice(0, start)} ${input.value.slice(end)}`;
+      setL2AnswerText(next);
+      checkL2Answer(next, false);
+      requestAnimationFrame(() => {
+        if (l2InputRef.current === input) input.setSelectionRange(start + 1, start + 1);
+      });
+    },
+    [checkL2Answer]
+  );
+
+  const l2CheckRef = useRef(checkL2Answer);
+  useEffect(() => {
+    l2CheckRef.current = checkL2Answer;
+  }, [checkL2Answer]);
+
+  useEffect(() => {
+    if (phase !== 'l2' || l2Solved || locked) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== ' ' && e.code !== 'Space') return;
+      const input = l2InputRef.current;
+      if (!input || document.activeElement === input) return;
+      if (document.activeElement instanceof HTMLButtonElement) return;
+
+      e.preventDefault();
+      input.focus();
+      const next = `${input.value} `;
+      setL2AnswerText(next);
+      l2CheckRef.current(next, false);
+      requestAnimationFrame(() => input.setSelectionRange(next.length, next.length));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [locked, l2Solved, phase]);
 
   // =========================================================================
   // STAGE 03: WORD NINJA PARABOLIC TYPING ENGINE
@@ -1199,7 +1249,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
       const size = W < 560 ? 104 : 122;
 
       const prog = (60000 - ns.tleft) / 60000;
-      const T = Math.max(3.2, 4.8 - prog * 1.4);
+      const T = Math.max(3.2, 4.8 - prog * 1.4) * NINJA_ARC_SLOWDOWN;
       const peak = (0.7 + Math.random() * 0.15) * H;
       const g = (8 * peak) / (T * T);
       const v = (g * T) / 2;
@@ -1291,7 +1341,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
       ns.acc += dt;
 
       const prog = (60000 - ns.tleft) / 60000;
-      const interval = Math.max(920, 1640 - prog * 680);
+      const interval = Math.max(920, 1640 - prog * 680) * NINJA_SPAWN_SLOWDOWN;
       if (ns.acc >= interval && ns.active.length < 5) {
         ns.acc = 0;
         spawnTarget(now);
@@ -1756,6 +1806,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
                     className={`tt-field ${l2Shake ? 'tt-shake' : ''}`}
                     placeholder="ENTER DECODED PHRASE"
                     autoComplete="off"
+                    autoCapitalize="none"
                     spellCheck={false}
                     disabled={l2Solved || locked}
                     value={l2AnswerText}
@@ -1764,9 +1815,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
                       setL2AnswerText(val);
                       checkL2Answer(val, false);
                     }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') checkL2Answer(l2AnswerText, true);
-                    }}
+                    onKeyDown={handleL2KeyDown}
                   />
                   <button
                     type="button"
@@ -1787,7 +1836,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
                       l2InputRef.current?.focus();
                     }}
                   >
-                    HINT (-40)
+                    HINT (-15)
                   </button>
                 </div>
                 <div className="tt-l2-meta">
@@ -1855,7 +1904,7 @@ export const StageTripleThreat: React.FC<StageTripleThreatProps> = ({
                 className="tt-field"
                 placeholder="TYPE TARGET WORD"
                 autoComplete="off"
-                autoCapitalize="characters"
+                autoCapitalize="none"
                 spellCheck={false}
                 disabled={l3Hud.over || locked}
                 value={l3Typed}

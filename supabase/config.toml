@@ -1,34 +1,40 @@
-# CODE HEIST — Supabase Local & Cloud Configuration
-# Supports offline DS Lab hosting via `npx supabase start` with zero code changes.
+# Code Heist offline event database
 
-project_id = "code-heist"
+project_id = "code-heist-offline"
+
+[experimental]
+stack = true
 
 [api]
 enabled = true
-port = 54321
 schemas = ["public", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 54322
-shadow_port = 54320
 major_version = 15
 
+[db.seed]
+enabled = false
+
 [studio]
-enabled = true
-port = 54323
-api_url = "http://127.0.0.1"
+enabled = false
 
 [auth]
 enabled = true
+jwt_secret = "env(CODE_HEIST_JWT_SECRET)"
+anon_key = "env(CODE_HEIST_ANON_KEY)"
+service_role_key = "env(CODE_HEIST_SERVICE_ROLE_KEY)"
+publishable_key = "env(CODE_HEIST_PUBLISHABLE_KEY)"
+secret_key = "env(CODE_HEIST_SECRET_KEY)"
+signing_keys_path = "../.local-supabase/signing-keys.json"
 site_url = "http://localhost:3000"
 additional_redirect_urls = ["http://127.0.0.1:3000", "http://localhost:3000/admin"]
 jwt_expiry = 3600
 enable_signup = false
 
 [auth.email]
-enable_signup = false
+enabled = true
 double_confirm_changes = true
 enable_confirmations = false
 

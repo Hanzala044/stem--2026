@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+.supabase/
+supabase/.temp/
+supabase/.branches/
+/public/vendor/
+/.local-supabase/

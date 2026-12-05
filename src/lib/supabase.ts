@@ -1,8 +1,13 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type { Batch, RaceEvent, TeamPublic } from '../types/game';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
+const isLocal = import.meta.env.MODE === 'offline';
+const supabaseUrl = isLocal
+  ? new URL('/supabase', window.location.origin).href
+  : ((import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '');
+const supabaseAnonKey = isLocal
+  ? ((window as Window & { codeHeistAnonKey?: string }).codeHeistAnonKey ?? '')
+  : ((import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '');
 
 export const isSupabaseConfigured =
   Boolean(supabaseUrl) &&

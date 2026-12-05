@@ -4,11 +4,18 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'local-supabase-config',
+        transformIndexHtml(html, {path}) {
+          if (mode !== 'offline' || path !== '/index.html') return;
+          return [{tag: 'script', attrs: {src: '/local-config.js'}, injectTo: 'head-prepend'}];
+        },
+      },
       {
         name: 'static-route-entries',
         apply: 'build',
@@ -44,6 +51,11 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': import.meta.dirname,
+      },
+    },
+    build: {
+      rollupOptions: {
+        input: ['index.html', 'games/apex-formula.html', 'games/lapdoku.html', 'games/slop-shift.html'],
       },
     },
     server: {

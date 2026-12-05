@@ -18,6 +18,11 @@ const TestingPage = lazy(() => import('./pages/TestingPage').then((module) => ({
 export default function App() {
   return (
     <BrowserRouter>
+      {import.meta.env.MODE === 'offline' && (
+        <div className="pointer-events-none fixed bottom-1 right-1 z-50 rounded bg-slate-900 px-2 py-1 text-xs text-white">
+          Local branch
+        </div>
+      )}
       <Suspense fallback={<main className="grid min-h-dvh place-items-center px-6 text-sm font-semibold" role="status">Loading Code Heist…</main>}>
         <Routes>
           <Route path="/" element={<Navigate to="/play" replace />} />

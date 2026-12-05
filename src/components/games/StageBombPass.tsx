@@ -64,8 +64,8 @@ export interface StageBombPassProps {
 }
 
 const BOMB_FUSE_MS = 30000;
-const CORRECT_ANSWER_BONUS_MS = 5000;
-const CORRECT_BONUS_THRESHOLD_MS = 5000;
+const PASS_BONUS_MS = 5000;
+const PASS_BONUS_THRESHOLD_MS = 5000;
 const WRONG_ANSWER_PENALTY_MS = 2000;
 const MIN_FUSE_MS = 1000;
 const TRANSFER_DURATION_MS = 720;
@@ -242,7 +242,8 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
     (senderId: string, targetId: string) => {
       const cur = stateRef.current;
       if (pausedRef.current || cur.phase !== 'PLAYING' || cur.isPassing || cur.bombHolderId !== senderId) return;
-      if (raceNow() >= cur.fuseEndsAt) {
+      const now = raceNow();
+      if (now >= cur.fuseEndsAt) {
         broadcastState(eliminateBombHolder(cur, 'fuse'));
         return;
       }
@@ -251,22 +252,24 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       if (!sender || !target || !peersRef.current.some((player) => player.id === targetId)) return;
 
       const transfer: BombPassingTransfer = {
-        id: `xfer_${raceNow()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `xfer_${now}_${Math.random().toString(36).slice(2, 6)}`,
         fromId: sender.id,
         fromName: sender.name,
         toId: target.id,
         toName: target.name,
-        startedAt: raceNow(),
+        startedAt: now,
         durationMs: TRANSFER_DURATION_MS,
       };
 
+      const remaining = cur.fuseEndsAt - now;
+      const passBonus = remaining > 0 && remaining < PASS_BONUS_THRESHOLD_MS ? PASS_BONUS_MS : 0;
       const next: BombRoomState = {
         ...cur,
         players: cur.players.map((p) =>
           p.id === sender.id ? { ...p, passesCompleted: p.passesCompleted + 1 } : p
         ),
         isPassing: true,
-        fuseEndsAt: cur.fuseEndsAt + (cur.stageSecondsLeft > 0 ? TRANSFER_DURATION_MS : 0),
+        fuseEndsAt: cur.fuseEndsAt + (cur.stageSecondsLeft > 0 ? TRANSFER_DURATION_MS : 0) + passBonus,
         passingTransfer: transfer,
         roundPasses: cur.roundPasses + 1,
       };
@@ -292,14 +295,8 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       const { solved } = validateBombChallenge(cur.activeChallenge, answer);
       if (solved) {
         const solveMs = Math.max(150, now - challengeStartRef.current);
-        const remaining = cur.fuseEndsAt - now;
         const next: BombRoomState = {
           ...cur,
-          fuseEndsAt:
-            remaining > 0 && remaining < CORRECT_BONUS_THRESHOLD_MS
-              ? cur.fuseEndsAt + CORRECT_ANSWER_BONUS_MS
-              : cur.fuseEndsAt,
-          fuseDurationMs: BOMB_FUSE_MS,
           players: cur.players.map((p) =>
             p.id === playerId
               ? {
@@ -1205,7 +1202,7 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
               <>
                 <div className="bp-turn" data-urgent={roomState.tensionLevel >= 2}>
                   <div><Bomb size={16} aria-hidden="true" /> {roomState.challengeCompleted ? 'Solved — Pick a rival & pass!' : 'You have the bomb!'}</div>
-                  <span>{fuseSec}s fuse · {me?.lives ?? 3} ♥ · Wrong = -2s · Correct +5s under 5s</span>
+                  <span>{fuseSec}s fuse · {me?.lives ?? 3} ♥ · Wrong = -2s · Pass +5s under 5s</span>
                   <div className="bp-fuse-track" aria-hidden="true">
                     <div className="bp-fuse-fill" style={{ width: `${fusePct}%` }} data-urgent={roomState.tensionLevel >= 2} />
                   </div>

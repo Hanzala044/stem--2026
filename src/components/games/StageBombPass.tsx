@@ -72,6 +72,7 @@ const TRANSFER_DURATION_MS = 720;
 const COUNTDOWN_STEP_MS = 900;
 const EXPLOSION_DURATION_MS = 650;
 const DISCONNECT_GRACE_MS = 12000;
+const AUTO_START_GRACE_MS = 2000;
 
 type BombPeer = {
   id: string;
@@ -389,6 +390,9 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
       if (current.phase === 'LOBBY' || (current.phase === 'COUNTDOWN' && current.roundNumber === 1)) {
         const players = [...current.players.filter((player) => memberIds.has(player.id)), ...newcomers];
         broadcastState({ ...current, players, phase: players.length < 2 ? 'LOBBY' : current.phase });
+      } else if (usesSharedClock && !practiceCode && current.phase !== 'GAME_OVER') {
+        const players = [...current.players.filter((player) => memberIds.has(player.id)), ...newcomers];
+        broadcastState({ ...current, players });
       } else if (!usesSharedClock && !practiceCode && current.phase !== 'GAME_OVER') {
         broadcastState({ ...current, players: [...current.players, ...newcomers] });
       } else {
@@ -448,9 +452,17 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
 
   const startMatch = useCallback(() => {
     const current = stateRef.current;
-    if (!isHostRef.current || pausedRef.current || current.phase !== 'LOBBY' || current.players.length < 2) return;
-    broadcastState({ ...current, phase: 'COUNTDOWN', countdownValue: 3, stageSecondsLeft: sharedClock.current ?? durationSec });
-  }, [broadcastState, durationSec]);
+    if (!isHostRef.current || pausedRef.current || current.phase !== 'LOBBY') return;
+    const known = new Set(current.players.map((player) => player.id));
+    const peers = peersRef.current
+      .filter(({ id }) => !known.has(id))
+      .map(({ id, name, seatNo }, index) => createPlayerEntry(
+        id, name, practiceCode ? current.players.length + index + 1 : seatNo,
+      ));
+    const players = [...current.players, ...peers];
+    if (players.length === 0) return;
+    broadcastState({ ...current, players, phase: 'COUNTDOWN', countdownValue: 3, stageSecondsLeft: sharedClock.current ?? durationSec });
+  }, [broadcastState, durationSec, practiceCode]);
 
   const { phase, countdownValue, bombHolderId, isPassing } = roomState;
   const matchFinished = phase === 'GAME_OVER';
@@ -458,8 +470,10 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
   const isParticipant = roomState.players.some((player) => player.id === myId);
 
   useEffect(() => {
-    if (isHost && inLobby && !practiceCode && !paused && roomState.players.length >= 2) startMatch();
-  }, [inLobby, isHost, paused, practiceCode, roomState.players.length, startMatch]);
+    if (!isHost || !inLobby || practiceCode || paused || connection !== 'connected' || roomState.players.length === 0) return;
+    const timer = window.setTimeout(startMatch, AUTO_START_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [connection, inLobby, isHost, paused, practiceCode, roomState.players.length, startMatch]);
 
   // A presence update or reconnect can arrive before the elected host is known locally.
   useEffect(() => {
@@ -535,8 +549,8 @@ export const StageBombPass: React.FC<StageBombPassProps> = ({
           broadcastState({ ...latest, countdownValue: latest.countdownValue - 1 });
         } else {
           const alive = latest.players.filter((p) => !p.isEliminated);
-          if (alive.length <= 1) {
-            broadcastState({ ...latest, phase: 'GAME_OVER', winnerId: alive[0]?.id ?? null });
+          if (alive.length === 0) {
+            broadcastState({ ...latest, phase: 'GAME_OVER', winnerId: null });
             return;
           }
           const minHeld = Math.min(...alive.map((p) => p.timesHeldBomb));

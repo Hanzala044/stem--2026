@@ -15,6 +15,30 @@ The `codex/local-branch` branch can host registration, admin controls, the playe
 
    Use your organizer email and save the generated password. The first setup downloads the pinned Supabase CLI and native services, applies the repository's database migrations, and builds the app and game assets. The local database starts with the repository's seed content. Teams and organizers from a hosted database do not carry over automatically.
 
+## Host on a Windows PC without WSL or Docker
+
+On a Windows x64 PC with hardware virtualization enabled, create an Ubuntu 24.04 LTS virtual machine named `Code Heist` in VirtualBox. Keep Adapter 1 set to **NAT**. Ubuntu runs on the Windows PC and keeps the local Supabase database on its virtual disk. [VirtualBox manual](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/) · [Ubuntu 24.04 download](https://releases.ubuntu.com/24.04/)
+
+While online, install Git, Node.js 22.12 or newer, and Bun inside Ubuntu. Open the Ubuntu terminal and run as your regular Ubuntu user. [Node.js installation](https://nodejs.org/en/download) · [Bun installation](https://bun.sh/docs/installation)
+
+```sh
+git clone --branch codex/local-branch https://github.com/Hanzala044/stem-2026..git code-heist
+cd code-heist
+bun install --frozen-lockfile
+bun run local:setup
+bun run local:admin organizer@example.com
+```
+
+Replace `organizer@example.com` with your email and save the generated password. Shut down Ubuntu after setup. In Windows, run `ipconfig` and find the IPv4 address of the Wi-Fi or Ethernet adapter connected to the lab network. With the VM powered off, add the port forwarding rule in PowerShell. Replace `192.168.1.10` with the Windows adapter's address.
+
+```powershell
+& "$env:ProgramFiles\Oracle\VirtualBox\VBoxManage.exe" modifyvm "Code Heist" --nat-pf1 "code-heist,tcp,192.168.1.10,3000,,3000"
+```
+
+If Windows Firewall blocks connections, allow inbound TCP `3000` on the trusted Private network. Update the forwarding rule if the Windows IPv4 address changes. [VirtualBox port forwarding](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/networkingdetails.html#natforward)
+
+Start Ubuntu again and run `bun run local:start --lan` from the project folder. Open `http://localhost:3000/admin` in Ubuntu for organizer sign-in. From another PC on the lab network, open `http://192.168.1.10:3000/play`, using the Windows host's real IPv4 address. Keep the VM running during the event. Once the first setup finishes, the same start command works offline.
+
 ## Run offline
 
 ```sh
